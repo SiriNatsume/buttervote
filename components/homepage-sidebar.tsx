@@ -1,4 +1,4 @@
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 import { HomepageMatchesView } from "@/components/homepage-sidebar-view";
 import { HomepagePersonalOverview } from "@/components/homepage-personal-overview";
 import { loadHomepageSidebarSections, type HomepageSidebarInput } from "@/lib/homepage-sidebar-data";
@@ -8,12 +8,24 @@ async function PersonalOverview({ data }: { data: Promise<HomepageSidebarData> }
   return <HomepagePersonalOverview data={await data} />;
 }
 
-async function OngoingMatches({ data }: { data: Promise<HomepageSidebarData> }) {
+type HomepageBracketProps = { hasBracket?: boolean; bracket?: ReactNode };
+
+async function OngoingMatches({ data, hasBracket, bracket }: { data: Promise<HomepageSidebarData> } & HomepageBracketProps) {
   const { signedIn, personalDataAvailable, pendingCount, matches, referenceNow } = await data;
-  return <HomepageMatchesView data={{ signedIn, personalDataAvailable, pendingCount, matches, referenceNow }} />;
+  const matchData = { signedIn, personalDataAvailable, pendingCount, matches, referenceNow };
+  return (
+    <>
+      <div className="lg:hidden">
+        <HomepageMatchesView data={matchData} mobile hasBracket={hasBracket} bracket={bracket} />
+      </div>
+      <div className="hidden lg:block">
+        <HomepageMatchesView data={matchData} />
+      </div>
+    </>
+  );
 }
 
-export function HomepageSidebar(props: HomepageSidebarInput) {
+export function HomepageSidebar({ hasBracket, bracket, ...props }: HomepageSidebarInput & HomepageBracketProps) {
   const data = loadHomepageSidebarSections(props);
   return (
     <div className="space-y-5">
@@ -21,7 +33,7 @@ export function HomepageSidebar(props: HomepageSidebarInput) {
         <PersonalOverview data={data.personal} />
       </Suspense>
       <Suspense fallback={<div className="h-80 animate-pulse rounded-2xl border border-[#EED8AA]/80 bg-[#FFF8E8] motion-reduce:animate-none" role="status" aria-label="正在加载进行中的对阵" />}>
-        <OngoingMatches data={data.matches} />
+        <OngoingMatches data={data.matches} hasBracket={hasBracket} bracket={bracket} />
       </Suspense>
     </div>
   );
