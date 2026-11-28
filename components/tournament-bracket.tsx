@@ -13,6 +13,7 @@ import {
   type TournamentMatchTooltipData,
 } from "@/components/tournament-match-tooltip";
 import { TournamentBracketShareButton } from "@/components/tournament-bracket-share-button";
+import { TournamentBracketScroll } from "@/components/tournament-bracket-scroll";
 import { contestVoteHref } from "@/lib/vote-entry";
 
 const ROUND_COLUMNS = [
@@ -183,14 +184,17 @@ function MatchNode({ match }: { match: TournamentBracketMatch | null }) {
 function StageHeader({
   title,
   column,
+  round,
 }: {
   title: string;
   column: number;
+  round: string;
 }) {
   return (
     <div
       className="snap-start rounded-md border border-[#E1CCA0] bg-white/90 px-3 py-2 text-center text-sm font-bold leading-5 text-[#4A2B1B]"
       style={{ gridColumn: column, gridRow: 1 }}
+      data-bracket-round={round}
     >
       {title}
     </div>
@@ -342,6 +346,13 @@ export function TournamentBracket({
   const finalMatch = matches.get("final:1") ?? null;
   const thirdPlaceMatch = matches.get("third_place:1") ?? null;
   const champion = championFromFinal(finalMatch);
+  const votingMatches = loading ? [] : bracket.rounds.flatMap((round) =>
+    round.matches.flatMap(({ contest }) => contest?.status === "voting" ? [{
+      round: round.key,
+      startsAt: contest.voting_starts_at,
+      endsAt: contest.voting_ends_at,
+    }] : []),
+  );
 
   return (
     <section
@@ -363,10 +374,7 @@ export function TournamentBracket({
         className="w-full min-w-0 overflow-hidden rounded-2xl border border-[#EED8AA]/60 bg-[#FFF8E8]"
         data-bracket-share-frame
       >
-        <div
-          className="max-w-full snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-x-contain"
-          data-bracket-share-scroll
-        >
+        <TournamentBracketScroll votingMatches={votingMatches}>
           <div
             className="grid w-max max-w-none gap-x-0 gap-y-2 p-3 sm:p-4"
             data-bracket-share-grid
@@ -378,10 +386,10 @@ export function TournamentBracket({
             {ROUND_COLUMNS.map((round, index) => {
               const column = index * 2 + 1;
               return (
-                <StageHeader key={round.round} title={round.title} column={column} />
+                <StageHeader key={round.round} title={round.title} column={column} round={round.round} />
               );
             })}
-            <StageHeader title="决赛" column={7} />
+            <StageHeader title="决赛" column={7} round="final" />
 
             {ROUND_COLUMNS.map((round, index) => (
               <RoundNodes
@@ -418,7 +426,7 @@ export function TournamentBracket({
               champion={champion}
             />
           </div>
-        </div>
+        </TournamentBracketScroll>
       </div>
     </section>
   );

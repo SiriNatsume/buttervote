@@ -31,12 +31,21 @@ type Hero = {
 
 async function FeaturedTournamentBracket({
   data,
+  mobile = false,
 }: {
   data: Promise<TournamentBracketData | null>;
+  mobile?: boolean;
 }) {
   const bracket = await data;
+  if (mobile) {
+    return bracket ? <TournamentBracket bracket={bracket} /> : (
+      <MascotEmptyState kind="bracketNotReady" title="对阵图尚未生成">
+        赛程准备好后会显示在这里，请稍后再来查看。
+      </MascotEmptyState>
+    );
+  }
   return bracket && bracket.rounds.length > 0 ? (
-    <div id="featured-tournament-bracket" className="mt-8 min-w-0 scroll-mt-24 lg:order-1 lg:mb-10 lg:mt-0">
+    <div id="featured-tournament-bracket" className="hidden min-w-0 scroll-mt-24 lg:order-1 lg:mb-10 lg:block">
       <TournamentBracket bracket={bracket} />
     </div>
   ) : null;
@@ -259,7 +268,17 @@ export default async function HomePage() {
 
         <aside className="homepage-aside mb-8 min-w-0 lg:mb-0" aria-label="投票与提名概览" tabIndex={0}>
           <Suspense fallback={<HomepageSidebarSkeleton />}>
-            <HomepageSidebar publicClient={supabase} contests={publicContests} groups={contestGroups ?? []} />
+            <HomepageSidebar
+              publicClient={supabase}
+              contests={publicContests}
+              groups={contestGroups ?? []}
+              hasBracket={Boolean(bracketTournamentId)}
+              bracket={bracketTournamentId ? (
+                <Suspense fallback={<TournamentBracketSkeleton />}>
+                  <FeaturedTournamentBracket data={featuredBracket} mobile />
+                </Suspense>
+              ) : undefined}
+            />
           </Suspense>
         </aside>
 
@@ -297,7 +316,7 @@ export default async function HomePage() {
           </section>
           {bracketTournamentId ? (
             <Suspense fallback={
-              <div id="featured-tournament-bracket" className="mt-8 min-w-0 scroll-mt-24 lg:order-1 lg:mb-10 lg:mt-0">
+              <div id="featured-tournament-bracket" className="hidden min-w-0 scroll-mt-24 lg:order-1 lg:mb-10 lg:block">
                 <TournamentBracketSkeleton />
               </div>
             }>
