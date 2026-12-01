@@ -112,6 +112,7 @@ export function TournamentBracketShareButton({
       type="button"
       variant="outline"
       size="sm"
+      className="rounded-full"
       onClick={handleShare}
       onPointerEnter={() => image?.prefetch()}
       onFocus={() => image?.prefetch()}

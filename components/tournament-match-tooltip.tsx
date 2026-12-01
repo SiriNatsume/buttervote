@@ -217,12 +217,7 @@ function MultiParticipantSummary({
   }
 
   return (
-    <div
-      className="grid max-h-[min(50vh,26rem)] grid-flow-col grid-cols-2 gap-1.5 overflow-y-auto px-4 py-3"
-      style={{
-        gridTemplateRows: `repeat(${Math.ceil(participants.length / 2)}, minmax(0, auto))`,
-      }}
-    >
+    <div className="grid max-h-[min(50vh,26rem)] grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] gap-1.5 overflow-y-auto px-4 py-3">
       {participants.map((participant, index) => (
         <div
           key={`${participant.name}-${index}`}
@@ -273,11 +268,14 @@ function TooltipPanel({
   data,
   tooltipId,
   pinned,
+  inBracket,
 }: {
   data: TournamentMatchTooltipData;
   tooltipId: string;
   pinned: boolean;
+  inBracket: boolean;
 }) {
+  const detailRadius = inBracket ? "rounded-[calc(1rem-2px)]" : "rounded-xl";
   const presentation = resolveTournamentMatchPresentation(data);
   const { displayState, showResults, showBreakdown, timeIsEnd } = presentation;
   const timeIsCountdown = displayState === "voting";
@@ -310,18 +308,11 @@ function TooltipPanel({
         />
       ) : (
       <div className="px-4 py-3">
-        <div
-          className={cn(
-            "grid items-start",
-            showResults
-              ? "grid-cols-[minmax(0,1fr)_92px_minmax(0,1fr)]"
-              : "grid-cols-2 gap-6",
-          )}
-        >
+        <div className="grid grid-cols-2 items-start gap-x-6 gap-y-2">
           <ParticipantSummary participant={data.left} />
           {showResults ? (
-            <div className="self-center text-center">
-              <div className="text-[30px] font-bold leading-none tabular-nums text-[#4A2B1B]">
+            <div className="col-span-2 row-start-1 text-center">
+              <div className="break-words text-2xl font-bold leading-none tabular-nums text-[#4A2B1B]">
                 {data.left?.score ?? "—"}
                 <span className="mx-1.5 text-[#A58A68]">|</span>
                 {data.right?.score ?? "—"}
@@ -341,7 +332,7 @@ function TooltipPanel({
       {displayState === "voting" ? (
         <Link
           href={data.voteHref}
-          className={cn(actionStyles.participation, tooltipActionClassName)}
+          className={cn(actionStyles.participation, tooltipActionClassName, detailRadius)}
         >
           进入投票
         </Link>
@@ -350,21 +341,21 @@ function TooltipPanel({
       {showResults ? (
         <Link
           href={`/contests/${data.contestId}/results`}
-          className={cn(actionStyles.view, tooltipActionClassName)}
+          className={cn(actionStyles.view, tooltipActionClassName, detailRadius)}
         >
           查看完整结果
         </Link>
       ) : null}
 
       {displayState === "closed" ? (
-        <div className="mx-4 mb-3 rounded-xl bg-[#FFF8E8] px-3 py-2 text-center text-xs text-[#7A6040]">
+        <div className={cn("mx-4 mb-3 bg-[#FFF8E8] px-3 py-2 text-center text-xs text-[#7A6040]", detailRadius)}>
           比赛结果尚未公开
         </div>
       ) : null}
 
       {showBreakdown ? (
         <>
-          <div className="mx-4 mb-3 grid grid-cols-[minmax(0,1fr)_92px_minmax(0,1fr)] items-center gap-y-1.5 rounded-xl bg-[#FFF8E8] py-2 text-xs">
+          <div className={cn("mx-4 mb-3 grid grid-cols-[minmax(0,1fr)_92px_minmax(0,1fr)] items-center gap-y-1.5 bg-[#FFF8E8] py-2 text-xs", detailRadius)}>
             <BreakdownValue value={totalVoteCount(data.left)} />
             <span className="text-center text-[#7A6040]">总票数</span>
             <BreakdownValue value={totalVoteCount(data.right)} />
@@ -378,7 +369,10 @@ function TooltipPanel({
                 />
                 真爱票
                 {data.loveVoteWeight !== null ? (
-                  <span className="absolute left-full top-1/2 ml-1 -translate-y-1/2 rounded-full bg-[#F8D7DE] px-1 py-0.5 text-[9px] font-semibold leading-none text-[#B34A62]">
+                  <span className={cn(
+                    "absolute left-full top-1/2 ml-1 -translate-y-1/2 bg-[#F8D7DE] px-1 py-0.5 text-[9px] font-semibold leading-none text-[#B34A62]",
+                    inBracket ? "rounded-[3px]" : "rounded-full",
+                  )}>
                     x{data.loveVoteWeight}
                   </span>
                 ) : null}
@@ -387,7 +381,7 @@ function TooltipPanel({
             <BreakdownValue value={data.right?.loveVoteCount} />
           </div>
           {presentation.tiebreakExplanation ? (
-            <div className="mx-4 mb-3 rounded-xl bg-[#F1F1F1] px-3 py-2 text-center text-xs italic leading-5 text-[#666]">
+            <div className={cn("mx-4 mb-3 bg-[#F1F1F1] px-3 py-2 text-center text-xs italic leading-5 text-[#666]", detailRadius)}>
               <div className="whitespace-pre-line">
                 {presentation.tiebreakExplanation}
               </div>
@@ -415,9 +409,11 @@ function TooltipPanel({
 export function TournamentMatchTooltip({
   data,
   children,
+  inBracket = false,
 }: {
   data: TournamentMatchTooltipData;
   children: ReactNode;
+  inBracket?: boolean;
 }) {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -559,7 +555,10 @@ export function TournamentMatchTooltip({
       <button
         ref={triggerRef}
         type="button"
-        className="block w-full min-w-0 max-w-full overflow-hidden rounded-2xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B9854C] focus-visible:ring-offset-2"
+        className={cn(
+          "block w-full min-w-0 max-w-full overflow-hidden text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B9854C] focus-visible:ring-offset-2",
+          inBracket ? "rounded-[3px]" : "rounded-2xl",
+        )}
         aria-expanded={open}
         aria-controls={open ? tooltipId : undefined}
         onMouseEnter={handleMouseEnter}
@@ -591,7 +590,7 @@ export function TournamentMatchTooltip({
                 setFocused(false);
               }}
             >
-              <TooltipPanel data={data} tooltipId={tooltipId} pinned={pinned} />
+              <TooltipPanel data={data} tooltipId={tooltipId} pinned={pinned} inBracket={inBracket} />
             </div>,
             document.body,
           )

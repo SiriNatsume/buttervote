@@ -1,5 +1,5 @@
 import { VoteImage } from "@/components/vote-image";
-import { Trophy, UserRound } from "lucide-react";
+import { Flag, Trophy, UserRound } from "lucide-react";
 import { getPublicImageUrl } from "@/lib/image/image-url";
 import type {
   TournamentBracketData,
@@ -16,6 +16,7 @@ import { TournamentBracketShareButton } from "@/components/tournament-bracket-sh
 import { TournamentBracketScroll } from "@/components/tournament-bracket-scroll";
 import { contestVoteHref } from "@/lib/vote-entry";
 
+const MATCH_COLUMN_WIDTH = 232;
 const ROUND_COLUMNS = [
   { round: "round_of_16", title: "16 强", count: 8, span: 1 },
   { round: "quarterfinal", title: "8 强", count: 4, span: 2 },
@@ -98,7 +99,7 @@ function ParticipantRow({
       {participant && resultVisible && participant.score !== null ? (
         <span
           className={cn(
-            "relative z-[1] -mr-px flex h-7 min-w-7 shrink-0 items-center justify-center rounded-full border border-[#D2D2D2] bg-[#ECECEC] px-1 text-center text-xs font-bold tabular-nums text-[#2F2F2F]",
+            "relative z-[1] -mr-px flex h-7 min-w-7 shrink-0 items-center justify-center rounded-[3px] border border-[#D2D2D2] bg-[#ECECEC] px-1 text-center text-xs font-bold tabular-nums text-[#2F2F2F]",
             participant.isWinner &&
               "border-[#2F7540] bg-[#3C8B4F] text-white",
           )}
@@ -115,7 +116,7 @@ function MatchNode({ match }: { match: TournamentBracketMatch | null }) {
   const content = (
     <div
       className={cn(
-        "overflow-hidden rounded-2xl border bg-white/90 shadow-sm transition-colors",
+        "overflow-hidden rounded-[3px] border bg-white/90 shadow-sm transition-colors",
         match
           ? "border-[#DCC89D]"
           : "border-dashed border-[#DCC89D]/80 bg-white/55",
@@ -175,7 +176,7 @@ function MatchNode({ match }: { match: TournamentBracketMatch | null }) {
   };
 
   return (
-    <TournamentMatchTooltip data={tooltipData}>
+    <TournamentMatchTooltip data={tooltipData} inBracket>
       {content}
     </TournamentMatchTooltip>
   );
@@ -190,14 +191,24 @@ function StageHeader({
   column: number;
   round: string;
 }) {
+  const markerClass = "pointer-events-none absolute top-1/2 size-[15px] -translate-y-1/2 text-[#82522E]";
+
   return (
-    <div
-      className="snap-start rounded-xl border border-[#E1CCA0] bg-white/90 px-3 py-2 text-center text-sm font-bold leading-5 text-[#4A2B1B]"
+    <h3
+      className="relative flex snap-start items-center justify-center text-[15px] font-semibold leading-5 text-[#4A2B1B]"
       style={{ gridColumn: column, gridRow: 1 }}
       data-bracket-round={round}
     >
-      {title}
-    </div>
+      <span className="relative whitespace-nowrap bg-[#FFF8E8] px-2">
+        {round === "round_of_16" && (
+          <Flag className={cn(markerClass, "right-full")} strokeWidth={1.65} aria-hidden="true" />
+        )}
+        {title}
+        {round === "final" && (
+          <Trophy className={cn(markerClass, "left-full")} strokeWidth={1.65} aria-hidden="true" />
+        )}
+      </span>
+    </h3>
   );
 }
 
@@ -277,7 +288,7 @@ function ChampionCard({ champion }: { champion: TournamentBracketParticipant }) 
         冠军
       </div>
       <div className="flex min-w-0 items-center justify-center gap-2">
-        <div className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-xl border-2 border-[#F0C45C] bg-white">
+        <div className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-[calc(1rem-2px)] border-2 border-[#F0C45C] bg-white">
           {imageUrl ? (
             <VoteImage maxWidth={128} sizes="36px"
               src={imageUrl}
@@ -314,10 +325,11 @@ function FinalColumn({
         {champion ? <ChampionCard champion={champion} /> : null}
       </div>
       <MatchNode match={finalMatch} />
-      <div className="flex min-h-0 flex-col justify-start pt-8">
-        <div className="mb-2 rounded-xl border border-[#E1CCA0] bg-white/90 px-3 py-1.5 text-center text-xs font-bold text-[#4A2B1B]">
+      <div className="flex min-h-0 flex-col justify-start pt-6">
+        <h4 className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold leading-4 text-[#82522E]">
+          <span aria-hidden="true" className="h-2.5 w-0.5 shrink-0 bg-current" />
           季军赛
-        </div>
+        </h4>
         <MatchNode match={thirdPlaceMatch} />
       </div>
     </div>
@@ -335,6 +347,7 @@ export function TournamentBracket({
     return (
       <MascotEmptyState
         kind="bracketNotReady"
+        className="rounded-3xl"
         title={`${bracket.tournament.name} 的赛程图还没准备好`}
       >
         等待赛事抽签或上一轮结果生成后，对阵图会显示在这里。
@@ -356,7 +369,7 @@ export function TournamentBracket({
 
   return (
     <section
-      className="w-full min-w-0 max-w-full overflow-hidden rounded-2xl border border-[#EED8AA]/70 bg-[#FFF8E8] p-3 shadow-sm sm:p-4"
+      className="w-full min-w-0 max-w-full overflow-hidden rounded-3xl border border-[#EED8AA]/70 bg-[#FFF8E8] p-3 shadow-sm sm:p-4"
       data-bracket-share-root={loading ? undefined : true}
       role={loading ? "status" : undefined}
       aria-busy={loading || undefined}
@@ -379,10 +392,15 @@ export function TournamentBracket({
             className="grid w-max max-w-none gap-x-0 gap-y-2 p-3 sm:p-4"
             data-bracket-share-grid
             style={{
-              gridTemplateColumns: "232px 28px 232px 28px 232px 28px 232px",
-              gridTemplateRows: "36px repeat(8, 64px)",
+              gridTemplateColumns: `repeat(${ROUND_COLUMNS.length}, ${MATCH_COLUMN_WIDTH}px 28px) ${MATCH_COLUMN_WIDTH}px`,
+              gridTemplateRows: "30px repeat(8, 64px)",
             }}
           >
+            <div
+              aria-hidden="true"
+              className="pointer-events-none col-span-full row-start-1 h-px self-center bg-[#DFCDA9]"
+              style={{ marginInline: MATCH_COLUMN_WIDTH / 2 }}
+            />
             {ROUND_COLUMNS.map((round, index) => {
               const column = index * 2 + 1;
               return (
