@@ -34,6 +34,6 @@ node --import tsx --test tests/both-support.test.ts
 docker exec -i supabase_db_butter-vote-local psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/both_support.sql
 ```
 
-全量测试在 Node 22 或更新版本直接运行 `npm test`。使用 Node 20 时，当前 Supabase SDK 的测试需要 `NODE_OPTIONS=--experimental-websocket npm test`。
+开发、测试和构建统一使用 Node.js 24。使用 nvm 时先运行 `nvm use`，然后直接运行 `npm test`，无需额外的 WebSocket 实验选项。
 
 公开结果继续遵守统一可见性规则：投票期间隐藏真爱加权，发布后公开加权；同时支持在两种情况下均为双方各 1 分。

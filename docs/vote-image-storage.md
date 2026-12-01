@@ -14,7 +14,7 @@ from storage.objects where bucket_id = 'vote-images'
   and archived_at is null and not coalesce(is_delete_marker, false);
 ```
 
-使用 Node 22+ 和项目锁定的依赖。先创建专用私有桶，使用 Wrangler 登录或配置仅有目标账号 R2 权限的 `CLOUDFLARE_API_TOKEN`。在仓库目录运行：
+使用 Node.js 24 和项目锁定的依赖（nvm 用户先运行 `nvm use`）。先创建专用私有桶，使用 Wrangler 登录或配置仅有目标账号 R2 权限的 `CLOUDFLARE_API_TOKEN`。在仓库目录运行：
 
 ```sh
 npm run media:migrate -- --manifest .local/vote-images.json --prepare

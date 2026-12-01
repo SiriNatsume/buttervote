@@ -14,7 +14,7 @@
 
 ## 本地运行
 
-本项目提供与生产环境完全隔离的本地 Supabase。需要 Node.js 22+（本次验证使用 24）、Docker Desktop：
+本项目提供与生产环境完全隔离的本地 Supabase。开发、测试和构建统一使用 Node.js 24（使用 nvm 时先运行 `nvm use`），并需要 Docker Desktop：
 
 ```bash
 npm install
