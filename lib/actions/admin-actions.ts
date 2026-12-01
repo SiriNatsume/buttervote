@@ -4,7 +4,7 @@ import { invalidatePublicSiteSettings } from "@/lib/site-settings";
 import { revalidatePath } from "next/cache";
 import { scheduleBracketImageWarmup } from "@/lib/bracket-image/warmup";
 import { z } from "zod";
-import { getActionAdmin, requireAdmin } from "@/lib/auth";
+import { getActionAdmin } from "@/lib/auth";
 import { toUserFacingError } from "@/lib/action-error";
 import {
   closedResultVisibilities,
@@ -451,20 +451,6 @@ async function getContestDescriptionMaxLength(
     .maybeSingle();
 
   return data?.candidate_description_max_length ?? null;
-}
-
-async function ensureDescriptionWithinContestLimit(
-  supabase: ServerDataClient,
-  contestId: string,
-  description: string | undefined,
-  onError: (message: string) => never,
-) {
-  const maxLength = await getContestDescriptionMaxLength(supabase, contestId);
-  const error = getDescriptionLimitError(description, maxLength);
-
-  if (error) {
-    onError(error);
-  }
 }
 
 async function getGroupValidationError(groupId: string | null) {

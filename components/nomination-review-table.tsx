@@ -1,7 +1,7 @@
 "use client";
 
 import { VoteImage } from "@/components/vote-image";
-import { useEffect, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { Check, ImageIcon, X } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -82,12 +82,14 @@ export function NominationReviewTable({
 }: {
   nominations: ReviewNomination[];
 }) {
-  const [rows, setRows] = useState(nominations);
+  const [reviewedVersions, setReviewedVersions] = useState<Record<string, string>>({});
+  const rows = nominations.filter((nomination) => reviewedVersions[nomination.id] !== nomination.updated_at);
   const [pendingReview, setPendingReview] = useState<{
     id: string;
     action: ReviewAction;
   } | null>(null);
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [selectedVersions, setSelectedVersions] = useState<Record<string, string>>({});
+  const selectedIds = rows.filter((row) => selectedVersions[row.id] === row.updated_at).map((row) => row.id);
   const [batchAction, setBatchAction] = useState<ReviewAction | null>(null);
   const [batchRejectReason, setBatchRejectReason] = useState("");
   const [singleRejectTarget, setSingleRejectTarget] =
@@ -96,28 +98,22 @@ export function NominationReviewTable({
   const [isBatchPending, setIsBatchPending] = useState(false);
   const [, startTransition] = useTransition();
 
-  useEffect(() => {
-    setRows(nominations);
-  }, [nominations]);
-
-  useEffect(() => {
-    const rowIds = new Set(rows.map((row) => row.id));
-    setSelectedIds((current) => current.filter((id) => rowIds.has(id)));
-  }, [rows]);
-
   const selectedSet = new Set(selectedIds);
   const allSelected = rows.length > 0 && selectedIds.length === rows.length;
 
   function toggleAll(checked: boolean) {
-    setSelectedIds(checked ? rows.map((nomination) => nomination.id) : []);
+    setSelectedVersions(checked ? Object.fromEntries(rows.map((row) => [row.id, row.updated_at])) : {});
   }
 
   function toggleSelected(nominationId: string, checked: boolean) {
-    setSelectedIds((current) =>
-      checked
-        ? [...new Set([...current, nominationId])]
-        : current.filter((id) => id !== nominationId),
-    );
+    const row = rows.find((nomination) => nomination.id === nominationId);
+    if (!row) return;
+    setSelectedVersions((current) => {
+      const next = { ...current };
+      if (checked) next[nominationId] = row.updated_at;
+      else delete next[nominationId];
+      return next;
+    });
   }
 
   function handleReview(
@@ -146,9 +142,8 @@ export function NominationReviewTable({
           return;
         }
 
-        setRows((current) =>
-          current.filter((nomination) => nomination.id !== nominationId),
-        );
+        const reviewed = rows.find((row) => row.id === nominationId);
+        if (reviewed) setReviewedVersions((current) => ({ ...current, [reviewed.id]: reviewed.updated_at }));
         setSingleRejectTarget(null);
         setSingleRejectReason("");
         toast.success(result.message ?? "审核已更新");
@@ -192,10 +187,11 @@ export function NominationReviewTable({
         }
 
         const reviewedIds = new Set(selectedIds);
-        setRows((current) =>
-          current.filter((nomination) => !reviewedIds.has(nomination.id)),
-        );
-        setSelectedIds([]);
+        setReviewedVersions((current) => ({
+          ...current,
+          ...Object.fromEntries(rows.filter((row) => reviewedIds.has(row.id)).map((row) => [row.id, row.updated_at])),
+        }));
+        setSelectedVersions({});
         setBatchAction(null);
         setBatchRejectReason("");
         toast.success(result.message ?? "批量审核已完成");

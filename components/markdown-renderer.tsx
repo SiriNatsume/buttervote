@@ -86,6 +86,7 @@ function MarkdownImage({
   width,
 }: ComponentPropsWithoutRef<"img">) {
   return (
+    // eslint-disable-next-line @next/next/no-img-element -- Sanitized Markdown allows external images of unknown dimensions outside the optimizer allowlist.
     <img src={src} title={title} width={width} alt={alt ?? ""} loading="lazy" decoding="async" />
   );
 }
@@ -107,6 +108,7 @@ function createHeadingComponent(
   slugger: ReturnType<typeof createMarkdownHeadingSlugger>,
 ) {
   return function MarkdownHeading({ node: _node, children, className, ...props }: MarkdownHeadingProps) {
+    void _node; // Strip the Markdown AST node instead of forwarding it to the DOM.
     return React.createElement(
       tag,
       {

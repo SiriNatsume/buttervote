@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import { useEffect, useTransition } from "react";
+import { useCallback, useEffect, useTransition } from "react";
 import {
   Archive,
   ChevronsDown,
@@ -88,11 +88,11 @@ export function ContestCallingAdminPanel({
       session.status !== "completed",
   );
 
-  function runAction(
+  const runAction = useCallback((
     action: (formData: FormData) => Promise<ActionResult>,
     formData: FormData,
     successMessage: string,
-  ) {
+  ) => {
     if (isPending) {
       return;
     }
@@ -110,7 +110,7 @@ export function ContestCallingAdminPanel({
         toast.error(error instanceof Error ? toUserFacingError(error.message) : toUserFacingError());
       }
     });
-  }
+  }, [isPending, router, startTransition]);
 
   function generate() {
     const formData = new FormData();
@@ -119,18 +119,19 @@ export function ContestCallingAdminPanel({
     runAction(generateContestCallingSessionAction, formData, "已生成唱票。");
   }
 
-  function control(intent: string, extra?: Record<string, string>) {
-    if (!session) {
+  const sessionId = session?.id;
+  const control = useCallback((intent: string, extra?: Record<string, string>) => {
+    if (!sessionId) {
       return;
     }
     const formData = new FormData();
-    formData.set("sessionId", session.id);
+    formData.set("sessionId", sessionId);
     formData.set("intent", intent);
     for (const [key, value] of Object.entries(extra ?? {})) {
       formData.set(key, value);
     }
     runAction(controlContestCallingSessionAction, formData, "唱票状态已更新。");
-  }
+  }, [sessionId, runAction]);
 
   useEffect(() => {
     if (
@@ -148,7 +149,7 @@ export function ContestCallingAdminPanel({
     }, Math.max(2, Number(session.auto_interval_seconds) || 5) * 1000);
 
     return () => window.clearTimeout(timeout);
-  }, [session, currentStep, totalSteps, isPending]);
+  }, [session, currentStep, totalSteps, isPending, control]);
 
   return (
     <Card className="border-[#F0D08A] bg-[#FFF8E8]">

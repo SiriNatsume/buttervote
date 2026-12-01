@@ -3,7 +3,7 @@ export interface Env {
   CRON_SECRET: string;
 }
 
-export default {
+const cronWorker = {
   async scheduled(
     _controller: ScheduledController,
     env: Env,
@@ -19,6 +19,8 @@ export default {
     });
   },
 };
+
+export default cronWorker;
 
 async function applyScheduledTransitions(env: Env) {
   const endpoint = new URL("/api/cron/apply-scheduled-transitions", env.APP_URL);

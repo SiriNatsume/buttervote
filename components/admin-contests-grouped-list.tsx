@@ -2,7 +2,8 @@
 
 import { VoteImage } from "@/components/vote-image";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
+import { useGroupExpansion } from "@/components/use-group-expansion";
 import {
   ChevronDown,
   ChevronRight,
@@ -294,9 +295,6 @@ export function AdminContestsGroupedList({
 
     return keys.length > 0 ? keys : groupedSections[0] ? [groupedSections[0].key] : [];
   }, [groupedSections]);
-  const [openGroupIds, setOpenGroupIds] = useState<Set<string>>(
-    () => new Set(defaultOpenKeys),
-  );
   const groupNameById = useMemo(
     () => new Map(groups.map((group) => [group.id, group.name])),
     [groups],
@@ -322,37 +320,9 @@ export function AdminContestsGroupedList({
     (sum, section) => sum + section.contests.length,
     0,
   );
-  const filteredSectionKeys = filteredSections
-    .map((section) => section.key)
-    .join("|");
-
-  useEffect(() => {
-    if (!query) {
-      return;
-    }
-
-    setOpenGroupIds(new Set(filteredSections.map((section) => section.key)));
-  }, [filteredSectionKeys, filteredSections, query]);
-
-  function toggleGroup(groupKey: string) {
-    setOpenGroupIds((current) => {
-      const next = new Set(current);
-      if (next.has(groupKey)) {
-        next.delete(groupKey);
-      } else {
-        next.add(groupKey);
-      }
-      return next;
-    });
-  }
-
-  function expandAll() {
-    setOpenGroupIds(new Set(filteredSections.map((section) => section.key)));
-  }
-
-  function collapseAll() {
-    setOpenGroupIds(new Set());
-  }
+  const { openGroupIds, toggleGroup, expandAll, collapseAll } = useGroupExpansion(
+    query, filteredSections.map((section) => section.key), defaultOpenKeys,
+  );
 
   function archiveContest(contestId: string) {
     setArchivedContestIds((current) => {
@@ -412,6 +382,7 @@ export function AdminContestsGroupedList({
                   type="button"
                   className="flex w-full items-center gap-3 px-4 py-4 text-left transition hover:bg-[#FFF3D0]/60 sm:px-5"
                   onClick={() => toggleGroup(section.key)}
+                  aria-expanded={isOpen}
                 >
                   {isOpen ? (
                     <ChevronDown className="size-5 shrink-0 text-primary" />

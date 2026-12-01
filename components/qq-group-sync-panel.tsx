@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { requestQQGroupSync, removeQQGroupRosterMembers } from "@/lib/actions/qq-group-sync-actions";
 import { TransitionActionForm } from "@/components/transition-action-form";
@@ -45,11 +45,35 @@ function RemoveMatchesDialog({ userGroupId, ids = [], all = false, count, label,
   </Dialog>;
 }
 
-export function QQGroupSyncPanel({ userGroupId, ...initial }: {
-  userGroupId: string; config: QQGroupSyncConfig | null; job: QQGroupSyncJob | null;
+type SyncSnapshot = {
+  config: QQGroupSyncConfig | null; job: QQGroupSyncJob | null;
   members: QQGroupRosterMember[]; page: number; totalPages: number;
-}) {
-  const [snapshot, setSnapshot] = useState(initial);
+};
+type SyncPanelProps = SyncSnapshot & { userGroupId: string };
+type LocalSnapshot = {
+  source: SyncSnapshot; snapshot: SyncSnapshot; readError: string | null; refreshing: boolean;
+};
+
+export function QQGroupSyncPanel(props: SyncPanelProps) {
+  return <QQGroupSyncView key={`${props.userGroupId}:${props.page}`} {...props} />;
+}
+
+function QQGroupSyncView({ userGroupId, ...initial }: SyncPanelProps) {
+  const serverSnapshot = useMemo(() => ({
+    config: initial.config, job: initial.job, members: initial.members,
+    page: initial.page, totalPages: initial.totalPages,
+  }), [initial.config, initial.job, initial.members, initial.page, initial.totalPages]);
+  const [localSnapshot, setLocalSnapshot] = useState<LocalSnapshot | null>(null);
+  const { snapshot, readError, refreshing } = localSnapshot?.source === serverSnapshot
+    ? localSnapshot : { snapshot: serverSnapshot, readError: null, refreshing: false };
+  const patchSnapshot = useCallback((patch: Partial<Omit<LocalSnapshot, "source">>) => {
+    setLocalSnapshot((current) => ({
+      ...(current?.source === serverSnapshot ? current : {
+        source: serverSnapshot, snapshot: serverSnapshot, readError: null, refreshing: false,
+      }),
+      ...patch,
+    }));
+  }, [serverSnapshot]);
   const router = useRouter();
   const lastCompletedJob = useRef(initial.job?.status === "succeeded" ? initial.job.id : null);
   const { config, job, members, page, totalPages } = snapshot;
@@ -59,14 +83,12 @@ export function QQGroupSyncPanel({ userGroupId, ...initial }: {
       router.refresh();
     }
   }, [job?.id, job?.status, router]);
-  const [readError, setReadError] = useState<string | null>(null);
-  const [refreshing, setRefreshing] = useState(false);
   const requestRef = useRef<AbortController | null>(null);
-  useEffect(() => {
-    setSnapshot({ config: initial.config, job: initial.job, members: initial.members, page: initial.page, totalPages: initial.totalPages });
-    setReadError(null);
-  }, [initial.config, initial.job, initial.members, initial.page, initial.totalPages]);
-  useEffect(() => () => requestRef.current?.abort(), []);
+  // A response started against an older server snapshot must not replace new props.
+  useEffect(() => () => {
+    requestRef.current?.abort();
+    requestRef.current = null;
+  }, [serverSnapshot]);
   const refreshSnapshot = useCallback(async (force = false) => {
     if (requestRef.current && !force) return;
     requestRef.current?.abort();
@@ -75,7 +97,7 @@ export function QQGroupSyncPanel({ userGroupId, ...initial }: {
     let timedOut = false;
     let failureMessage = "读取匹配名单失败，已保留当前显示，请点击刷新名单重试。";
     const timeout = setTimeout(() => { timedOut = true; controller.abort(); }, 20000);
-    setRefreshing(true);
+    patchSnapshot({ refreshing: true });
     try {
       const response = await fetch(`/api/admin/user-groups/${userGroupId}/qq-group-sync?rosterPage=${page}`, {
         credentials: "same-origin", cache: "no-store", signal: controller.signal,
@@ -84,21 +106,21 @@ export function QQGroupSyncPanel({ userGroupId, ...initial }: {
         if (response.status === 403) failureMessage = "登录状态已失效或无管理权限，请重新登录后刷新名单。";
         throw new Error("snapshot_unavailable");
       }
-      const next = await response.json() as typeof initial;
+      const next = await response.json() as SyncSnapshot;
       if (!Array.isArray(next.members) || !Number.isSafeInteger(next.page) || !Number.isSafeInteger(next.totalPages)) {
         throw new Error("invalid_snapshot");
       }
-      if (!controller.signal.aborted) { setSnapshot(next); setReadError(null); }
+      if (!controller.signal.aborted && requestRef.current === controller) patchSnapshot({ snapshot: next, readError: null });
     } catch {
-      if (!controller.signal.aborted || timedOut) setReadError(failureMessage);
+      if (requestRef.current === controller && (!controller.signal.aborted || timedOut)) patchSnapshot({ readError: failureMessage });
     } finally {
       clearTimeout(timeout);
       if (requestRef.current === controller) {
         requestRef.current = null;
-        if (!controller.signal.aborted || timedOut) setRefreshing(false);
+        if (!controller.signal.aborted || timedOut) patchSnapshot({ refreshing: false });
       }
     }
-  }, [userGroupId, page]);
+  }, [userGroupId, page, patchSnapshot]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const selectedIds = members.filter((member) => selected.has(member.qq_user_id)).map((member) => member.qq_user_id);
   const allSelected = members.length > 0 && selectedIds.length === members.length;

@@ -237,6 +237,7 @@ export function HallOfFameGallery({
                   className={`group w-full overflow-hidden rounded-2xl border border-[#EED8AA]/70 bg-[#FFFCF4] p-3 text-left shadow-sm transition-[box-shadow,border-color] duration-300 hover:border-orange-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${index === activeIndex ? "shadow-md" : ""}`}
                 >
                   <div className="aspect-[3/4] overflow-hidden rounded-xl bg-[#F6E9CE]">
+                    {/* eslint-disable-next-line @next/next/no-img-element -- The gallery switches between pregenerated thumbnails and the original poster after preload. */}
                     <img
                       src={
                         loadedOriginalIds.has(item.id)
@@ -312,6 +313,7 @@ export function HallOfFameGallery({
         >
           <DialogTitle className="sr-only">查看海报大图</DialogTitle>
           {selected ? (
+            // eslint-disable-next-line @next/next/no-img-element -- Fullscreen poster viewing intentionally uses the uploaded original.
             <img
               src={selected.posterUrl}
               alt={`${selected.eventTitle}胜者海报`}

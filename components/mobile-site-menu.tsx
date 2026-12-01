@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   ChevronDown,
   LogIn,
@@ -25,16 +25,16 @@ type MobileMenuProfile = {
 } | null;
 
 export function SiteAccountMenu({ profile }: { profile: MobileMenuProfile }) {
+  const pathname = usePathname();
+  return <AccountMenu key={pathname} pathname={pathname} profile={profile} />;
+}
+
+function AccountMenu({ profile, pathname }: { profile: MobileMenuProfile; pathname: string }) {
   const [open, setOpen] = useState(false);
   const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
   const avatarUrl = profile?.avatarUrl && profile.avatarUrl !== failedAvatarUrl ? profile.avatarUrl : null;
-  const pathname = usePathname();
   const onVotePage = isVotePage(pathname);
   const hasRejectedNominations = Boolean(profile?.hasRejectedNominations);
-
-  useEffect(() => {
-    setOpen(false);
-  }, [pathname]);
 
   function close() {
     setOpen(false);
@@ -60,6 +60,7 @@ export function SiteAccountMenu({ profile }: { profile: MobileMenuProfile }) {
         onVotePage && "max-lg:min-h-11",
       )}>
         {avatarUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element -- External QQ avatars load directly with no-referrer and an explicit error fallback.
           <img src={avatarUrl} alt="" onError={() => setFailedAvatarUrl(avatarUrl)} referrerPolicy="no-referrer"
             className="size-7 shrink-0 rounded-full bg-[#FFF0C0] object-cover lg:size-[30px]" />
         ) : (
@@ -81,6 +82,7 @@ export function SiteAccountMenu({ profile }: { profile: MobileMenuProfile }) {
         {profile ? (
           <div className="mb-3 flex items-center gap-3 rounded-xl bg-[#FFF8E8] p-3">
             {avatarUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element -- Preserve no-referrer and direct loading for external QQ avatars.
               <img
                 src={avatarUrl}
                 alt="头像"
