@@ -49,7 +49,7 @@ export function ExistingNominationsList({
   return (
     <section
       className={cn(
-        "overflow-hidden rounded-3xl border border-[#EED8AA]/70 bg-[#FFFCF4]/85 shadow-sm",
+        "overflow-hidden rounded-2xl border border-[#EED8AA]/70 bg-[#FFFCF4]/85 shadow-sm",
         className,
       )}
     >

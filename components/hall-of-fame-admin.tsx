@@ -267,7 +267,7 @@ export function HallOfFameAdmin({
               <button
                 type="button"
                 onClick={() => setPreviewUrl(entry.posterUrl)}
-                className="h-24 w-[4.5rem] shrink-0 overflow-hidden rounded-lg bg-[#F6E9CE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                className="h-24 w-[4.5rem] shrink-0 overflow-hidden rounded-xl bg-[#F6E9CE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 aria-label={`预览${entry.winnerName}的海报`}
               >
                 <img

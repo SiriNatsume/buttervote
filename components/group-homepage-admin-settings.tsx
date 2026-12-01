@@ -62,7 +62,7 @@ export function GroupHomepageAdminSettings({
 
   return (
     <div className="grid gap-6 lg:grid-cols-2">
-      <div className="space-y-4 rounded-xl border border-[#EED8AA]/70 p-4">
+      <div className="space-y-4 rounded-2xl border border-[#EED8AA]/70 p-4">
         <div>
           <h3 className="font-semibold">对阵图区域</h3>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -99,7 +99,7 @@ export function GroupHomepageAdminSettings({
         </TransitionActionForm>
       </div>
 
-      <div className="space-y-4 rounded-xl border border-[#EED8AA]/70 p-4">
+      <div className="space-y-4 rounded-2xl border border-[#EED8AA]/70 p-4">
         <div>
           <h3 className="font-semibold">关联页面</h3>
           <p className="mt-1 text-sm text-muted-foreground">

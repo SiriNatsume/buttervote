@@ -92,7 +92,7 @@ export function ResultCandidateFinder({ items, showImage, scoreLabel }: {
         {query && (
           <button
             type="button" aria-label="清空搜索"
-            className="absolute inset-y-0 right-1 min-w-11 rounded-lg text-sm text-[#834322] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="absolute inset-y-0 right-1 min-w-11 rounded-xl text-sm text-[#834322] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             onClick={() => {
               setQuery("");
               input.current?.focus();
@@ -104,7 +104,7 @@ export function ResultCandidateFinder({ items, showImage, scoreLabel }: {
       </div>
       <p role="status" className="sr-only">{visible ? `匹配到 ${matches.length} 个候选项` : ""}</p>
       {visible && (
-        <div className="absolute inset-x-0 top-[calc(100%-4px)] rounded-xl border border-[#D9BE91] bg-[#FFFCF4] p-1 shadow-lg">
+        <div className="absolute inset-x-0 top-[calc(100%-4px)] rounded-2xl border border-[#D9BE91] bg-[#FFFCF4] p-1 shadow-lg">
           <ul id={menuId} ref={menu} aria-label="匹配的候选项" className="max-h-[min(17rem,35dvh)] overflow-y-auto overscroll-contain">
             {matches.map((item) => {
               const rankLabel = `${item.tied ? "并列" : ""}第 ${item.rank} 名`;
@@ -114,7 +114,7 @@ export function ResultCandidateFinder({ items, showImage, scoreLabel }: {
                     type="button"
                     onClick={() => locate(item)}
                     aria-label={`定位${item.name}，${rankLabel}，${scoreLabel} ${item.score} 分`}
-                    className="flex min-h-11 w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-[#FFF2D7] focus-visible:bg-[#FFF2D7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                    className="flex min-h-11 w-full items-center gap-2 rounded-xl px-2 py-1.5 text-left text-sm hover:bg-[#FFF2D7] focus-visible:bg-[#FFF2D7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                   >
                     <VoteCandidateThumb candidate={item} show={showImage} compact />
                     <span className="min-w-0 flex-1 break-words font-medium">{item.name}</span>

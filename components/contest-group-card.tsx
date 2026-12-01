@@ -30,7 +30,7 @@ export function ContestGroupCard({
   return (
     <Card className="flex h-full flex-col overflow-hidden transition hover:border-orange-200 hover:shadow-md">
       <div className="p-3 pb-0">
-        <div className="aspect-video overflow-hidden rounded-2xl bg-muted">
+        <div className="aspect-video overflow-hidden rounded-xl bg-muted">
           {imageUrl ? (
             <VoteImage maxWidth={1024} sizes="(min-width: 1440px) 350px, (min-width: 768px) 50vw, 100vw"
               src={imageUrl}

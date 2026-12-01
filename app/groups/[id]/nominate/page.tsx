@@ -142,7 +142,7 @@ export default async function GroupNominatePage({
   return (
     <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
       <ActivityBreadcrumb group={group} current="参与提名" />
-      <div className="mb-8 overflow-hidden rounded-3xl border border-[#EED8AA]/70 bg-[#FFFCF4]/90 shadow-sm">
+      <div className="mb-8 overflow-hidden rounded-2xl border border-[#EED8AA]/70 bg-[#FFFCF4]/90 shadow-sm">
         <div className="aspect-video bg-muted">
           {coverUrl ? (
             <img

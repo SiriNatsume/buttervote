@@ -335,7 +335,7 @@ export function GroupVoteForm({
     return (
       <div
         className={cn(
-          "mt-3 inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border px-3 py-1.5 text-sm",
+          "mt-3 inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border px-3 py-1.5 text-sm",
           checked
             ? "border-[#FFB3C1] bg-[#FFE4EA] text-[#C73555]"
             : "border-[#F1D6A1] bg-white/50 text-muted-foreground",
@@ -802,7 +802,7 @@ export function GroupVoteForm({
           <div className="space-y-4">
             <LoveVoteSupplementPanel supplement={supplement} disabled={isSubmitting} />
             <details className="group space-y-4 rounded-2xl border bg-[#FFFCF4]/60 p-4 sm:p-5" open={unvotedContests.length === 0}>
-              <summary className="flex cursor-pointer list-none items-center gap-3 rounded-lg text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+              <summary className="flex cursor-pointer list-none items-center gap-3 rounded-xl text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
                 <Check className="size-4 text-[#526C53]" aria-hidden="true" />
                 已投票的活动 · {votedContests.length} 场
                 <ChevronRight className="ml-auto size-4 shrink-0 transition-transform group-open:rotate-90" aria-hidden="true" />

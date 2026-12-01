@@ -14,6 +14,8 @@ import {
 import { logoutAction } from "@/lib/actions/auth-actions";
 import { FormSubmitButton } from "@/components/form-submit-button";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { isVotePage } from "@/lib/vote-entry";
 
 type MobileMenuProfile = {
   role: string;
@@ -27,6 +29,7 @@ export function SiteAccountMenu({ profile }: { profile: MobileMenuProfile }) {
   const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
   const avatarUrl = profile?.avatarUrl && profile.avatarUrl !== failedAvatarUrl ? profile.avatarUrl : null;
   const pathname = usePathname();
+  const onVotePage = isVotePage(pathname);
   const hasRejectedNominations = Boolean(profile?.hasRejectedNominations);
 
   useEffect(() => {
@@ -39,7 +42,7 @@ export function SiteAccountMenu({ profile }: { profile: MobileMenuProfile }) {
 
   if (!profile) {
     return (
-      <Button asChild size="sm" className="ml-auto min-h-10">
+      <Button asChild size="sm" className={cn("min-h-10", onVotePage && "max-lg:min-h-11")}>
         <Link href="/login"><LogIn className="size-4" />登录</Link>
       </Button>
     );
@@ -50,9 +53,12 @@ export function SiteAccountMenu({ profile }: { profile: MobileMenuProfile }) {
       name="site-header-navigation"
       open={open}
       onToggle={(event) => setOpen(event.currentTarget.open)}
-      className="relative ml-auto shrink-0"
+      className="relative shrink-0"
     >
-      <summary className="relative flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-full border border-[#E9E1D2] bg-[#FFFEFA] py-1 pl-1 pr-2.5 text-[#49372C] transition-colors hover:bg-[#FFF3D0] [&::-webkit-details-marker]:hidden">
+      <summary className={cn(
+        "relative flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-xl border border-[#E9E1D2] bg-[#FFFEFA] py-1 pl-1 pr-2.5 text-[#49372C] transition-colors hover:bg-[#FFF3D0] [&::-webkit-details-marker]:hidden",
+        onVotePage && "max-lg:min-h-11",
+      )}>
         {avatarUrl ? (
           <img src={avatarUrl} alt="" onError={() => setFailedAvatarUrl(avatarUrl)} referrerPolicy="no-referrer"
             className="size-7 shrink-0 rounded-full bg-[#FFF0C0] object-cover lg:size-[30px]" />
@@ -61,7 +67,9 @@ export function SiteAccountMenu({ profile }: { profile: MobileMenuProfile }) {
             <UserRound className="size-4" aria-hidden="true" />
           </span>
         )}
-        <span className="max-w-16 truncate text-[11px] sm:max-w-32 sm:text-[13px]">{profile.displayName}</span>
+        <span className={cn("max-w-16 truncate text-[11px] sm:max-w-32 sm:text-[13px]", onVotePage && "max-[359px]:sr-only")}>
+          {profile.displayName}
+        </span>
         <ChevronDown className="size-3 shrink-0 lg:size-3.5" aria-hidden="true" />
         {hasRejectedNominations ? (
           <span className="absolute -right-1 -top-1 size-2.5 rounded-full bg-red-500 ring-2 ring-[#FFFCF4]">

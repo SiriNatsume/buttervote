@@ -131,7 +131,7 @@ export function MascotEmptyState({
   return (
     <div
       className={cn(
-        "overflow-hidden rounded-3xl border border-[#EED8AA]/70 bg-[#FFFCF4]/90",
+        "overflow-hidden rounded-2xl border border-[#EED8AA]/70 bg-[#FFFCF4]/90",
         compact
           ? "px-5 py-4"
           : "px-6 py-7 shadow-sm sm:px-8 sm:py-8",

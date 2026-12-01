@@ -28,7 +28,7 @@
   height: 48px;
   overflow: hidden;
   border: 1px solid #d5ab53;
-  border-radius: 999px;
+  border-radius: theme("borderRadius.xl");
   background: transparent;
   color: #735015;
   box-shadow: var(--journey-glow);

@@ -68,7 +68,7 @@ function CollapsedBreadcrumbs({ items }: { items: BreadcrumbItem[] }) {
         aria-expanded={expanded}
         aria-controls={expanded ? listId : undefined}
         onClick={() => setExpanded((value) => !value)}
-        className="flex min-h-11 min-w-11 items-center justify-center bg-transparent transition-colors hover:text-[#AE4621] focus-visible:rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#AE4621]"
+        className="flex min-h-11 min-w-11 items-center justify-center bg-transparent transition-colors hover:text-[#AE4621] focus-visible:rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#AE4621]"
       >
         <Ellipsis className="size-4" aria-hidden="true" />
       </button>
@@ -84,7 +84,7 @@ function CollapsedBreadcrumbs({ items }: { items: BreadcrumbItem[] }) {
                 <Link
                   href={item.href}
                   onClick={() => setExpanded(false)}
-                  className="block min-h-11 break-words px-3 py-2.5 text-sm text-[#49372C] underline-offset-4 transition-colors hover:text-[#AE4621] hover:underline focus-visible:rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#AE4621]"
+                  className="block min-h-11 break-words px-3 py-2.5 text-sm text-[#49372C] underline-offset-4 transition-colors hover:text-[#AE4621] hover:underline focus-visible:rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#AE4621]"
                 >
                   {item.label}
                 </Link>
@@ -122,7 +122,7 @@ export function PageBreadcrumb({ items, section, className }: { items: Breadcrum
               {index > 0 ? <ChevronRight className="mt-[10px] size-3.5 shrink-0 text-[#B6A899] sm:mt-[7px]" aria-hidden="true" /> : null}
               {item.href && !current ? <Link
                 href={item.href}
-                className="min-h-9 min-w-0 break-words py-1.5 underline-offset-4 transition-colors hover:text-[#AE4621] hover:underline focus-visible:rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#AE4621] sm:min-h-8 sm:py-1"
+                className="min-h-9 min-w-0 break-words py-1.5 underline-offset-4 transition-colors hover:text-[#AE4621] hover:underline focus-visible:rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#AE4621] sm:min-h-8 sm:py-1"
               >{item.label}</Link> : <span
                 aria-current={current ? "page" : undefined}
                 className={cn("min-h-9 min-w-0 break-words py-1.5 sm:min-h-8 sm:py-1", current && "font-medium text-[#49372C]")}

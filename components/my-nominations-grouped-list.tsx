@@ -506,7 +506,7 @@ export function MyNominationsGroupedList({
             return (
               <section
                 key={group.key}
-                className="overflow-hidden rounded-3xl border border-[#EED8AA]/70 bg-[#FFFCF4]/80 shadow-sm"
+                className="overflow-hidden rounded-2xl border border-[#EED8AA]/70 bg-[#FFFCF4]/80 shadow-sm"
               >
                 <button
                   type="button"

@@ -17,7 +17,7 @@ export function CharacterSearchResultCard({ item, disabled, onSelect }: {
   ])];
   const failed = attempt >= sources.length;
   return (
-    <div className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-[#EED8AA]/80 bg-white/70">
+    <div className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-[#EED8AA]/80 bg-white/70">
       <button type="button" className="flex w-full flex-1 flex-col text-left transition hover:bg-[#FFF3D0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:opacity-50"
         aria-label={`选择 ${item.name}（${CHARACTER_SOURCE_LABELS[item.source]}）`} disabled={disabled} onClick={() => onSelect(item)}>
         <div className="relative flex aspect-square w-full shrink-0 items-center justify-center overflow-hidden bg-[#FFF8E8]">

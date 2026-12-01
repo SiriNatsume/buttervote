@@ -84,9 +84,9 @@ export function HomepageMatchesView({
         <span className="rounded-full bg-[#F4EAD7] px-2 py-0.5 text-xs tabular-nums text-muted-foreground">{data.matches.length}</span>
       </div>
       {mobile || showPersonal ? (
-        <div className="mb-2 flex gap-1 rounded-xl bg-[#F4EAD7]/60 p-1" role="group" aria-label="对阵筛选">
+        <div className="mb-2 flex gap-1 rounded-2xl bg-[#F4EAD7]/60 p-1" role="group" aria-label="对阵筛选">
           {filters.map(([value, label]) => (
-            <button key={value} type="button" aria-pressed={activeFilter === value} onClick={() => { setFilter(value); setExpanded(false); }} className={`min-h-11 flex-1 rounded-lg px-1 text-xs transition-colors lg:min-h-8 ${activeFilter === value ? "bg-[#FFFCF4] font-medium text-[#6A3E21] shadow-sm" : "text-muted-foreground hover:bg-[#FFFCF4]/60"}`}>
+            <button key={value} type="button" aria-pressed={activeFilter === value} onClick={() => { setFilter(value); setExpanded(false); }} className={`min-h-11 flex-1 rounded-xl px-1 text-xs transition-colors lg:min-h-8 ${activeFilter === value ? "bg-[#FFFCF4] font-medium text-[#6A3E21] shadow-sm" : "text-muted-foreground hover:bg-[#FFFCF4]/60"}`}>
               {label}
             </button>
           ))}
@@ -115,7 +115,7 @@ export function HomepageMatchesView({
                   href={match.detailHref}
                 />
               ) : (
-                <Link href={match.detailHref} className="block rounded-xl border border-[#DCC69F] bg-[#FFFCF4] p-3 text-sm">
+                <Link href={match.detailHref} className="block rounded-2xl border border-[#DCC69F] bg-[#FFFCF4] p-3 text-sm">
                   {match.title}
                 </Link>
               )}

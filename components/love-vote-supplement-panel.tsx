@@ -161,7 +161,7 @@ export function LoveVoteSupplementPanel({
           {contest.candidates.map((candidate) => {
             const identity = (
               <>
-                <VoteCandidateThumb candidate={candidate} show={contest.show_candidate_image} compact className="size-9 rounded-lg" />
+                <VoteCandidateThumb candidate={candidate} show={contest.show_candidate_image} compact className="size-9 rounded-xl" />
                 <span className="min-w-0 flex-1 break-words text-sm font-medium">{candidate.name}</span>
               </>
             );
@@ -190,7 +190,7 @@ export function LoveVoteSupplementPanel({
                 )}>
                   {identity}
                   <span className={cn(
-                    "grid size-6 shrink-0 place-items-center rounded-md border",
+                    "grid size-6 shrink-0 place-items-center rounded border",
                     checked ? "border-[#A7304D] bg-[#A7304D] text-white" : "text-muted-foreground",
                   )}>
                     <Heart aria-hidden="true" className={cn("size-3.5", checked && "fill-current")} />

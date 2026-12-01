@@ -49,7 +49,7 @@ function RelatedPages({ pages }: { pages: RelatedPage[] }) {
         <Link
           key={page.id}
           href={`/pages/${page.slug}`}
-          className="flex items-center gap-2 rounded-lg px-2 py-2 text-sm text-[#5A3826] transition hover:bg-[#F4EAD7]"
+          className="flex items-center gap-2 rounded-xl px-2 py-2 text-sm text-[#5A3826] transition hover:bg-[#F4EAD7]"
         >
           <FileText className="size-4 shrink-0" />
           <span className="break-words border-b border-dashed border-current">{page.title}</span>
