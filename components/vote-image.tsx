@@ -14,6 +14,7 @@ export function VoteImage({ src, alt, maxWidth, sizes = "100vw", onError, ...pro
   const sources = failedSource === src ? { src } : getVoteImageSources(src, maxWidth);
 
   return (
+    // eslint-disable-next-line @next/next/no-img-element -- This wrapper supplies prepared image variants and falls back to the original if a derivative is unavailable.
     <img
       alt={alt}
       decoding="async"

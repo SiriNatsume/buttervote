@@ -242,7 +242,7 @@ passed("群名单和身份解析仅服务端可访问，普通用户不能提交
 let roster = [qq, otherQQ, lateQQ].map((q) => ({ group_id: Number(groupQQ), user_id: Number(q), nickname: "本地测试成员", card: "测试群名片" }));
 let incomplete = false;
 const bot = createServer(async (req, res) => {
-  for await (const chunk of req) { /* consume request without logging credentials */ }
+  for await (const chunk of req) { void chunk; /* consume without logging credentials */ }
   res.setHeader("Content-Type", "application/json");
   res.end(JSON.stringify({ status: "ok", retcode: 0, data: req.url === "/get_group_info"
     ? { group_id: Number(groupQQ), member_count: roster.length + (incomplete ? 1 : 0) }

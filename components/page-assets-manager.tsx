@@ -224,6 +224,7 @@ export function PageAssetsManager({ initialAssets }: { initialAssets: AssetItem[
           >
             <div className="flex aspect-video items-center justify-center overflow-hidden bg-[#FFF8E8]">
               {asset.asset_type === "image" ? (
+                // eslint-disable-next-line @next/next/no-img-element -- This protected resource endpoint needs the browser session cookie, which the optimizer does not forward.
                 <img
                   src={pageAssetUrl(asset.id)}
                   alt={asset.original_filename}

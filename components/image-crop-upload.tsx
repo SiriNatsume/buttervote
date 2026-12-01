@@ -257,6 +257,7 @@ export function ImageCropUpload({
         )}
       >
         {previewUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element -- Upload previews must display the selected original, including browser blob URLs.
           <img
             src={previewUrl}
             alt="已上传图片"

@@ -97,6 +97,7 @@ export function MascotFigure({
   const asset = MASCOT_ASSETS[kind];
 
   return (
+    // eslint-disable-next-line @next/next/no-img-element -- Local mascot assets are precompressed and retain their intrinsic dimensions and loading priority.
     <img
       src={asset.src}
       width={asset.width}
