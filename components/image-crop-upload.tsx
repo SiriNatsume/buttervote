@@ -12,6 +12,7 @@ import {
 } from "@/lib/image/crop-image";
 import { toUserFacingError } from "@/lib/action-error";
 import { getPublicImageUrl } from "@/lib/image/image-url";
+import { voteUploadForm } from "@/lib/image/vote-upload-form";
 import { cn } from "@/lib/utils";
 import type { CharacterSearchItem } from "@/lib/character-search/types";
 import { LoadingButton } from "@/components/loading-button";
@@ -207,10 +208,7 @@ export function ImageCropUpload({
         maxSizeBytes: config.maxSizeBytes,
       });
 
-      const formData = new FormData();
-      formData.set("bucket", bucket);
-      formData.set("storagePath", storagePath);
-      formData.set("file", result.blob, outputFileName);
+      const formData = await voteUploadForm(bucket, storagePath, result.blob, outputFileName);
 
       const uploadResponse = await fetch("/api/uploads/vote-image", {
         method: "POST",

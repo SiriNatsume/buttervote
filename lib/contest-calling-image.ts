@@ -1,6 +1,7 @@
 import "server-only";
 
-import { getPublicImageUrl } from "@/lib/image/image-url";
+import { legacyVoteImageUrl, voteThumbnailWidths } from "@/lib/image/vote-media";
+import { readVotePortrait, voteMediaBucket } from "@/lib/image/vote-media-binding";
 import type {
   ContestCallingEventPayload,
   ContestCallingScoreSnapshot,
@@ -111,7 +112,7 @@ function imageUrlForPath(imagePath: string | null) {
   if (imagePath.startsWith("data:")) {
     return imagePath;
   }
-  return getPublicImageUrl(imagePath);
+  return legacyVoteImageUrl(imagePath, process.env.NEXT_PUBLIC_SUPABASE_URL!);
 }
 
 function supportedImageContentType(bytes: Uint8Array, responseType: string) {
@@ -132,6 +133,13 @@ function supportedImageContentType(bytes: Uint8Array, responseType: string) {
 }
 
 async function fetchImageDataUrl(imagePath: string | null) {
+  const r2 = voteMediaBucket();
+  if (r2 && imagePath && voteThumbnailWidths(imagePath).length) {
+    const bytes = await readVotePortrait(r2, imagePath);
+    if (!bytes) return null;
+    const type = supportedImageContentType(bytes, "");
+    return type ? `data:${type};base64,${Buffer.from(bytes).toString("base64")}` : null;
+  }
   const url = imageUrlForPath(imagePath);
   if (!url) {
     return null;

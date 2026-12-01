@@ -1,3 +1,4 @@
+import { VoteImage } from "@/components/vote-image";
 import Link from "next/link";
 import { ActivityBreadcrumb } from "@/components/activity-breadcrumb";
 import { notFound } from "next/navigation";
@@ -189,7 +190,7 @@ export default async function GroupVotePage({
       <div className="mb-8 space-y-5">
         <div className="aspect-video overflow-hidden rounded-2xl border border-[#EED8AA]/70 bg-muted shadow-sm">
           {coverUrl ? (
-            <img
+            <VoteImage
               src={coverUrl}
               alt={`${group.name} 头图`}
               className="size-full object-cover"

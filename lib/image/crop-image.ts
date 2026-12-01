@@ -93,7 +93,7 @@ function canvasToBlob(
 }
 
 export async function getImageThumbnailBlob(
-  file: File,
+  file: Blob,
   {
     maxWidth = 480,
     maxHeight = 640,
@@ -131,6 +131,10 @@ export async function getImageThumbnailBlob(
 
     context.imageSmoothingEnabled = true;
     context.imageSmoothingQuality = "high";
+    if (mimeType === "image/jpeg") {
+      context.fillStyle = "#ffffff";
+      context.fillRect(0, 0, outputWidth, outputHeight);
+    }
     context.drawImage(image, 0, 0, outputWidth, outputHeight);
 
     const qualityCandidates = [quality, 0.74, 0.68, 0.6].filter(

@@ -8,10 +8,13 @@ import { bracketImageDataFromSnapshot, type BracketImageSnapshot } from "./data"
 import { createBracketImageExporter, type BracketExportState } from "./export-core";
 import { renderBracketImageWithAssets } from "./svg";
 import { cachedSvgToPng } from "./png";
+import { voteMediaBucket } from "@/lib/image/vote-media-binding";
+import { readMediaRef, sha256 } from "@/lib/image/vote-media";
 
 const stateSchema = z.object({
   groupId: z.string().uuid(), groupName: z.string(), tournamentId: z.string().uuid(),
   revision: z.string().regex(/^[a-f0-9]{64}$/), cacheable: z.boolean(),
+  resultsCacheable: z.boolean().optional(),
   visibilityVersion: z.string().regex(/^\d+$/),
   assets: z.record(z.string(), z.string().regex(/^[a-f0-9]{64}$/).nullable()),
   snapshot: z.unknown().optional(),
@@ -20,14 +23,28 @@ const stateSchema = z.object({
 export async function loadBracketExportState(groupId: string, tournamentId?: string | null, snapshot = false, expected?: string) {
   const service = createServiceClient();
   if (!service) throw new Error("Bracket export service is unavailable");
+  const bucket = voteMediaBucket();
   const { data, error } = await service.rpc("get_bracket_image_export_state", {
     p_group_id: groupId, p_tournament_id: tournamentId ?? null,
-    p_include_snapshot: snapshot, p_expected_revision: expected ?? null,
+    p_include_snapshot: snapshot, p_expected_revision: bucket ? null : expected ?? null,
   });
   if (error) throw new Error(`Bracket export state unavailable: ${error.message}`);
   if (!data) return null;
   const parsed = stateSchema.parse(data);
   if (parsed.groupId !== groupId) throw new Error("Bracket export group mismatch");
+  if (bucket) {
+    const paths = Object.keys(parsed.assets).sort();
+    for (let i = 0; i < paths.length; i += 8) {
+      await Promise.all(paths.slice(i, i + 8).map(async (path) => {
+        parsed.assets[path] = (await readMediaRef(bucket, path))?.revision ?? null;
+      }));
+    }
+    parsed.revision = await sha256(new TextEncoder().encode(JSON.stringify([
+      parsed.revision, paths.map((path) => [path, parsed.assets[path]]),
+    ])));
+    parsed.cacheable = (parsed.resultsCacheable ?? parsed.cacheable) && paths.every((path) => parsed.assets[path] !== null);
+    if (expected && expected !== parsed.revision) return null;
+  }
   return parsed;
 }
 

@@ -1,3 +1,4 @@
+import { VoteImage } from "@/components/vote-image";
 import { Heart, ImageIcon, Megaphone } from "lucide-react";
 import { ContestCallingShareButton } from "@/components/contest-calling-share-button";
 import { Badge } from "@/components/ui/badge";
@@ -130,7 +131,8 @@ export function ContestCallingStage({
               <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
                 <div className="size-24 shrink-0 overflow-hidden rounded-2xl bg-[#FFF1CF] sm:size-28">
                   {imageUrl ? (
-                    <img
+                    <VoteImage
+                      sizes="(min-width: 640px) 112px, 96px" maxWidth={512}
                       src={imageUrl}
                       alt={`${event.candidateSnapshot.name} 图片`}
                       className="size-full object-cover"

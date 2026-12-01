@@ -1,7 +1,8 @@
 import "server-only";
 
 import { loadButterVoteLogoDataUrl } from "@/lib/export-image/brand-signature";
-import { getPublicImageUrl } from "@/lib/image/image-url";
+import { legacyVoteImageUrl, voteThumbnailWidths } from "@/lib/image/vote-media";
+import { readVotePortrait, voteMediaBucket } from "@/lib/image/vote-media-binding";
 import { renderBracketImageLayout } from "@/lib/bracket-image/layout";
 import type { BracketImageData } from "@/lib/bracket-image/types";
 import { cachedExportAsset } from "@/lib/export-image/asset-cache";
@@ -27,7 +28,7 @@ function imageUrlForPath(imagePath: string) {
     return imagePath;
   }
 
-  return getPublicImageUrl(imagePath);
+  return legacyVoteImageUrl(imagePath, process.env.NEXT_PUBLIC_SUPABASE_URL!);
 }
 
 function supportedImageContentType(bytes: Uint8Array) {
@@ -54,6 +55,13 @@ function imageFetchInit(): CloudflareImageRequestInit {
 
 async function fetchImageDataUrl(imagePath: string, revision?: string | null) {
   if (imagePath.startsWith("data:")) return imagePath;
+  const r2 = voteMediaBucket();
+  if (r2 && voteThumbnailWidths(imagePath).length) {
+    const bytes = await readVotePortrait(r2, imagePath, revision);
+    if (!bytes) return null;
+    const type = supportedImageContentType(bytes);
+    return type ? `data:${type};base64,${Buffer.from(bytes).toString("base64")}` : null;
+  }
   const source = imageUrlForPath(imagePath);
   if (!source) return null;
   const url = new URL(source);
