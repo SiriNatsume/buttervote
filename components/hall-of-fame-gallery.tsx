@@ -155,7 +155,7 @@ export function HallOfFameGallery({
 
   if (errorMessage) {
     return (
-      <div className="flex min-h-72 flex-col items-center justify-center rounded-3xl border border-destructive/30 bg-destructive/5 px-6 text-center">
+      <div className="flex min-h-72 flex-col items-center justify-center rounded-2xl border border-destructive/30 bg-destructive/5 px-6 text-center">
         <CircleAlert className="mb-4 size-10 text-destructive" aria-hidden="true" />
         <h2 className="text-xl font-semibold text-[#5C321E]">冠军殿堂加载失败</h2>
         <p className="mt-2 text-sm text-muted-foreground">{errorMessage}</p>
@@ -165,7 +165,7 @@ export function HallOfFameGallery({
 
   if (items.length === 0) {
     return (
-      <div className="flex min-h-72 flex-col items-center justify-center rounded-3xl border border-dashed border-[#E3C98F] bg-[#FFF8E8]/70 px-6 text-center">
+      <div className="flex min-h-72 flex-col items-center justify-center rounded-2xl border border-dashed border-[#E3C98F] bg-[#FFF8E8]/70 px-6 text-center">
         <ImageIcon className="mb-4 size-10 text-[#C99A54]" aria-hidden="true" />
         <h2 className="text-xl font-semibold text-[#5C321E]">冠军殿堂正在准备中</h2>
         <p className="mt-2 text-sm text-muted-foreground">历届胜者海报将在这里依次展出。</p>
@@ -234,7 +234,7 @@ export function HallOfFameGallery({
                 <button
                   type="button"
                   onClick={(event) => handleCardClick(event, item, index)}
-                  className={`group w-full overflow-hidden rounded-[1.35rem] border border-[#EED8AA]/70 bg-[#FFFCF4] p-3 text-left shadow-sm transition-[box-shadow,border-color] duration-300 hover:border-orange-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${index === activeIndex ? "shadow-md" : ""}`}
+                  className={`group w-full overflow-hidden rounded-2xl border border-[#EED8AA]/70 bg-[#FFFCF4] p-3 text-left shadow-sm transition-[box-shadow,border-color] duration-300 hover:border-orange-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${index === activeIndex ? "shadow-md" : ""}`}
                 >
                   <div className="aspect-[3/4] overflow-hidden rounded-xl bg-[#F6E9CE]">
                     <img

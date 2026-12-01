@@ -44,9 +44,9 @@ function SkeletonContent({
         <SkeletonBlock className="h-10 w-2/3" />
         <div className="rounded-2xl border border-[#EED8AA]/70 bg-[#FFFCF4]/90 p-6 shadow-sm">
           <div className="space-y-4">
-            <SkeletonBlock className="h-10 w-full" />
-            <SkeletonBlock className="h-28 w-full" />
-            <SkeletonBlock className="h-10 w-40" />
+            <SkeletonBlock className="h-10 w-full rounded-xl" />
+            <SkeletonBlock className="h-28 w-full rounded-xl" />
+            <SkeletonBlock className="h-10 w-40 rounded-xl" />
           </div>
         </div>
       </div>
@@ -68,7 +68,7 @@ function SkeletonContent({
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 px-4 py-12 sm:px-6">
-      <SkeletonBlock className="h-72 w-full" />
+      <SkeletonBlock className="h-72 w-full rounded-3xl" />
       <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
         {[0, 1, 2, 3, 4, 5].map((item) => (
           <SkeletonBlock key={item} className="h-72" />

@@ -57,7 +57,7 @@ function DuelChoices({ contest, candidates, selectedId, onChange, name, scores, 
                 onChange={() => onChange(candidate.id)}
               />
               <span className="pointer-events-none absolute inset-0 z-10 rounded-2xl peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2" />
-              <VoteCandidateThumb candidate={candidate} show={contest.show_candidate_image} portrait className="rounded-t-[15px]" />
+              <VoteCandidateThumb candidate={candidate} show={contest.show_candidate_image} portrait className="rounded-t-[calc(theme(borderRadius.2xl)-1px)]" />
               <span
                 aria-hidden="true"
                 className={cn(
@@ -79,7 +79,7 @@ function DuelChoices({ contest, candidates, selectedId, onChange, name, scores, 
             </label>
             {description ? (
               <details className="group px-2.5 pb-2 sm:px-3">
-                <summary className="flex min-h-8 cursor-pointer list-none items-center justify-between gap-1 rounded-md text-xs text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+                <summary className="flex min-h-8 cursor-pointer list-none items-center justify-between gap-1 rounded-xl text-xs text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
                   <span className="truncate group-open:hidden">{description}</span>
                   <span className="hidden group-open:inline">收起简介</span>
                   <ChevronDown aria-hidden="true" className="size-3.5 shrink-0 group-open:rotate-180" />
@@ -158,7 +158,7 @@ function SingleChoiceList({ contest, candidates, selectedId, onChange, name, sco
               type="button"
               aria-label="清空搜索"
               disabled={disabled}
-              className="absolute inset-y-0 right-1 min-w-11 rounded-lg text-sm text-[#834322] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="absolute inset-y-0 right-1 min-w-11 rounded-xl text-sm text-[#834322] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               onClick={() => {
                 setQuery("");
                 searchInput.current?.focus();
@@ -221,7 +221,7 @@ export function SingleChoiceBallot({ contest, candidates, selectedId, onChange, 
       {hasScores ? <p className="text-xs text-muted-foreground">实时总分不含真爱票</p> : null}
       <div className={cn(
         "flex min-h-12 items-center gap-2 rounded-xl border border-[#E5CDA3] bg-[#FFF8E9] px-2.5 py-1.5",
-        !isDuel && "sticky bottom-[calc(var(--site-bottom-nav-height)+env(safe-area-inset-bottom,0px)+0.5rem)] z-10 shadow-sm max-lg:mr-9 lg:bottom-3",
+        !isDuel && "sticky bottom-[calc(var(--site-bottom-nav-height)+env(safe-area-inset-bottom,0px)+0.5rem)] z-10 shadow-sm lg:bottom-3",
       )}>
         <div role="status" className="flex min-w-0 flex-1 items-center gap-2 text-sm">
           {supportsBoth ? <span className="font-semibold">已选：{BOTH_SUPPORT_LABEL}</span> : selected ? (
@@ -242,7 +242,7 @@ export function SingleChoiceBallot({ contest, candidates, selectedId, onChange, 
             disabled={disabled || supportsBoth || !selected || (!love.checked && !love.canApply)}
             onClick={() => { if (selected) love.onToggle(selected.id, !love.checked); }}
             className={cn(
-              "min-h-11 rounded-xl px-3 shadow-none",
+              "min-h-11 px-3 shadow-none",
               love.checked ? "border-[#DC97AA] bg-[#FFE4EA] text-[#A7304D] hover:bg-[#FFD8E1] hover:text-[#902340]" : "text-muted-foreground",
             )}
           >

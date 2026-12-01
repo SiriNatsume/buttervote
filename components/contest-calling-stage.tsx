@@ -126,9 +126,9 @@ export function ContestCallingStage({
       <CardContent className="space-y-5">
         {event ? (
           <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(280px,360px)]">
-            <div className="rounded-3xl border border-[#EED8AA]/80 bg-[#FFFCF4] p-5">
+            <div className="rounded-2xl border border-[#EED8AA]/80 bg-[#FFFCF4] p-5">
               <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-                <div className="size-24 shrink-0 overflow-hidden rounded-3xl bg-[#FFF1CF] sm:size-28">
+                <div className="size-24 shrink-0 overflow-hidden rounded-2xl bg-[#FFF1CF] sm:size-28">
                   {imageUrl ? (
                     <img
                       src={imageUrl}
@@ -173,7 +173,7 @@ export function ContestCallingStage({
             </div>
           </div>
         ) : (
-          <div className="rounded-3xl border border-dashed border-[#EED8AA] bg-[#FFFCF4] p-8 text-center text-muted-foreground">
+          <div className="rounded-2xl border border-dashed border-[#EED8AA] bg-[#FFFCF4] p-8 text-center text-muted-foreground">
             管理员开始唱票后，这里会显示第一张唱票卡。
           </div>
         )}

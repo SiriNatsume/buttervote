@@ -125,7 +125,7 @@ export function TournamentDrawSummaryCard({
                         {group.candidates.map((candidate, index) => (
                           <div
                             key={`${group.label}-${candidate.name}-${index}`}
-                            className="rounded-lg bg-white/70 px-3 py-2 text-sm"
+                            className="rounded-xl bg-white/70 px-3 py-2 text-sm"
                           >
                             <div className="break-words font-medium">
                               {candidate.name}

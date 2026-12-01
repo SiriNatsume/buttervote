@@ -244,7 +244,7 @@ function MultiParticipantSummary({
         <div
           key={`${participant.name}-${index}`}
           className={cn(
-            "flex min-w-0 items-center gap-2 rounded-md border border-[#E8DCC3] bg-[#FFF8E8] p-1.5",
+            "flex min-w-0 items-center gap-2 rounded-xl border border-[#E8DCC3] bg-[#FFF8E8] p-1.5",
             showResults && contestRankStyles[index]?.row,
           )}
         >
@@ -252,7 +252,7 @@ function MultiParticipantSummary({
           {showResults ? (
             <span
               className={cn(
-                "inline-flex min-w-5 shrink-0 items-center justify-center rounded px-1 py-0.5 text-[9px] font-bold leading-none tabular-nums",
+                "inline-flex min-w-5 shrink-0 items-center justify-center rounded-full px-1 py-0.5 text-[9px] font-bold leading-none tabular-nums",
                 contestRankStyles[index]?.badge ?? defaultContestRankBadgeStyle,
               )}
               aria-label={`第 ${index + 1} 名`}
@@ -271,7 +271,7 @@ function MultiParticipantSummary({
           {showResults ? (
             <span
               className={cn(
-                "inline-flex min-w-7 shrink-0 items-center justify-center rounded px-1.5 py-0.5 text-xs font-bold tabular-nums",
+                "inline-flex min-w-7 shrink-0 items-center justify-center rounded-full px-1.5 py-0.5 text-xs font-bold tabular-nums",
                 contestRankStyles[index]?.badge ?? defaultContestRankBadgeStyle,
               )}
             >
@@ -305,7 +305,7 @@ function TooltipPanel({
       id={tooltipId}
       role="dialog"
       aria-label={`${data.contestTitle}比赛信息`}
-      className="max-h-[calc(100dvh-24px)] overflow-x-hidden overflow-y-auto rounded-lg border border-[#D8BF8B] bg-[#FFFCF4] shadow-[0_12px_35px_rgba(74,43,27,0.22)]"
+      className="max-h-[calc(100dvh-24px)] overflow-x-hidden overflow-y-auto rounded-2xl border border-[#D8BF8B] bg-[#FFFCF4] shadow-[0_12px_35px_rgba(74,43,27,0.22)]"
     >
       <div className="border-b border-[#E8DCC3] px-4 py-3 text-center">
         <div className="text-[11px] font-medium text-[#8A6A45]">
@@ -374,14 +374,14 @@ function TooltipPanel({
       ) : null}
 
       {displayState === "closed" ? (
-        <div className="mx-4 mb-3 rounded-md bg-[#FFF8E8] px-3 py-2 text-center text-xs text-[#7A6040]">
+        <div className="mx-4 mb-3 rounded-xl bg-[#FFF8E8] px-3 py-2 text-center text-xs text-[#7A6040]">
           比赛结果尚未公开
         </div>
       ) : null}
 
       {showBreakdown ? (
         <>
-          <div className="mx-4 mb-3 grid grid-cols-[minmax(0,1fr)_92px_minmax(0,1fr)] items-center gap-y-1.5 rounded-md bg-[#FFF8E8] py-2 text-xs">
+          <div className="mx-4 mb-3 grid grid-cols-[minmax(0,1fr)_92px_minmax(0,1fr)] items-center gap-y-1.5 rounded-xl bg-[#FFF8E8] py-2 text-xs">
             <BreakdownValue value={totalVoteCount(data.left)} />
             <span className="text-center text-[#7A6040]">总票数</span>
             <BreakdownValue value={totalVoteCount(data.right)} />
@@ -395,7 +395,7 @@ function TooltipPanel({
                 />
                 真爱票
                 {data.loveVoteWeight !== null ? (
-                  <span className="absolute left-full top-1/2 ml-1 -translate-y-1/2 rounded-[3px] bg-[#F8D7DE] px-1 py-0.5 text-[9px] font-semibold leading-none text-[#B34A62]">
+                  <span className="absolute left-full top-1/2 ml-1 -translate-y-1/2 rounded-full bg-[#F8D7DE] px-1 py-0.5 text-[9px] font-semibold leading-none text-[#B34A62]">
                     x{data.loveVoteWeight}
                   </span>
                 ) : null}
@@ -404,7 +404,7 @@ function TooltipPanel({
             <BreakdownValue value={data.right?.loveVoteCount} />
           </div>
           {presentation.tiebreakExplanation ? (
-            <div className="mx-4 mb-3 rounded-md bg-[#F1F1F1] px-3 py-2 text-center text-xs italic leading-5 text-[#666]">
+            <div className="mx-4 mb-3 rounded-xl bg-[#F1F1F1] px-3 py-2 text-center text-xs italic leading-5 text-[#666]">
               <div className="whitespace-pre-line">
                 {presentation.tiebreakExplanation}
               </div>
@@ -578,7 +578,7 @@ export function TournamentMatchTooltip({
       <button
         ref={triggerRef}
         type="button"
-        className="block w-full min-w-0 max-w-full overflow-hidden rounded-[3px] text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B9854C] focus-visible:ring-offset-2"
+        className="block w-full min-w-0 max-w-full overflow-hidden rounded-2xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B9854C] focus-visible:ring-offset-2"
         aria-expanded={open}
         aria-controls={open ? tooltipId : undefined}
         onMouseEnter={handleMouseEnter}

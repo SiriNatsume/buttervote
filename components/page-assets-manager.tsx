@@ -250,7 +250,7 @@ export function PageAssetsManager({ initialAssets }: { initialAssets: AssetItem[
                 <select
                   value={asset.visibility}
                   disabled={pending}
-                  className="h-8 rounded-lg border border-input bg-white px-2 text-xs"
+                  className="h-8 rounded-xl border border-input bg-white px-2 text-xs"
                   aria-label={`修改 ${asset.original_filename} 的可见性`}
                   onChange={(event) =>
                     changeVisibility(asset, event.target.value as PageVisibility)

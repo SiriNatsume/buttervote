@@ -19,7 +19,7 @@ export function VoteCandidateThumb({
 }) {
   if (!show) return null;
   const imageUrl = getPublicImageUrl(candidate.image_path);
-  const shape = portrait ? "aspect-square w-full" : compact ? "size-11 rounded-lg" : "size-16 rounded-xl";
+  const shape = portrait ? "aspect-square w-full" : compact ? "size-11 rounded-xl" : "size-16 rounded-xl";
 
   return (
     <span className={cn("flex shrink-0 items-center justify-center overflow-hidden bg-muted", shape, className)}>

@@ -375,7 +375,7 @@ export function NominationCreateForm({
                   aria-controls={`nomination-fields-${entry.id}`}
                   onClick={() => updateEntry(entry.id, { expanded: !entry.expanded })}>
                   {submitted ? <CheckCircle2 className="size-5 shrink-0 text-green-700" /> : entry.expanded ? <ChevronDown className="size-5 shrink-0" /> : <ChevronRight className="size-5 shrink-0" />}
-                  {imageUrl && !entry.expanded ? <Image src={imageUrl} alt="" width={40} height={40} unoptimized className="size-10 shrink-0 rounded-lg object-cover" /> : null}
+                  {imageUrl && !entry.expanded ? <Image src={imageUrl} alt="" width={40} height={40} unoptimized className="size-10 shrink-0 rounded-xl object-cover" /> : null}
                   <span className="min-w-0 flex-1 break-words font-medium">{display.name || `提名 ${index + 1}`}</span>
                   <Badge variant="secondary" className="shrink-0">{submitted ? nominationStatusLabel[display.status] : entry.state === "submitting" ? "提交中" : entry.state === "error" ? "待处理" : hasNominationDraftContent(entry) && !getNominationDraftError(entry, requiresImage, descriptionMaxLength) ? "已填完整" : "草稿"}</Badge>
                 </button>

@@ -125,7 +125,7 @@ export function MultipleChoiceBallot({ contest, candidates, selectedIds, onChang
       {scores && candidates.some((item) => typeof scores[item.id] === "number") ? (
         <p className="text-xs text-muted-foreground">实时总分不含真爱票</p>
       ) : null}
-      <div className="sticky bottom-[calc(var(--site-bottom-nav-height)+env(safe-area-inset-bottom,0px)+0.5rem)] z-10 max-lg:mr-9 lg:bottom-3">
+      <div className="sticky bottom-[calc(var(--site-bottom-nav-height)+env(safe-area-inset-bottom,0px)+0.5rem)] z-10 lg:bottom-3">
         <p role="status" className="sr-only">{selectedLabel}</p>
         <button
           type="button"
