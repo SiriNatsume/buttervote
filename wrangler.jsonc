@@ -20,7 +20,8 @@
     "binding": "IMAGES"
   },
   "r2_buckets": [
-    { "binding": "NEXT_INC_CACHE_R2_BUCKET", "bucket_name": "buttervote-next-cache" }
+    { "binding": "NEXT_INC_CACHE_R2_BUCKET", "bucket_name": "buttervote-next-cache" },
+    { "binding": "VOTE_IMAGES", "bucket_name": "buttervote-vote-images" }
   ],
   "services": [
     { "binding": "WORKER_SELF_REFERENCE", "service": "vote-site" }

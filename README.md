@@ -73,7 +73,9 @@ Bangumi 请求使用带开发者 ID 和项目地址的 User-Agent。临时网络
 
 Bangumi 的简繁写法按顺序查询，整组共享 8 秒预算和一次重试额度；遇到 429、认证拒绝或 Retry-After 时停止后续写法。成功的词形组合按页码和凭据隔离，在当前进程内最多缓存 32 组、保留 1 分钟，简体与繁体输入可复用同一组完整结果；失败或部分结果不缓存。其他来源仍并行查询各写法。
 
-选择图片后进入现有裁剪流程，确认后上传到 `vote-images`，保存原有图片路径和元数据。新提名在确认裁剪后同时填入角色名；已有提名或候选项换图只更新图片。封面上传和本地选图继续沿用原流程，不需要数据库迁移。
+选择图片后进入裁剪流程。提交时浏览器从裁剪结果生成候选图的 128、256、512 像素 JPEG，或封面的 640 像素 JPEG。Cloudflare 部署通过私有 R2 绑定 `VOTE_IMAGES` 保存原图和缩略图。站内 `/media/vote-images/` 地址跟随换图，最终文件地址按内容版本长期缓存。提名草稿转正时复用同一份文件。普通本地 Next.js 开发通过本地 Supabase 读取原图。
+
+已有投票图片的复制、完整性检查和切换顺序见 [投票图片迁移](docs/vote-image-storage.md)。
 
 接入资料库时请遵守 [Bangumi API 使用建议](https://github.com/bangumi/api)、[AniList 使用条款](https://docs.anilist.co/guide/terms-of-use)和 [VNDB API 使用条款](https://api.vndb.org/kana#usage-terms)。搜索仅按用户输入查询，不批量采集资料库；AniList 与 VNDB 对商业使用有各自限制。
 

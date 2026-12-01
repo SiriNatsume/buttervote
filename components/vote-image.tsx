@@ -21,8 +21,7 @@ export function VoteImage({ src, alt, maxWidth, sizes = "100vw", onError, ...pro
       {...sources}
       sizes={sources.srcSet ? sizes : undefined}
       onError={(event) => {
-        // A transform quota, upstream error, or unavailable optimizer must not
-        // hide an otherwise valid image. A changed source retries optimization.
+        // Keep the original usable if a derivative is missing.
         if (sources.srcSet) setFailedSource(src);
         onError?.(event);
       }}

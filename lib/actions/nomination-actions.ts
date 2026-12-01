@@ -8,6 +8,8 @@ import { nominationDraftImagePath } from "@/lib/nomination-drafts";
 import { canParticipateContestGroup } from "@/lib/permissions/user-groups";
 import { createServerDataClient } from "@/lib/supabase/server-data";
 import { createRequiredServiceClient } from "@/lib/supabase/service";
+import { voteMediaBucket } from "@/lib/image/vote-media-binding";
+import { readMediaRef, refKey } from "@/lib/image/vote-media";
 import type { Nomination, Profile } from "@/lib/types";
 
 const nominationSchema = z.object({
@@ -37,6 +39,11 @@ async function removeStorageObjects(paths: string[]) {
   }
 
   try {
+    const r2 = voteMediaBucket();
+    if (r2) {
+      await Promise.all(paths.map((path) => r2.delete(refKey(path))));
+      return;
+    }
     const supabase = createRequiredServiceClient();
     const { error } = await supabase.storage.from("vote-images").remove(paths);
 
@@ -73,6 +80,15 @@ async function prepareNominationImage(
   }
 
   try {
+    const r2 = voteMediaBucket();
+    if (r2) {
+      const ref = await readMediaRef(r2, temporaryPath);
+      if (!ref) return { ok: false, error: "提名图片未上传成功，请重新上传图片后再提交。" };
+      // Both names refer to the same complete immutable bundle. Removing the
+      // temporary name after the DB insert cannot remove the submitted image.
+      await r2.put(refKey(finalPath), JSON.stringify(ref), { httpMetadata: { contentType: "application/json" } });
+      return { ok: true, imageMeta: { ...imageMeta, imagePath: finalPath }, temporaryPath, finalPath };
+    }
     const supabase = createRequiredServiceClient();
     const storage = supabase.storage.from("vote-images");
 
