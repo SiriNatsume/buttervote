@@ -88,7 +88,7 @@ async function request(url, options = {}, r2 = false) {
       // The management API budget is shared by all uses of the account.
       const slot = Math.max(Date.now(), nextR2Request, limitedUntil);
       nextR2Request = slot + 300;
-      await sleep(slot - Date.now());
+      await sleep(Math.max(0, slot - Date.now()));
       if (Date.now() < limitedUntil) {
         attempt--;
         continue;
@@ -254,7 +254,7 @@ async function migrate(item) {
   for (const part of parts) await ensurePart(blobKey(revision, part.name), part);
   if (matches(old)) return;
   if (!args.apply) throw new Error("Unmatched R2 reference: " + item.name);
-  const body = JSON.stringify({ revision, widths, migratedVersion: item.version });
+  const body = JSON.stringify({ revision, widths, originalType: parts[0].type, migratedVersion: item.version });
   const res = await r2Request(key, {
     method: "PUT",
     body,

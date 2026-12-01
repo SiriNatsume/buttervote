@@ -20,14 +20,20 @@ export function voteMediaUrl(path: string, width?: number) {
   return VOTE_MEDIA_PREFIX + path + (width ? `?w=${width}` : "");
 }
 
-export type MediaRef = { revision: string; widths: number[] };
+export type MediaRef = { revision: string; widths: number[]; originalType?: string };
 export const revisionPattern = /^[a-f0-9]{64}$/;
+
+export function originalPart(type: string | undefined) {
+  if (type === "image/webp") return "original.webp";
+  if (type === "image/jpeg") return "original.jpg";
+  return null;
+}
 
 export function parseMediaRef(text: string): MediaRef {
   const ref = JSON.parse(text) as MediaRef;
   if (!ref || !revisionPattern.test(ref.revision) || !Array.isArray(ref.widths)
     || !ref.widths.every((n) => [128, 256, 512, 640].includes(n))) throw new Error("Invalid vote image revision");
-  return { revision: ref.revision, widths: ref.widths };
+  return { revision: ref.revision, widths: ref.widths, originalType: ref.originalType };
 }
 
 export const refKey = (path: string) => `refs/${path}`;
@@ -69,11 +75,13 @@ export async function readMediaRef(bucket: MediaBucket, path: string) {
 }
 
 export async function writeVoteMedia(bucket: MediaBucket, path: string, parts: MediaPart[], widths: number[]) {
+  const originalType = parts.find((part) => part.name === "original")?.type;
+  if (!originalPart(originalType)) throw new Error("Missing original vote image");
   const revision = await mediaRevision(parts);
   await Promise.all(parts.map((part) => bucket.put(blobKey(revision, part.name), part.bytes, {
     httpMetadata: { contentType: part.type },
   })));
-  const ref: MediaRef = { revision, widths };
+  const ref: MediaRef = { revision, widths, originalType };
   // A single pointer publishes the complete set. Until this succeeds the
   // previous version is readable, even if one upload fails.
   await bucket.put(refKey(path), JSON.stringify(ref), { httpMetadata: { contentType: "application/json" } });

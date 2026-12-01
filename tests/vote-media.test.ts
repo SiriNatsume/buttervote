@@ -129,3 +129,24 @@ test("uploads validate the complete derivative set, dimensions and original byte
   cover.set("thumb-640", await jpeg(640, 360));
   assert.deepEqual((await voteUploadParts(cover, "homepage/hero.webp", original))?.widths, [640]);
 });
+
+test("original downloads have a versioned filename matching the bytes, including migrated references", async () => {
+  const bucket = storage();
+  const read = (path: string) => serveVoteMedia(new Request(new URL(path, host)), bucket, source);
+  for (const [type, ext] of [["image/jpeg", "jpg"], ["image/webp", "webp"]]) {
+    const original = { name: "original", type, bytes: new TextEncoder().encode(type) };
+    const ref = await writeVoteMedia(bucket, "homepage/hero.webp", [original], []);
+    const expected = immutableUrl(ref.revision, "original." + ext);
+    assert.equal((await read(voteMediaUrl("homepage/hero.webp"))).headers.get("location"), expected);
+    // The initial backfill only recorded the digest and available widths.
+    await bucket.put(refKey("homepage/hero.webp"), JSON.stringify({ revision: ref.revision, widths: [] }), {
+      httpMetadata: { contentType: "application/json" },
+    });
+    assert.equal((await read(voteMediaUrl("homepage/hero.webp", 640))).headers.get("location"), expected);
+    const image = await read(expected);
+    assert.equal(image.headers.get("Content-Type"), type);
+    assert.equal(await image.text(), type);
+    assert.equal((await read(immutableUrl(ref.revision, ext === "jpg" ? "original.webp" : "original.jpg"))).status, 404);
+    assert.equal((await read(immutableUrl(ref.revision, "original"))).status, 200);
+  }
+});

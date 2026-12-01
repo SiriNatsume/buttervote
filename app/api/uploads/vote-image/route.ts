@@ -3,7 +3,7 @@ import { getCurrentProfile } from "@/lib/auth";
 import { createRequiredServiceClient } from "@/lib/supabase/service";
 import { voteUploadParts } from "@/lib/image/vote-upload";
 import { voteMediaBucket } from "@/lib/image/vote-media-binding";
-import { immutableUrl, writeVoteMedia } from "@/lib/image/vote-media";
+import { immutableUrl, originalPart, writeVoteMedia } from "@/lib/image/vote-media";
 
 export const runtime = "nodejs";
 
@@ -117,7 +117,7 @@ export async function POST(request: Request) {
   const r2 = voteMediaBucket();
   if (r2) {
     const ref = await writeVoteMedia(r2, storagePath, images.parts, images.widths);
-    return NextResponse.json({ publicUrl: immutableUrl(ref.revision, "original") });
+    return NextResponse.json({ publicUrl: immutableUrl(ref.revision, originalPart(file.type)!) });
   }
   const supabase = createRequiredServiceClient();
   const { error } = await supabase.storage.from(bucket).upload(storagePath, file, {

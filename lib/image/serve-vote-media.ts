@@ -1,5 +1,5 @@
 import {
-  VOTE_MEDIA_PREFIX, blobKey, immutableUrl, legacyVoteImageUrl, readMediaRef,
+  VOTE_MEDIA_PREFIX, blobKey, immutableUrl, legacyVoteImageUrl, originalPart, readMediaRef,
   variantPart, voteMediaUrl, voteThumbnailWidths, type MediaBucket,
 } from "./vote-media";
 
@@ -17,14 +17,16 @@ export async function serveVoteMedia(request: Request, bucket: MediaBucket | und
   const url = new URL(request.url);
   const path = url.pathname.slice(VOTE_MEDIA_PREFIX.length);
   if (!url.pathname.startsWith(VOTE_MEDIA_PREFIX)) return missing();
-  const immutable = /^_v\/([a-f0-9]{64})\/(original|(?:128|256|512|640)\.jpg)$/.exec(path);
+  const immutable = /^_v\/([a-f0-9]{64})\/(original(?:\.jpg|\.webp)?|(?:128|256|512|640)\.jpg)$/.exec(path);
   if (immutable && bucket) {
-    const key = blobKey(immutable[1], immutable[2]);
+    const part = immutable[2];
+    const key = blobKey(immutable[1], part.startsWith("original") ? "original" : part);
     const body = request.method === "GET" ? await bucket.get(key) : null;
     const object = request.method === "HEAD" ? await bucket.head(key) : body;
     if (!object) return missing();
     const type = object.httpMetadata?.contentType;
-    if (type !== "image/jpeg" && type !== "image/webp") {
+    if ((type !== "image/jpeg" && type !== "image/webp") ||
+      (part.startsWith("original.") && part !== originalPart(type))) {
       await body?.body.cancel();
       return missing();
     }
@@ -48,7 +50,12 @@ export async function serveVoteMedia(request: Request, bucket: MediaBucket | und
   if (!bucket) return redirect(legacyVoteImageUrl(path, storageOrigin));
   const ref = await readMediaRef(bucket, path);
   if (!ref) return missing();
-  return redirect(immutableUrl(ref.revision, ref.widths.includes(width) ? variantPart(width) : "original"));
+  if (ref.widths.includes(width)) return redirect(immutableUrl(ref.revision, variantPart(width)));
+  // Some historical .webp paths contain JPEG bytes. Use the stored MIME when
+  // assigning a public filename, including for refs written before it was recorded.
+  const type = ref.originalType ?? (await bucket.head(blobKey(ref.revision, "original")))?.httpMetadata?.contentType;
+  const part = originalPart(type);
+  return part ? redirect(immutableUrl(ref.revision, part)) : missing();
 }
 
 // Older cached pages can still contain the pre-migration Next image URLs.
