@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import {
   ChevronDown,
   LogIn,
@@ -31,7 +31,6 @@ export function SiteAccountMenu({ profile }: { profile: MobileMenuProfile }) {
 
 function AccountMenu({ profile, pathname }: { profile: MobileMenuProfile; pathname: string }) {
   const [open, setOpen] = useState(false);
-  const menuRef = useRef<HTMLDetailsElement>(null);
   const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
   const avatarUrl = profile?.avatarUrl && profile.avatarUrl !== failedAvatarUrl ? profile.avatarUrl : null;
   const onVotePage = isVotePage(pathname);
@@ -40,32 +39,6 @@ function AccountMenu({ profile, pathname }: { profile: MobileMenuProfile; pathna
   function close() {
     setOpen(false);
   }
-
-  useEffect(() => {
-    if (!open) return;
-
-    function closeOutside(event: Event) {
-      if (event.target instanceof Node && !menuRef.current?.contains(event.target)) {
-        setOpen(false);
-      }
-    }
-
-    function closeOnEscape(event: KeyboardEvent) {
-      if (event.key !== "Escape") return;
-      event.preventDefault();
-      setOpen(false);
-      menuRef.current?.querySelector("summary")?.focus({ preventScroll: true });
-    }
-
-    document.addEventListener("pointerdown", closeOutside);
-    document.addEventListener("focusin", closeOutside);
-    document.addEventListener("keydown", closeOnEscape);
-    return () => {
-      document.removeEventListener("pointerdown", closeOutside);
-      document.removeEventListener("focusin", closeOutside);
-      document.removeEventListener("keydown", closeOnEscape);
-    };
-  }, [open]);
 
   if (!profile) {
     return (
@@ -77,7 +50,6 @@ function AccountMenu({ profile, pathname }: { profile: MobileMenuProfile; pathna
 
   return (
     <details
-      ref={menuRef}
       name="site-header-navigation"
       open={open}
       onToggle={(event) => setOpen(event.currentTarget.open)}
@@ -106,7 +78,7 @@ function AccountMenu({ profile, pathname }: { profile: MobileMenuProfile; pathna
           </span>
         ) : null}
       </summary>
-      <div className="absolute right-0 top-full z-50 mt-3 max-h-[calc(100dvh-var(--site-header-height)-var(--site-bottom-nav-height)-env(safe-area-inset-bottom,0px)-1.5rem)] w-[min(86vw,20rem)] overflow-y-auto overscroll-contain rounded-2xl border border-[#EED8AA]/80 bg-[#FFFCF4] p-3 shadow-xl lg:max-h-[calc(100dvh-var(--site-header-height)-1.5rem)]">
+      <div className="absolute right-0 top-full z-50 mt-3 w-[min(86vw,20rem)] rounded-2xl border border-[#EED8AA]/80 bg-[#FFFCF4] p-3 shadow-xl">
         {profile ? (
           <div className="mb-3 flex items-center gap-3 rounded-xl bg-[#FFF8E8] p-3">
             {avatarUrl ? (

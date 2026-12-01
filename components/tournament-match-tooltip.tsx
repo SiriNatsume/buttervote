@@ -217,7 +217,12 @@ function MultiParticipantSummary({
   }
 
   return (
-    <div className="grid max-h-[min(50vh,26rem)] grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] gap-1.5 overflow-y-auto px-4 py-3">
+    <div
+      className="grid max-h-[min(50vh,26rem)] grid-flow-col grid-cols-2 gap-1.5 overflow-y-auto px-4 py-3"
+      style={{
+        gridTemplateRows: `repeat(${Math.ceil(participants.length / 2)}, minmax(0, auto))`,
+      }}
+    >
       {participants.map((participant, index) => (
         <div
           key={`${participant.name}-${index}`}
@@ -308,11 +313,18 @@ function TooltipPanel({
         />
       ) : (
       <div className="px-4 py-3">
-        <div className="grid grid-cols-2 items-start gap-x-6 gap-y-2">
+        <div
+          className={cn(
+            "grid items-start",
+            showResults
+              ? "grid-cols-[minmax(0,1fr)_92px_minmax(0,1fr)]"
+              : "grid-cols-2 gap-6",
+          )}
+        >
           <ParticipantSummary participant={data.left} />
           {showResults ? (
-            <div className="col-span-2 row-start-1 text-center">
-              <div className="break-words text-2xl font-bold leading-none tabular-nums text-[#4A2B1B]">
+            <div className="self-center text-center">
+              <div className="text-[30px] font-bold leading-none tabular-nums text-[#4A2B1B]">
                 {data.left?.score ?? "—"}
                 <span className="mx-1.5 text-[#A58A68]">|</span>
                 {data.right?.score ?? "—"}
