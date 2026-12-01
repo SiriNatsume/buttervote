@@ -39,7 +39,7 @@ async function FeaturedTournamentBracket({
   const bracket = await data;
   if (mobile) {
     return bracket ? <TournamentBracket bracket={bracket} /> : (
-      <MascotEmptyState kind="bracketNotReady" title="对阵图尚未生成">
+      <MascotEmptyState kind="bracketNotReady" title="对阵图尚未生成" className="rounded-3xl">
         赛程准备好后会显示在这里，请稍后再来查看。
       </MascotEmptyState>
     );
