@@ -21,20 +21,22 @@ import {
   formatContestOrdinal,
 } from "@/lib/contest-rank-styles";
 import { cn } from "@/lib/utils";
-import styles from "./group-contest-control.module.css";
 
 function ParticipantImage({
   participant,
   compact = false,
+  className,
 }: {
   participant: GroupHomepageParticipant;
   compact?: boolean;
+  className?: string;
 }) {
   return (
     <div
       className={cn(
         "shrink-0 overflow-hidden rounded border border-black/10 bg-muted",
-        compact ? "size-6" : "size-[clamp(1.75rem,8cqi,2rem)]",
+        compact ? "size-6" : "size-7 sm:size-8",
+        className,
       )}
     >
       {participant.imageUrl ? (
@@ -56,11 +58,9 @@ function ParticipantImage({
 
 function ContestThumbnail({ contest }: { contest: GroupHomepageContest }) {
   return (
-    <div className="relative w-[clamp(4rem,25%,7rem)] shrink-0 self-stretch overflow-hidden border-r border-[#DCC69F]/70 bg-muted">
+    <div className="relative w-24 shrink-0 self-stretch overflow-hidden border-r border-[#DCC69F]/70 bg-muted sm:w-28">
       {contest.imageUrl ? (
-        <VoteImage
-          maxWidth={512}
-          sizes="auto, 112px"
+        <VoteImage maxWidth={512} sizes="(min-width: 640px) 112px, 96px"
           src={contest.imageUrl}
           alt=""
           className="absolute inset-0 size-full object-cover"
@@ -86,7 +86,7 @@ function Score({
   return (
     <span
       className={cn(
-        "inline-flex min-w-6 shrink-0 items-center justify-center whitespace-nowrap rounded-full px-1 py-0.5 text-[11px] font-bold tabular-nums",
+        "inline-flex min-w-6 items-center justify-center rounded-full px-1 py-0.5 text-[11px] font-bold tabular-nums",
         highlightWinner && participant.isWinner
           ? "bg-[#376B4A] text-white"
           : "bg-black/5 text-[#3F2418]",
@@ -98,29 +98,41 @@ function Score({
 }
 
 function HeadToHead({ participants }: { participants: GroupHomepageParticipant[] }) {
-  const scoresVisible = participants.every((participant) => participant.score !== null);
+  const [left, right] = participants;
+  if (!left || !right) return null;
+  const scoresVisible = left.score !== null && right.score !== null;
   return (
-    <div
-      className={cn(
-        styles.duel,
-        "grid min-h-16 items-center gap-y-1 px-2.5 py-1.5",
-        scoresVisible ? "gap-x-1.5" : "gap-x-6",
-      )}
-    >
-      {participants.map((participant) => (
-        <div
-          key={participant.id}
-          className={cn(styles.duelRow, "flex min-h-8 min-w-0 items-center gap-1.5")}
-        >
-          <ParticipantImage participant={participant} />
-          <span
-            className={cn(styles.duelName, "line-clamp-2 min-w-0 flex-1 break-words text-xs font-semibold leading-4")}
-          >
-            {participant.name}
+    <div className="grid min-h-16 grid-cols-1 gap-1 px-2.5 py-1.5 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:items-center sm:gap-1.5">
+      <div className="flex min-w-0 items-center gap-1.5 sm:justify-end sm:text-right">
+        <span className="min-w-0 flex-1 break-words text-xs font-semibold sm:flex-initial">
+          {left.name}
+        </span>
+        <ParticipantImage participant={left} className="order-first sm:order-none" />
+        {scoresVisible ? (
+          <span className="shrink-0 sm:hidden">
+            <Score participant={left} />
           </span>
-          {scoresVisible ? <Score participant={participant} /> : null}
+        ) : null}
+      </div>
+      {scoresVisible ? (
+        <div className="hidden items-center gap-1.5 font-bold sm:flex">
+          <Score participant={left} />
+          <Score participant={right} />
         </div>
-      ))}
+      ) : (
+        <span className="hidden w-9 sm:block" aria-hidden="true" />
+      )}
+      <div className="flex min-w-0 items-center gap-1.5">
+        <ParticipantImage participant={right} />
+        <span className="min-w-0 flex-1 break-words text-xs font-semibold sm:flex-initial">
+          {right.name}
+        </span>
+        {scoresVisible ? (
+          <span className="shrink-0 sm:hidden">
+            <Score participant={right} />
+          </span>
+        ) : null}
+      </div>
     </div>
   );
 }
@@ -166,17 +178,17 @@ function StaticMultiParticipantList({
   participants: GroupHomepageParticipant[];
 }) {
   return (
-    <div className="flex min-h-16 flex-wrap content-center items-center gap-x-3 gap-y-1.5 px-2.5 py-1.5">
+    <div className="grid min-h-16 grid-cols-1 gap-1 p-1.5 sm:grid-flow-col sm:grid-cols-2 sm:grid-rows-2">
       {participants.map((participant, index) => (
         <div
           key={participant.id}
-          className="flex min-w-0 max-w-full items-center gap-1.5"
+          className="flex min-w-0 items-center gap-1.5 rounded-xl border border-[#E8DCC3] bg-white/75 px-1.5 py-0.5"
         >
           <ParticipantImage participant={participant} compact />
           {participant.score !== null ? (
             <ParticipantRankBadge rank={index + 1} />
           ) : null}
-          <span className="line-clamp-2 min-w-0 break-words text-xs font-semibold leading-4">
+          <span className="min-w-0 flex-1 break-words text-[11px] font-semibold leading-4 sm:text-xs">
             {participant.name}
           </span>
           {participant.score !== null ? (
@@ -319,10 +331,7 @@ export function GroupContestControl({
 
   const content = (
     <div
-      className={cn(
-        styles.card,
-        "group block min-w-0 max-w-full overflow-hidden rounded-2xl border border-[#DCC69F] bg-[#FFFCF4]/90 shadow-sm transition hover:border-orange-300 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-      )}
+      className="group block min-w-0 max-w-full overflow-hidden rounded-2xl border border-[#DCC69F] bg-[#FFFCF4]/90 shadow-sm transition hover:border-orange-300 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <div className="flex min-h-16 overflow-hidden bg-[#FFFCF4]/90">
         <ContestThumbnail contest={contest} />
