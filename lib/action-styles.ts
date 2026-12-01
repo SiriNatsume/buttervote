@@ -1,5 +1,6 @@
 // Shared appearance only: callers keep their own sizing, spacing and behavior.
-const actionShape = "rounded-md border-2 shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2";
+export const actionRadius = "rounded-xl";
+const actionShape = `${actionRadius} border-2 shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2`;
 const animatedAction = `${actionShape} match-in-progress-breathe border-transparent bg-transparent transition-colors disabled:animate-none`;
 
 export const actionStyles = {

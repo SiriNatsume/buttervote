@@ -79,7 +79,7 @@ export function LoveVoteConfirmDialog({
             disabled={confirmDisabled}
             loadingText="提交中..."
             onClick={onConfirm}
-            className={isSupplement ? "min-h-11 rounded-xl border-[#A7304D] bg-[#A7304D] hover:bg-[#902340]" : undefined}
+            className={isSupplement ? "min-h-11 border-[#A7304D] bg-[#A7304D] hover:bg-[#902340]" : undefined}
           >
             {isSupplement ? `确认补投 ${count} 张` : "确认提交"}
           </LoadingButton>

@@ -1,5 +1,6 @@
 import type { Config } from "tailwindcss";
 import animate from "tailwindcss-animate";
+import { uiRadius } from "./lib/ui-radius";
 
 const config = {
   darkMode: ["class"],
@@ -76,9 +77,9 @@ const config = {
         },
       },
       borderRadius: {
-        lg: "var(--radius)",
-        md: "calc(var(--radius) - 2px)",
-        sm: "calc(var(--radius) - 4px)",
+        xl: uiRadius.control,
+        "2xl": uiRadius.card,
+        "3xl": uiRadius.panel,
       },
     },
   },

@@ -239,7 +239,7 @@ export function SitePageForm({ initialValue }: { initialValue: SitePageFormValue
         <div
           className={cn(
             mode !== "preview" && "hidden",
-            "min-h-[620px] min-w-0 rounded-xl border border-[#EED8AA]/70 bg-white/70 p-5 lg:block lg:p-8",
+            "min-h-[620px] min-w-0 rounded-2xl border border-[#EED8AA]/70 bg-white/70 p-5 lg:block lg:p-8",
           )}
         >
           {value.contentMarkdown ? (

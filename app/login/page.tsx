@@ -57,11 +57,11 @@ export default async function LoginPage({
             <QQEmailLoginForm returnTo={returnTo} initialQQ={qqNumberSchema.safeParse(params.qq).data ?? ""} />
           </CardContent>
         </Card>
-        <details className="rounded-xl border bg-muted/30 p-4 text-sm">
+        <details className="rounded-2xl border bg-muted/30 p-4 text-sm">
           <summary className="cursor-pointer font-medium">收不到邮件？使用 QQ Bot 登录</summary>
           <p className="mt-3 leading-6 text-muted-foreground">私聊 Potato，发送 /login，打开回复的登录链接。同一 QQ 号会沿用原账号和投票记录。</p>
         </details>
-        <details className="rounded-xl border p-4 text-sm">
+        <details className="rounded-2xl border p-4 text-sm">
           <summary className="cursor-pointer font-medium">其他邮箱账号登录</summary>
           <form className="mt-4">
             <input type="hidden" name="returnTo" value={returnTo} />

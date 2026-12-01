@@ -188,7 +188,7 @@ export default async function GroupVotePage({
     <div className="mx-auto max-w-5xl px-4 py-12 sm:px-6">
       <ActivityBreadcrumb group={group} current="本轮投票" />
       <div className="mb-8 space-y-5">
-        <div className="aspect-video overflow-hidden rounded-3xl border border-[#EED8AA]/70 bg-muted shadow-sm">
+        <div className="aspect-video overflow-hidden rounded-2xl border border-[#EED8AA]/70 bg-muted shadow-sm">
           {coverUrl ? (
             <VoteImage
               src={coverUrl}

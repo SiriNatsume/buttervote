@@ -4,7 +4,6 @@ import { Inter, Noto_Sans_SC } from "next/font/google";
 import "highlight.js/styles/github.css";
 import "./globals.css";
 import { AppProviders } from "@/components/app-providers";
-import { BackToTop } from "@/components/back-to-top";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { AsyncSiteNavigation } from "@/components/async-site-navigation";
@@ -52,7 +51,6 @@ export default function RootLayout({
             <Suspense fallback={null}>
               <AsyncSiteNavigation mobile navigation={navigation} />
             </Suspense>
-            <BackToTop />
           </PageSectionProvider>
         </AppProviders>
       </body>

@@ -9,6 +9,7 @@ import { safeReturnTo, sha256 } from "@/lib/security/token";
 import { createRequiredServiceClient } from "@/lib/supabase/service";
 import type { QQLoginTicket } from "@/lib/types";
 import { getProfileAvatarUrl, getQQTicketNickname } from "@/lib/qq-profile-display";
+import { uiRadius } from "@/lib/ui-radius";
 
 export const runtime = "nodejs";
 
@@ -68,7 +69,7 @@ function renderConfirmPage(token: string, ticket: QQLoginTicket) {
       main {
         width: min(92vw, 420px);
         border: 1px solid #e5e7eb;
-        border-radius: 16px;
+        border-radius: ${uiRadius.card};
         background: white;
         padding: 28px;
         box-shadow: 0 18px 50px rgba(15, 23, 42, 0.08);
@@ -94,7 +95,7 @@ function renderConfirmPage(token: string, ticket: QQLoginTicket) {
         margin-top: 22px;
         width: 100%;
         border: 0;
-        border-radius: 10px;
+        border-radius: ${uiRadius.control};
         background: #111827;
         color: white;
         padding: 12px 16px;

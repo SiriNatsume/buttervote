@@ -239,7 +239,7 @@ export default async function AdminContestCandidatesPage({
         </div>
       )}
 
-      <details className="mt-8 rounded-3xl border border-[#EED8AA]/70 bg-[#FFFCF4]/80 p-5 shadow-sm">
+      <details className="mt-8 rounded-2xl border border-[#EED8AA]/70 bg-[#FFFCF4]/80 p-5 shadow-sm">
         <summary className="cursor-pointer font-medium">
           已删除候选项（{deletedCandidates.length}）
         </summary>

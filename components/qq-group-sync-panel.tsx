@@ -149,7 +149,7 @@ export function QQGroupSyncPanel({ userGroupId, ...initial }: {
           </div>
         </div>
         {members.length > 0 ? (
-          <div className="overflow-x-auto rounded-xl border">
+          <div className="overflow-x-auto rounded-2xl border">
             <table className="w-full text-left text-sm">
               <thead className="bg-muted/40"><tr>
                 <th className="w-12 p-3"><Checkbox aria-label="全选本页匹配条目" checked={allSelected ? true : selectedIds.length ? "indeterminate" : false}

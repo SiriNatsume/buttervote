@@ -98,7 +98,7 @@ function ParticipantRow({
       {participant && resultVisible && participant.score !== null ? (
         <span
           className={cn(
-            "relative z-[1] -mr-px flex h-7 min-w-7 shrink-0 items-center justify-center rounded-[3px] border border-[#D2D2D2] bg-[#ECECEC] px-1 text-center text-xs font-bold tabular-nums text-[#2F2F2F]",
+            "relative z-[1] -mr-px flex h-7 min-w-7 shrink-0 items-center justify-center rounded-full border border-[#D2D2D2] bg-[#ECECEC] px-1 text-center text-xs font-bold tabular-nums text-[#2F2F2F]",
             participant.isWinner &&
               "border-[#2F7540] bg-[#3C8B4F] text-white",
           )}
@@ -115,7 +115,7 @@ function MatchNode({ match }: { match: TournamentBracketMatch | null }) {
   const content = (
     <div
       className={cn(
-        "overflow-hidden rounded-[3px] border bg-white/90 shadow-sm transition-colors",
+        "overflow-hidden rounded-2xl border bg-white/90 shadow-sm transition-colors",
         match
           ? "border-[#DCC89D]"
           : "border-dashed border-[#DCC89D]/80 bg-white/55",
@@ -192,7 +192,7 @@ function StageHeader({
 }) {
   return (
     <div
-      className="snap-start rounded-md border border-[#E1CCA0] bg-white/90 px-3 py-2 text-center text-sm font-bold leading-5 text-[#4A2B1B]"
+      className="snap-start rounded-xl border border-[#E1CCA0] bg-white/90 px-3 py-2 text-center text-sm font-bold leading-5 text-[#4A2B1B]"
       style={{ gridColumn: column, gridRow: 1 }}
       data-bracket-round={round}
     >
@@ -271,13 +271,13 @@ function ChampionCard({ champion }: { champion: TournamentBracketParticipant }) 
   const imageUrl = getPublicImageUrl(champion.imagePath);
 
   return (
-    <div className="mb-3 rounded-lg border-2 border-[#F0C45C] bg-[#FFF4D8] p-2 text-center shadow-sm">
+    <div className="mb-3 rounded-2xl border-2 border-[#F0C45C] bg-[#FFF4D8] p-2 text-center shadow-sm">
       <div className="mb-1 flex items-center justify-center gap-2 text-[11px] font-bold text-[#B9854C]">
         <Trophy className="size-3.5" aria-hidden="true" />
         冠军
       </div>
       <div className="flex min-w-0 items-center justify-center gap-2">
-        <div className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-md border-2 border-[#F0C45C] bg-white">
+        <div className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-xl border-2 border-[#F0C45C] bg-white">
           {imageUrl ? (
             <VoteImage maxWidth={128} sizes="36px"
               src={imageUrl}
@@ -315,7 +315,7 @@ function FinalColumn({
       </div>
       <MatchNode match={finalMatch} />
       <div className="flex min-h-0 flex-col justify-start pt-8">
-        <div className="mb-2 rounded-md border border-[#E1CCA0] bg-white/90 px-3 py-1.5 text-center text-xs font-bold text-[#4A2B1B]">
+        <div className="mb-2 rounded-xl border border-[#E1CCA0] bg-white/90 px-3 py-1.5 text-center text-xs font-bold text-[#4A2B1B]">
           季军赛
         </div>
         <MatchNode match={thirdPlaceMatch} />
@@ -356,7 +356,7 @@ export function TournamentBracket({
 
   return (
     <section
-      className="w-full min-w-0 max-w-full overflow-hidden rounded-3xl border border-[#EED8AA]/70 bg-[#FFF8E8] p-3 shadow-sm sm:p-4"
+      className="w-full min-w-0 max-w-full overflow-hidden rounded-2xl border border-[#EED8AA]/70 bg-[#FFF8E8] p-3 shadow-sm sm:p-4"
       data-bracket-share-root={loading ? undefined : true}
       role={loading ? "status" : undefined}
       aria-busy={loading || undefined}

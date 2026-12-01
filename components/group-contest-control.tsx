@@ -58,17 +58,17 @@ function ParticipantImage({
 
 function ContestThumbnail({ contest }: { contest: GroupHomepageContest }) {
   return (
-    <div className="aspect-video w-24 shrink-0 self-center overflow-hidden border-r border-[#DCC69F]/70 bg-muted sm:w-28">
+    <div className="relative w-24 shrink-0 self-stretch overflow-hidden border-r border-[#DCC69F]/70 bg-muted sm:w-28">
       {contest.imageUrl ? (
-        <VoteImage maxWidth={512} sizes="112px"
+        <VoteImage maxWidth={512} sizes="(min-width: 640px) 112px, 96px"
           src={contest.imageUrl}
           alt=""
-          className="size-full object-cover"
+          className="absolute inset-0 size-full object-cover"
           loading="lazy"
           decoding="async"
         />
       ) : (
-        <div className="butter-placeholder flex size-full items-center justify-center text-muted-foreground/70">
+        <div className="butter-placeholder absolute inset-0 flex items-center justify-center text-muted-foreground/70">
           <ImageIcon className="size-4" aria-hidden="true" />
         </div>
       )}
@@ -86,7 +86,7 @@ function Score({
   return (
     <span
       className={cn(
-        "inline-flex min-w-6 items-center justify-center rounded px-1 py-0.5 text-[11px] font-bold tabular-nums",
+        "inline-flex min-w-6 items-center justify-center rounded-full px-1 py-0.5 text-[11px] font-bold tabular-nums",
         highlightWinner && participant.isWinner
           ? "bg-[#376B4A] text-white"
           : "bg-black/5 text-[#3F2418]",
@@ -141,7 +141,7 @@ function ParticipantRankBadge({ rank }: { rank: number }) {
   return (
     <span
       className={cn(
-        "inline-flex min-w-5 shrink-0 items-center justify-center rounded px-1 py-0.5 text-[9px] font-bold leading-none tabular-nums",
+        "inline-flex min-w-5 shrink-0 items-center justify-center rounded-full px-1 py-0.5 text-[9px] font-bold leading-none tabular-nums",
         contestRankStyles[rank - 1]?.badge ?? defaultContestRankBadgeStyle,
       )}
       aria-label={`第 ${rank} 名`}
@@ -159,7 +159,7 @@ function MarqueeParticipant({
   rank: number;
 }) {
   return (
-    <div className="flex shrink-0 items-center gap-1.5 rounded-md border border-[#E8DCC3] bg-white/75 px-1.5 py-0.5">
+    <div className="flex shrink-0 items-center gap-1.5 rounded-xl border border-[#E8DCC3] bg-white/75 px-1.5 py-0.5">
       <ParticipantImage participant={participant} compact />
       {participant.score !== null ? <ParticipantRankBadge rank={rank} /> : null}
       <span className="whitespace-nowrap text-[11px] font-semibold sm:text-xs">
@@ -182,7 +182,7 @@ function StaticMultiParticipantList({
       {participants.map((participant, index) => (
         <div
           key={participant.id}
-          className="flex min-w-0 items-center gap-1.5 rounded-md border border-[#E8DCC3] bg-white/75 px-1.5 py-0.5"
+          className="flex min-w-0 items-center gap-1.5 rounded-xl border border-[#E8DCC3] bg-white/75 px-1.5 py-0.5"
         >
           <ParticipantImage participant={participant} compact />
           {participant.score !== null ? (
@@ -331,7 +331,7 @@ export function GroupContestControl({
 
   const content = (
     <div
-      className="group block min-w-0 max-w-full overflow-hidden rounded-xl border border-[#DCC69F] bg-[#FFFCF4]/90 shadow-sm transition hover:border-orange-300 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="group block min-w-0 max-w-full overflow-hidden rounded-2xl border border-[#DCC69F] bg-[#FFFCF4]/90 shadow-sm transition hover:border-orange-300 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <div className="flex min-h-16 overflow-hidden bg-[#FFFCF4]/90">
         <ContestThumbnail contest={contest} />
