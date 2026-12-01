@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCurrentTime } from "@/components/use-current-time";
 import type { ContestRelativeTimeMode } from "@/lib/group-homepage";
 import { formatDateTime } from "@/lib/time";
 
@@ -39,13 +39,7 @@ export function RelativeContestTime({
   referenceNow: number;
   mode: ContestRelativeTimeMode | null;
 }) {
-  const [now, setNow] = useState(referenceNow);
-
-  useEffect(() => {
-    setNow(Date.now());
-    const timer = window.setInterval(() => setNow(Date.now()), 30_000);
-    return () => window.clearInterval(timer);
-  }, []);
+  const now = useCurrentTime(referenceNow, 30000) ?? referenceNow;
 
   if (!target || !mode) return null;
   const relative = formatRelativeContestTime(target, now, mode);

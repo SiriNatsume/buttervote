@@ -2,7 +2,8 @@
 
 import { VoteImage } from "@/components/vote-image";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
+import { useGroupExpansion } from "@/components/use-group-expansion";
 import { ChevronDown, ChevronRight, ImageIcon, Search } from "lucide-react";
 import { updateMyNomination } from "@/lib/actions/nomination-actions";
 import { formatDateTime } from "@/lib/time";
@@ -366,9 +367,6 @@ export function MyNominationsGroupedList({
     [nominations],
   );
   const initialOpenKey = groups[0]?.key;
-  const [openGroupIds, setOpenGroupIds] = useState<Set<string>>(
-    () => new Set(initialOpenKey ? [initialOpenKey] : []),
-  );
   const query = normalizeSearch(search);
   const filteredGroups = useMemo(
     () =>
@@ -387,35 +385,9 @@ export function MyNominationsGroupedList({
     (sum, group) => sum + group.nominations.length,
     0,
   );
-  const filteredGroupKeys = filteredGroups.map((group) => group.key).join("|");
-
-  useEffect(() => {
-    if (!query) {
-      return;
-    }
-
-    setOpenGroupIds(new Set(filteredGroups.map((group) => group.key)));
-  }, [filteredGroupKeys, filteredGroups, query]);
-
-  function toggleGroup(groupKey: string) {
-    setOpenGroupIds((current) => {
-      const next = new Set(current);
-      if (next.has(groupKey)) {
-        next.delete(groupKey);
-      } else {
-        next.add(groupKey);
-      }
-      return next;
-    });
-  }
-
-  function expandAll() {
-    setOpenGroupIds(new Set(filteredGroups.map((group) => group.key)));
-  }
-
-  function collapseAll() {
-    setOpenGroupIds(new Set());
-  }
+  const { openGroupIds, toggleGroup, expandAll, collapseAll } = useGroupExpansion(
+    query, filteredGroups.map((group) => group.key), initialOpenKey ? [initialOpenKey] : [],
+  );
 
   if (nominations.length === 0) {
     return (
@@ -512,6 +484,7 @@ export function MyNominationsGroupedList({
                   type="button"
                   className="flex w-full items-center gap-3 px-4 py-4 text-left transition hover:bg-[#FFF3D0]/60 sm:px-5"
                   onClick={() => toggleGroup(group.key)}
+                  aria-expanded={isOpen}
                 >
                   {isOpen ? (
                     <ChevronDown className="size-5 shrink-0 text-primary" />

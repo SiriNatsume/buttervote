@@ -124,13 +124,12 @@ export function HomepageHeroPanel({
   imageUrl,
 }: HomepageHeroPanelProps) {
   const panelRef = useRef<HTMLDivElement>(null);
-  const [sampledColor, setSampledColor] = useState(FALLBACK_COLOR);
+  const [sample, setSample] = useState<{ url: string; color: RgbColor } | null>(null);
+  const sampledColor = sample?.url === imageUrl ? sample.color : FALLBACK_COLOR;
 
   useEffect(() => {
-    if (!imageUrl) {
-      setSampledColor(FALLBACK_COLOR);
-      return;
-    }
+    if (!imageUrl) return;
+    const url = imageUrl;
 
     let cancelled = false;
 
@@ -150,9 +149,9 @@ export function HomepageHeroPanel({
         sampleImage.crossOrigin = "anonymous";
         sampleImage.src = sourceUrl;
         await waitForImage(sampleImage);
-        if (!cancelled) setSampledColor(sampleImageBottom(sampleImage));
+        if (!cancelled) setSample({ url, color: sampleImageBottom(sampleImage) });
       } catch {
-        if (!cancelled) setSampledColor(FALLBACK_COLOR);
+        if (!cancelled) setSample({ url, color: FALLBACK_COLOR });
       }
     }
 

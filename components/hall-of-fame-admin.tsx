@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useState, useTransition } from "react";
+import { FormEvent, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowDown,
@@ -88,8 +88,18 @@ export function HallOfFameAdmin({
   pages: PageOption[];
 }) {
   const router = useRouter();
-  const [orderedEntries, setOrderedEntries] = useState(entries);
-  const [orderDirty, setOrderDirty] = useState(false);
+  const [orderDraft, setOrderDraft] = useState<{
+    ids: string[]; source: HallOfFameAdminEntry[]; saved: boolean;
+  } | null>(null);
+  const activeDraft = orderDraft && (!orderDraft.saved || orderDraft.source === entries) ? orderDraft : null;
+  const entriesById = new Map(entries.map((entry) => [entry.id, entry]));
+  const draftIds = new Set(activeDraft?.ids);
+  // Keep only the local ordering; names, images and membership come from the latest props.
+  const orderedEntries = activeDraft ? [
+    ...activeDraft.ids.flatMap((id) => entriesById.has(id) ? [entriesById.get(id)!] : []),
+    ...entries.filter((entry) => !draftIds.has(entry.id)),
+  ] : entries;
+  const orderDirty = Boolean(activeDraft && !activeDraft.saved && orderedEntries.some((entry, index) => entry.id !== entries[index]?.id));
   const [editor, setEditor] = useState<EditorValue | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
@@ -97,11 +107,6 @@ export function HallOfFameAdmin({
   const [pending, startTransition] = useTransition();
   const contestGroupNames = new Map(contestGroups.map((group) => [group.id, group.name]));
   const pagesById = new Map(pages.map((page) => [page.id, page]));
-
-  useEffect(() => {
-    setOrderedEntries(entries);
-    setOrderDirty(false);
-  }, [entries]);
 
   function editEntry(entry: HallOfFameAdminEntry) {
     setEditor({
@@ -120,26 +125,20 @@ export function HallOfFameAdmin({
   function moveEntry(index: number, offset: -1 | 1) {
     const destination = index + offset;
     if (destination < 0 || destination >= orderedEntries.length) return;
-    setOrderedEntries((current) => {
-      const next = [...current];
-      [next[index], next[destination]] = [next[destination], next[index]];
-      return next;
-    });
-    setOrderDirty(true);
+    const next = [...orderedEntries];
+    [next[index], next[destination]] = [next[destination], next[index]];
+    setOrderDraft({ ids: next.map((entry) => entry.id), source: entries, saved: false });
   }
 
   function dropBefore(targetId: string) {
     if (!draggingId || draggingId === targetId) return;
-    setOrderedEntries((current) => {
-      const sourceIndex = current.findIndex((entry) => entry.id === draggingId);
-      const targetIndex = current.findIndex((entry) => entry.id === targetId);
-      if (sourceIndex < 0 || targetIndex < 0) return current;
-      const next = [...current];
-      const [moved] = next.splice(sourceIndex, 1);
-      next.splice(targetIndex, 0, moved);
-      return next;
-    });
-    setOrderDirty(true);
+    const sourceIndex = orderedEntries.findIndex((entry) => entry.id === draggingId);
+    const targetIndex = orderedEntries.findIndex((entry) => entry.id === targetId);
+    if (sourceIndex < 0 || targetIndex < 0) return;
+    const next = [...orderedEntries];
+    const [moved] = next.splice(sourceIndex, 1);
+    next.splice(targetIndex, 0, moved);
+    setOrderDraft({ ids: next.map((entry) => entry.id), source: entries, saved: false });
     setDraggingId(null);
   }
 
@@ -152,7 +151,8 @@ export function HallOfFameAdmin({
         toast.error(result.error);
         return;
       }
-      setOrderDirty(false);
+      // A later edit must remain dirty if it was made while this save was in flight.
+      setOrderDraft((current) => current === orderDraft && current ? { ...current, saved: true } : current);
       toast.success(result.message);
       router.refresh();
     });
@@ -270,6 +270,7 @@ export function HallOfFameAdmin({
                 className="h-24 w-[4.5rem] shrink-0 overflow-hidden rounded-xl bg-[#F6E9CE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 aria-label={`预览${entry.winnerName}的海报`}
               >
+                {/* eslint-disable-next-line @next/next/no-img-element -- Poster thumbnails are generated during upload; no second transformation is needed. */}
                 <img
                   src={entry.thumbnailUrl}
                   alt=""
@@ -404,6 +405,7 @@ export function HallOfFameAdmin({
               </div>
               {editor.posterUrl ? (
                 <button type="button" onClick={() => setPreviewUrl(editor.posterUrl)} className="mx-auto overflow-hidden rounded-xl border border-[#EED8AA]">
+                  {/* eslint-disable-next-line @next/next/no-img-element -- Editing shows the original poster that will be kept or replaced. */}
                   <img src={editor.posterUrl} alt="当前海报预览" className="h-48 w-36 object-cover" />
                 </button>
               ) : null}
@@ -426,7 +428,10 @@ export function HallOfFameAdmin({
       <Dialog open={Boolean(previewUrl)} onOpenChange={(open) => !open && setPreviewUrl(null)}>
         <DialogContent aria-describedby={undefined} className="flex h-[calc(100dvh-2rem)] max-w-6xl items-center justify-center overflow-hidden border-0 bg-[#211711]/95 p-3 sm:p-5">
           <DialogTitle className="sr-only">预览海报</DialogTitle>
-          {previewUrl ? <img src={previewUrl} alt="海报预览" className="max-h-full max-w-full object-contain" /> : null}
+          {previewUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element -- Fullscreen preview must preserve the original poster resolution.
+            <img src={previewUrl} alt="海报预览" className="max-h-full max-w-full object-contain" />
+          ) : null}
         </DialogContent>
       </Dialog>
     </>

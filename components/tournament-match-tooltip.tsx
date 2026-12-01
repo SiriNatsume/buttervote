@@ -1,6 +1,7 @@
 "use client";
 
 import { VoteImage } from "@/components/vote-image";
+import { useCurrentTime } from "@/components/use-current-time";
 import Link from "next/link";
 import {
   type FocusEvent,
@@ -9,6 +10,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -143,30 +145,11 @@ function formatRemainingTime(remainingMilliseconds: number) {
 }
 
 function MatchCountdown({ endsAt }: { endsAt: string | null }) {
-  const [remainingMilliseconds, setRemainingMilliseconds] = useState<
-    number | null
-  >(null);
-
-  useEffect(() => {
-    if (!endsAt) {
-      setRemainingMilliseconds(null);
-      return;
-    }
-
-    const deadline = Date.parse(endsAt);
-    if (Number.isNaN(deadline)) {
-      setRemainingMilliseconds(null);
-      return;
-    }
-
-    const updateRemainingTime = () => {
-      setRemainingMilliseconds(Math.max(0, deadline - Date.now()));
-    };
-
-    updateRemainingTime();
-    const timer = window.setInterval(updateRemainingTime, 1_000);
-    return () => window.clearInterval(timer);
-  }, [endsAt]);
+  const now = useCurrentTime(null, 1000);
+  const deadline = endsAt ? Date.parse(endsAt) : NaN;
+  const remainingMilliseconds = now !== null && Number.isFinite(deadline)
+    ? Math.max(0, deadline - now)
+    : null;
 
   if (!endsAt) return <>未设置</>;
   if (remainingMilliseconds === null) return <>--</>;
@@ -503,11 +486,9 @@ export function TournamentMatchTooltip({
     setPosition({ left, top, width, placement });
   }, [data.left?.name, data.participants, data.right?.name]);
 
-  useEffect(() => {
-    if (!open) {
-      setPosition(null);
-      return;
-    }
+  const hasPosition = position !== null;
+  useLayoutEffect(() => {
+    if (!open) return;
     updatePosition();
     const frame = requestAnimationFrame(updatePosition);
     window.addEventListener("resize", updatePosition);
@@ -517,7 +498,7 @@ export function TournamentMatchTooltip({
       window.removeEventListener("resize", updatePosition);
       window.removeEventListener("scroll", updatePosition, true);
     };
-  }, [open, updatePosition]);
+  }, [open, updatePosition, hasPosition]);
 
   useEffect(() => {
     if (!pinned) return;
