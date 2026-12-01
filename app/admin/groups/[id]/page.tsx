@@ -1,3 +1,4 @@
+import { VoteImage } from "@/components/vote-image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ImageIcon, Pencil } from "lucide-react";
@@ -122,7 +123,7 @@ export default async function AdminGroupDetailPage({
         <Card className="overflow-hidden">
           <div className="aspect-video bg-muted">
             {coverUrl ? (
-              <img
+              <VoteImage
                 src={coverUrl}
                 alt={`${group.name} 封面`}
                 className="size-full object-cover"

@@ -1,5 +1,6 @@
 "use client";
 
+import { VoteImage } from "@/components/vote-image";
 import { useEffect, useState, useTransition } from "react";
 import { Check, ImageIcon, X } from "lucide-react";
 import { toast } from "sonner";
@@ -281,7 +282,8 @@ export function NominationReviewTable({
               <div className="flex gap-3">
                 <div className="size-16 shrink-0 overflow-hidden rounded-xl bg-muted">
                   {imageUrl ? (
-                    <img
+                    <VoteImage
+                      sizes="64px" maxWidth={256}
                       src={imageUrl}
                       alt={`${nomination.name} 图片`}
                       className="size-full object-cover"
@@ -394,7 +396,8 @@ export function NominationReviewTable({
                   <TableCell>
                     <div className="size-14 overflow-hidden rounded-xl bg-muted">
                       {imageUrl ? (
-                        <img
+                        <VoteImage
+                          sizes="56px" maxWidth={256}
                           src={imageUrl}
                           alt={`${nomination.name} 图片`}
                           className="size-full object-cover"

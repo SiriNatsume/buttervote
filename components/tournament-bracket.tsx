@@ -63,7 +63,7 @@ function ParticipantRow({
       )}
     >
       {imageUrl && participant ? (
-        <VoteImage maxWidth={512} sizes="160px"
+        <VoteImage maxWidth={256} sizes="64px"
           src={imageUrl}
           alt=""
           className={cn(
@@ -279,7 +279,7 @@ function ChampionCard({ champion }: { champion: TournamentBracketParticipant }) 
       <div className="flex min-w-0 items-center justify-center gap-2">
         <div className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-md border-2 border-[#F0C45C] bg-white">
           {imageUrl ? (
-            <VoteImage maxWidth={512} sizes="160px"
+            <VoteImage maxWidth={128} sizes="36px"
               src={imageUrl}
               alt={`${champion.name} 图片`}
               className="size-full object-cover"

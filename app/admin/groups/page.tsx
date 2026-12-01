@@ -1,3 +1,4 @@
+import { VoteImage } from "@/components/vote-image";
 import Link from "next/link";
 import { ImageIcon, Plus } from "lucide-react";
 import { DeleteContestGroupDialog } from "@/components/delete-contest-group-dialog";
@@ -84,7 +85,8 @@ export default async function AdminGroupsPage({
                 <div className="p-3 pb-0">
                   <div className="aspect-video overflow-hidden rounded-xl bg-muted">
                     {imageUrl ? (
-                      <img
+                      <VoteImage
+                        sizes="(min-width: 768px) 33vw, 100vw"
                         src={imageUrl}
                         alt={`${group.name} 封面`}
                         className="size-full object-cover"

@@ -1,3 +1,4 @@
+import { VoteImage } from "@/components/vote-image";
 import Link from "next/link";
 import { getRequestTime } from "@/lib/request-time";
 import { ActivityBreadcrumb } from "@/components/activity-breadcrumb";
@@ -177,7 +178,7 @@ export default async function GroupDetailPage({
           <section>
             <div className="aspect-video overflow-hidden rounded-xl border border-[#EED8AA]/70 bg-muted shadow-sm">
               {coverUrl ? (
-                <img
+                <VoteImage
                   src={coverUrl}
                   alt={`${group.name} 封面`}
                   className="size-full object-cover"

@@ -33,7 +33,7 @@ export function CandidateCard({
         {showImage ? (
           <div className="size-24 shrink-0 overflow-hidden rounded-2xl bg-muted sm:size-28">
             {imageUrl ? (
-              <VoteImage maxWidth={1024} sizes="(min-width: 768px) 320px, 50vw"
+              <VoteImage maxWidth={512} sizes="(min-width: 640px) 112px, 96px"
                 src={imageUrl}
                 alt={`${candidate.name} 图片`}
                 loading="lazy"

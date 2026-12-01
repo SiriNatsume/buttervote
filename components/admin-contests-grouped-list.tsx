@@ -1,5 +1,6 @@
 "use client";
 
+import { VoteImage } from "@/components/vote-image";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -149,7 +150,8 @@ function ContestCover({ contest }: { contest: AdminContestItem }) {
   return (
     <div className="aspect-video w-20 overflow-hidden rounded-xl bg-muted">
       {imageUrl ? (
-        <img
+        <VoteImage
+          sizes="80px" maxWidth={640}
           src={imageUrl}
           alt={`${contest.title} 封面`}
           className="size-full object-cover"
@@ -215,7 +217,8 @@ function MobileContestCard({
       <div className="flex gap-3">
         <div className="aspect-video w-24 shrink-0 overflow-hidden rounded-xl bg-muted">
           {imageUrl ? (
-            <img
+            <VoteImage
+              sizes="96px" maxWidth={640}
               src={imageUrl}
               alt={`${contest.title} 封面`}
               className="size-full object-cover"
