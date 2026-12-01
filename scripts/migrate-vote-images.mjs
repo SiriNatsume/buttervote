@@ -97,11 +97,18 @@ async function request(url, options = {}, r2 = false) {
     }
     let res;
     try {
-      res = await fetch(url, {
+      const upstream = await fetch(url, {
         ...options,
         headers,
         redirect: "error",
         signal: AbortSignal.timeout(45000),
+      });
+      // The connection can also drop after headers. Finish the small object
+      // inside the retry boundary before using it for checksums or pointers.
+      const bytes = await upstream.arrayBuffer();
+      res = new Response(bytes.byteLength ? bytes : null, {
+        status: upstream.status,
+        headers: upstream.headers,
       });
     } catch (error) {
       if (attempt >= 4) throw error;
