@@ -429,20 +429,19 @@ export function NominationCreateForm({
         })}
       </div>
 
-      <Button type="button" variant="outline" className="w-full border-dashed" disabled={!ready || isSubmitting || !canAdd || Boolean(nominationCountError)} onClick={addEntry}>
-        <Plus className="size-4" />{remaining === 0 ? "提名名额已用完" : "再加一个"}
-      </Button>
-
-      <div className="sticky bottom-[calc(var(--site-bottom-nav-height)+env(safe-area-inset-bottom,0px)+0.5rem)] z-20 space-y-3 rounded-2xl border border-[#EED8AA] bg-[#FFFCF4] p-4 shadow-sm lg:bottom-4">
-        {message ? <p role="status" className="break-words text-sm">{message}</p> : null}
-        {overLimit ? <p role="alert" className="text-sm text-destructive">本次数量超过剩余名额，请移除部分草稿。草稿会继续保留。</p> : null}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className={`text-xs leading-5 ${saveError ? "text-destructive" : "text-muted-foreground"}`} role="status">
-            {saveError ? "此浏览器暂时无法保存草稿，请保持本页打开。" : null}
-          </p>
-          <LoadingButton type="submit" variant="nomination" className="w-full sm:w-auto" loading={isSubmitting} loadingText="正在逐条提交..."
+      <div className="sticky bottom-[calc(var(--site-bottom-nav-height)+env(safe-area-inset-bottom,0px)+0.5rem)] z-20 space-y-3 lg:bottom-4">
+        {message ? <p role="status" className="rounded-xl bg-[#FFFCF4] px-3 py-2 text-sm leading-6 break-words">{message}</p> : null}
+        {overLimit ? <p role="alert" className="rounded-xl bg-[#FFFCF4] px-3 py-2 text-sm leading-6 text-destructive">本次数量超过剩余名额，请移除部分草稿。草稿会继续保留。</p> : null}
+        {saveError ? <p role="status" className="rounded-xl bg-[#FFFCF4] px-3 py-2 text-xs leading-5 text-destructive">此浏览器暂时无法保存草稿，请保持本页打开。</p> : null}
+        <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)] items-stretch gap-2 sm:flex sm:items-center sm:justify-between sm:gap-4">
+          <Button type="button" variant="ghost" className="min-h-11 min-w-0 justify-start gap-1.5 whitespace-normal bg-[#FFFCF4] px-1.5 text-left sm:gap-2 sm:px-3"
+            disabled={!ready || isSubmitting || !canAdd || Boolean(nominationCountError)} onClick={addEntry}>
+            {remaining === 0 ? null : <Plus className="size-4" aria-hidden="true" />}
+            <span className="min-w-0">{remaining === 0 ? "提名名额已用完" : "再加一个"}</span>
+          </Button>
+          <LoadingButton type="submit" variant="nomination" className="min-h-11 min-w-0 whitespace-normal px-3 sm:px-5" loading={isSubmitting} loadingText="正在逐条提交..."
             disabled={!ready || isSubmitting || !pending.length || busyImages.size > 0 || overLimit || Boolean(nominationCountError)}>
-            {busyImages.size > 0 ? "请先完成图片上传" : pending.length ? `提交这 ${pending.length} 个提名` : "提交提名"}
+            {busyImages.size > 0 ? "请先完成图片上传" : pending.length ? `提交 ${pending.length} 个提名` : "提交提名"}
           </LoadingButton>
         </div>
       </div>
