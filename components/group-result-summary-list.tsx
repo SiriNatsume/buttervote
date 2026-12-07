@@ -138,7 +138,7 @@ export function GroupResultSummaryList({ summaries }: GroupResultSummaryListProp
               calling?.phase === "love_bonus" &&
               typeof calling.phaseStep === "number" &&
               typeof calling.phaseTotal === "number" &&
-              calling.phaseStep > 0 &&
+              calling.phaseStep >= 0 &&
               calling.phaseTotal > 0
                 ? "真爱票第 " + calling.phaseStep + " 张 / 共 " + calling.phaseTotal + " 张"
                 : null;

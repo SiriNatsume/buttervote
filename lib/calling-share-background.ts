@@ -1,6 +1,6 @@
 import "server-only";
 
-const SHARE_BACKGROUND_PATH = "/img/share.png";
+const SHARE_BACKGROUND_PATH = "/img/calling-background-v2.png";
 const MAX_SHARE_BACKGROUND_BYTES = 2 * 1024 * 1024;
 
 let shareBackgroundDataUrlPromise: Promise<string | null> | null = null;
@@ -77,7 +77,9 @@ async function loadFromCloudflareAssets(origin: string) {
 async function loadFromPublicFetch(origin: string) {
   try {
     return responseToDataUrl(
-      await fetch(new URL(SHARE_BACKGROUND_PATH, origin), { cache: "force-cache" }),
+      // The module promise already reuses this immutable asset. Next's fetch
+      // cache base64-encodes images, which can exceed its 2 MB entry limit.
+      await fetch(new URL(SHARE_BACKGROUND_PATH, origin), { cache: "no-store" }),
     );
   } catch (error) {
     if (process.env.NODE_ENV !== "production") {

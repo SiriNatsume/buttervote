@@ -378,6 +378,21 @@ export function getContestCallingLoveStartStep(
     : null;
 }
 
+export function isContestCallingLoveReady(
+  sessionMetadata: Json | null | undefined,
+  currentStep: number,
+) {
+  return isRecord(sessionMetadata) && sessionMetadata.lovePhaseReady === true &&
+    currentStep === getContestCallingLoveStartStep(sessionMetadata);
+}
+
+export function withContestCallingLoveReady(
+  sessionMetadata: Json | null | undefined,
+  ready: boolean,
+): Json {
+  return { ...(isRecord(sessionMetadata) ? sessionMetadata : {}), lovePhaseReady: ready } as Json;
+}
+
 export function getContestCallingPhaseProgress(
   sessionMetadata: Json | null | undefined,
   currentStep: number,
@@ -388,6 +403,10 @@ export function getContestCallingPhaseProgress(
 
   const { baseEventCount, loveBonusEventCount } =
     getContestCallingPhaseCounts(sessionMetadata);
+
+  if (isContestCallingLoveReady(sessionMetadata, currentStep)) {
+    return { phase: "love_bonus", phaseStep: 0, phaseTotal: loveBonusEventCount };
+  }
 
   if (baseEventCount && currentStep <= baseEventCount) {
     return {
@@ -410,6 +429,56 @@ export function getContestCallingPhaseProgress(
   }
 
   return null;
+}
+
+export type ContestCallingDisplayState = {
+  currentEvent: ContestCallingEventPayload | null;
+  scores: ContestCallingScoreSnapshot[];
+  phaseProgress: ContestCallingPhaseProgress | null;
+  loveReady: boolean;
+};
+
+/** The phase opening reuses the last base-score snapshot without revealing a ballot. */
+export function getContestCallingDisplayState({
+  event, sessionMetadata, currentStep, candidates = [],
+}: {
+  event: ContestCallingEventPayload | null;
+  sessionMetadata?: Json | null;
+  currentStep: number;
+  candidates?: readonly Pick<ContestCallingCandidate, "id" | "name" | "image_path">[];
+}): ContestCallingDisplayState {
+  const loveReady = isContestCallingLoveReady(sessionMetadata, currentStep);
+  const currentEvent = currentStep > 0 && !loveReady ? event : null;
+  const { baseEventCount } = getContestCallingPhaseCounts(sessionMetadata);
+  const phaseProgress = getContestCallingPhaseProgress(sessionMetadata, currentStep) ??
+    (currentStep === 0 && baseEventCount > 0
+      ? { phase: "base" as const, phaseStep: 0, phaseTotal: baseEventCount }
+      : event && event.metadata.phaseStep !== null && event.metadata.phaseTotal !== null
+        ? { phase: event.phase, phaseStep: event.metadata.phaseStep, phaseTotal: event.metadata.phaseTotal }
+        : null);
+  const scores = currentStep === 0
+    ? candidates.map((candidate, index) => ({
+        candidateId: candidate.id, name: candidate.name, imagePath: candidate.image_path,
+        score: 0, position: index + 1, isCurrent: false,
+      }))
+    : (event?.scores ?? []).map((score) => ({
+        ...score, isCurrent: currentEvent?.candidateId === score.candidateId,
+      }));
+  return { currentEvent, scores, phaseProgress, loveReady };
+}
+
+/** Duel seats are independent of score ordering, including for older sessions. */
+export function orderContestCallingDuelScores(
+  scores: readonly ContestCallingScoreSnapshot[],
+  sessionMetadata?: Json | null,
+) {
+  const order = isRecord(sessionMetadata) && Array.isArray(sessionMetadata.duelCandidateIds)
+    ? sessionMetadata.duelCandidateIds : [];
+  const hasValidOrder = order.length === 2 && order[0] !== order[1] &&
+    scores.length === 2 && scores.every((score) => order.includes(score.candidateId));
+  return [...scores].sort((a, b) => hasValidOrder
+    ? order.indexOf(a.candidateId) - order.indexOf(b.candidateId)
+    : a.candidateId.localeCompare(b.candidateId));
 }
 
 export function withContestCallingPhaseProgress(

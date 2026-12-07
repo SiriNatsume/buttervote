@@ -10,7 +10,9 @@ import {
   buildContestCallingEvents,
   contestCallingEventToInsert,
   getContestCallingLoveStartStep,
+  isContestCallingLoveReady,
   shouldPauseAutoCallingAtPhaseBoundary,
+  withContestCallingLoveReady,
 } from "@/lib/contest-calling";
 import { createRequiredServiceClient } from "@/lib/supabase/service";
 import { fetchAllRows } from "@/lib/supabase-pagination";
@@ -210,6 +212,9 @@ export async function generateContestCallingSessionAction(
         generatedAt: new Date().toISOString(),
         baseEventCount: events.filter((event) => event.phase === "base").length,
         loveBonusEventCount: events.filter((event) => event.phase === "love_bonus").length,
+        ...(candidateResult.data.length === 2
+          ? { duelCandidateIds: candidateResult.data.map((candidate) => candidate.id) }
+          : {}),
       },
     })
     .select("id")
@@ -278,6 +283,12 @@ export async function controlContestCallingSessionAction(
     return actionFailure(sessionError?.message ?? "唱票会话不存在或已归档。");
   }
 
+  // An already queued timer must not reveal a vote after a manual pause/jump.
+  if (parsed.data.source === "auto" &&
+      (session.status !== "active" || session.play_mode !== "auto")) {
+    return actionSuccess("自动唱票已停止。");
+  }
+
   const contest = await loadContestForCalling(session.contest_id);
   if (!contest || contest.archived_at) {
     return actionFailure("活动不存在或已归档。");
@@ -318,7 +329,8 @@ export async function controlContestCallingSessionAction(
         parsed.data.intent === "next" &&
         (parsed.data.source === "auto" || session.play_mode === "auto");
 
-      if (isAutoAdvance && currentStep > 0 && nextStep > currentStep) {
+      if (isAutoAdvance && currentStep > 0 && nextStep > currentStep &&
+          !isContestCallingLoveReady(session.metadata, currentStep)) {
         const { data: boundaryEvents, error: boundaryError } = await supabase
           .from("contest_calling_events")
           .select("sequence,phase")
@@ -342,12 +354,14 @@ export async function controlContestCallingSessionAction(
           update.play_mode = "manual";
           update.started_at = session.started_at ?? now;
           update.completed_at = null;
+          update.metadata = withContestCallingLoveReady(session.metadata, true);
           message = "普通票已唱完，请手动进入真爱票。";
           break;
         }
       }
 
       update.current_step = nextStep;
+      update.metadata = withContestCallingLoveReady(session.metadata, false);
       update.status = nextStep >= totalSteps ? "completed" : "active";
       update.play_mode = session.play_mode;
       update.started_at = session.started_at ?? now;
@@ -366,21 +380,25 @@ export async function controlContestCallingSessionAction(
       if (loveStartStep === null || loveStartStep >= totalSteps) {
         return actionFailure("当前唱票没有可跳转的真爱票阶段。");
       }
-      if (currentStep >= loveStartStep) {
+      if (currentStep > loveStartStep || isContestCallingLoveReady(session.metadata, currentStep)) {
         return actionFailure("唱票已进入真爱票开始位置。");
       }
 
       update.current_step = loveStartStep;
+      update.metadata = withContestCallingLoveReady(session.metadata, true);
       update.status = "paused";
       update.play_mode = "manual";
       update.started_at = session.started_at ?? now;
       update.completed_at = null;
-      message = "已定位到第一张真爱票开始前。";
+      message = "已定位到真爱票第 0 张，普通票分数已全部显示。";
       break;
     }
     case "previous": {
       const previousStep = Math.max(0, currentStep - 1);
       update.current_step = previousStep;
+      update.metadata = withContestCallingLoveReady(
+        session.metadata, previousStep === getContestCallingLoveStartStep(session.metadata),
+      );
       update.status = previousStep >= totalSteps && totalSteps > 0 ? "completed" : "paused";
       update.play_mode = "manual";
       update.completed_at = previousStep >= totalSteps && totalSteps > 0 ? session.completed_at ?? now : null;

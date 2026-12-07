@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { getPublicImageUrl } from "@/lib/image/image-url";
+import { getContestCallingDisplayState } from "@/lib/contest-calling";
 import type {
   ContestCallingEventPayload,
   ContestCallingScoreSnapshot,
@@ -13,7 +14,7 @@ import type { ContestCallingSession } from "@/lib/types";
 
 type CallingSessionView = Pick<
   ContestCallingSession,
-  "id" | "status" | "current_step" | "total_steps" | "play_mode" | "auto_interval_seconds"
+  "id" | "status" | "current_step" | "total_steps" | "play_mode" | "auto_interval_seconds" | "metadata"
 >;
 
 function statusText(status: CallingSessionView["status"]) {
@@ -29,7 +30,8 @@ function statusText(status: CallingSessionView["status"]) {
   return "准备中";
 }
 
-function phaseBadge(event: ContestCallingEventPayload | null) {
+function phaseBadge(event: ContestCallingEventPayload | null, loveReady: boolean) {
+  if (loveReady) return <Badge variant="love">真爱票准备中</Badge>;
   if (!event) {
     return <Badge variant="outline">等待开始</Badge>;
   }
@@ -78,7 +80,7 @@ export function ContestCallingStage({
   contestId,
   contestTitle,
   session,
-  event,
+  event: sourceEvent,
 }: {
   contestId: string;
   contestTitle: string;
@@ -88,13 +90,13 @@ export function ContestCallingStage({
   const currentStep = Math.max(0, Number(session.current_step) || 0);
   const totalSteps = Math.max(0, Number(session.total_steps) || 0);
   const progress = totalSteps === 0 ? 0 : (currentStep / totalSteps) * 100;
+  const display = getContestCallingDisplayState({
+    event: sourceEvent, sessionMetadata: session.metadata, currentStep,
+  });
+  const event = display.currentEvent;
   const lovePhaseProgress =
-    event?.phase === "love_bonus" &&
-    typeof event.metadata.phaseStep === "number" &&
-    typeof event.metadata.phaseTotal === "number" &&
-    event.metadata.phaseStep > 0 &&
-    event.metadata.phaseTotal > 0
-      ? `真爱票第 ${event.metadata.phaseStep} 张 / 共 ${event.metadata.phaseTotal} 张`
+    display.phaseProgress?.phase === "love_bonus"
+      ? `真爱票第 ${display.phaseProgress.phaseStep} 张 / 共 ${display.phaseProgress.phaseTotal} 张`
       : null;
   const imageUrl = event ? getPublicImageUrl(event.candidateSnapshot.imagePath) : null;
   const shareUrl = `/api/contests/${contestId}/calling-image?sessionId=${session.id}&step=${currentStep}`;
@@ -111,7 +113,7 @@ export function ContestCallingStage({
             <Megaphone className="mr-1 size-3" />
             {statusText(session.status)}
           </Badge>
-          {phaseBadge(event)}
+          {phaseBadge(event, display.loveReady)}
           <Badge variant="outline">
             第 {currentStep} 张 / 共 {totalSteps} 张
           </Badge>
@@ -125,7 +127,14 @@ export function ContestCallingStage({
         <Progress value={progress} />
       </CardHeader>
       <CardContent className="space-y-5">
-        {event ? (
+        {display.loveReady ? (
+          <div className="space-y-4">
+            <div className="rounded-2xl border border-[#FFB3C1] bg-[#FFF1F3] p-5 text-center text-[#C73555]">
+              普通票已全部显示，等待揭晓第一张真爱票。
+            </div>
+            <ScoreRows scores={display.scores} />
+          </div>
+        ) : event ? (
           <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(280px,360px)]">
             <div className="rounded-2xl border border-[#EED8AA]/80 bg-[#FFFCF4] p-5">
               <div className="flex flex-col gap-4 sm:flex-row sm:items-center">

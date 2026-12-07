@@ -21,7 +21,7 @@ import {
   generateContestCallingSessionAction,
 } from "@/lib/actions/contest-calling-actions";
 import { toUserFacingError } from "@/lib/action-error";
-import { getContestCallingLoveStartStep } from "@/lib/contest-calling";
+import { getContestCallingLoveStartStep, isContestCallingLoveReady } from "@/lib/contest-calling";
 import type { ContestCallingSession } from "@/lib/types";
 
 type CallingSessionControl = Pick<
@@ -83,7 +83,8 @@ export function ContestCallingAdminPanel({
   const canStartFromLove = Boolean(
     session &&
       loveStartStep !== null &&
-      currentStep < loveStartStep &&
+      currentStep <= loveStartStep &&
+      !isContestCallingLoveReady(session.metadata, currentStep) &&
       session.status !== "archived" &&
       session.status !== "completed",
   );
