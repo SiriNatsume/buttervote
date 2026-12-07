@@ -107,7 +107,7 @@ export async function GET(
           .maybeSingle()
       : { data: null, error: null };
 
-  if (event.error) {
+  if (event.error || (step > 0 && !event.data)) {
     return new Response("Not found", { status: 404 });
   }
 
@@ -115,6 +115,13 @@ export async function GET(
     event.data ? normalizeContestCallingEvent(event.data) : null,
     session.metadata,
   );
+  const { data: candidates, error: candidateError } = step === 0
+    ? await supabase.from("candidates").select("id,name,image_path")
+        .eq("contest_id", contestId).eq("is_active", true).order("created_at").order("id")
+    : { data: [], error: null };
+  if (candidateError || (step > 0 && !normalizedEvent)) {
+    return new Response("Not found", { status: 404 });
+  }
   const backgroundDataUrl = await getCallingShareBackgroundDataUrl(request.nextUrl.origin);
   const svg = await renderContestCallingSvg({
     contestTitle: contest.title,
@@ -122,6 +129,8 @@ export async function GET(
     currentStep: step,
     totalSteps,
     event: normalizedEvent,
+    sessionMetadata: session.metadata,
+    candidates: candidates ?? [],
     backgroundDataUrl,
   });
   const png = await cachedSvgToPng(`calling-${contestId}`, svg);
