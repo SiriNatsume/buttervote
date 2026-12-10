@@ -9,7 +9,7 @@ import { updateMyNomination } from "@/lib/actions/nomination-actions";
 import { formatDateTime } from "@/lib/time";
 import { getPublicImageUrl } from "@/lib/image/image-url";
 import { nominationImageVersion } from "@/lib/submitted-nomination";
-import type { ContestStatus, NominationStatus } from "@/lib/types";
+import type { ContestStatus, Json, NominationStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { ApprovedNominationImageUploader } from "@/components/approved-nomination-image-uploader";
 import { DescriptionTextarea } from "@/components/description-textarea";
@@ -27,6 +27,8 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NominationCharacterFormField } from "@/components/nomination-character-fields";
+import { readNominationCharacter } from "@/lib/validation/nomination-character";
 
 export type MyNominationItem = {
   id: string;
@@ -43,6 +45,8 @@ export type MyNominationItem = {
   image_height?: number | null;
   image_size?: number | null;
   nominator_display_name?: string | null;
+  selected_character_id?: string | null;
+  proposed_character?: Json;
   contest: {
     id: string;
     title: string;
@@ -283,6 +287,7 @@ function NominationCard({
               successMessage="已保存并重新提交"
             >
               <input type="hidden" name="nominationId" value={nomination.id} />
+              <NominationCharacterFormField initial={readNominationCharacter(nomination)} />
               <div className="space-y-2">
                 <Label htmlFor={`name-${nomination.id}`}>候选项名称</Label>
                 <Input
@@ -320,10 +325,9 @@ function NominationCard({
               ) : null}
               <FormSubmitButton
                 className="w-full sm:w-auto bg-[#EFF5FC] text-[#3F6B94] hover:bg-[#DDEAF7] hover:text-[#315575] focus-visible:ring-[#719AC2]"
-                disabled={needsImageBeforeSubmit}
                 loadingText="保存中..."
               >
-                {needsImageBeforeSubmit ? "请先上传图片" : "保存并重新提交"}
+                保存并重新提交
               </FormSubmitButton>
             </TransitionActionForm>
             <div>

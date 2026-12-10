@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { getDescriptionLimitError } from "./description-limit";
+import { nominationCharacterSelection } from "./validation/nomination-character";
 
 const imageSchema = z.object({
   imagePath: z.string().min(1).max(500),
@@ -14,6 +15,7 @@ const draftSchema = z.object({
   name: z.string(),
   description: z.string(),
   image: imageSchema.nullable(),
+  character: nominationCharacterSelection.nullable().optional(),
 });
 
 const savedDraftsSchema = z.object({
@@ -46,7 +48,7 @@ export function createNominationDraft(): NominationDraft {
 }
 
 export function hasNominationDraftContent(draft: NominationDraft) {
-  return Boolean(draft.name.trim() || draft.description.trim() || draft.image);
+  return Boolean(draft.name.trim() || draft.description.trim() || draft.image || draft.character);
 }
 
 export function restoreNominationDrafts(
@@ -94,6 +96,7 @@ export function serializeNominationDrafts(value: SavedNominationDrafts) {
       name: draft.name,
       description: draft.description,
       image: draft.image,
+      character: draft.character,
     })),
   });
 }
@@ -107,6 +110,8 @@ export function getNominationDraftError(
   if (draft.name.trim().length > 120) return "候选项名称最多 120 字。";
   const descriptionError = getDescriptionLimitError(draft.description.trim(), descriptionMaxLength);
   if (descriptionError) return descriptionError;
-  if (imageRequired && !draft.image) return "本活动要求图片，请先上传这条提名的图片。";
+  if (imageRequired && !draft.image && !(draft.character?.kind === "existing" && draft.character.avatarPath)) {
+    return "本活动要求图片，请先上传这条提名的图片。";
+  }
   return null;
 }

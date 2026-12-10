@@ -24,6 +24,8 @@ import { nominationDisplay, type SubmittedNomination } from "@/lib/submitted-nom
 import { DescriptionTextarea } from "@/components/description-textarea";
 import { LoadingButton } from "@/components/loading-button";
 import { ImageCropUpload } from "@/components/image-crop-upload";
+import { NominationCharacterFields } from "@/components/nomination-character-fields";
+import type { CharacterSearchItem } from "@/lib/character-search/types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -34,6 +36,7 @@ type DraftEntry = NominationDraft & {
   state: "editing" | "submitting" | "success" | "error";
   error: string | null;
   submittedStatus?: NominationStatus;
+  externalImage?: CharacterSearchItem;
 };
 
 function toDraftEntry(draft: NominationDraft): DraftEntry {
@@ -300,6 +303,7 @@ export function NominationCreateForm({
         formData.set("name", entry.name);
         formData.set("description", entry.description);
         formData.set("nominator_display_name", nominatorDisplayName);
+        if (entry.character) formData.set("characterSelection", JSON.stringify(entry.character));
         if (entry.image) {
           for (const [key, value] of Object.entries(entry.image)) formData.set(key, String(value));
         }
@@ -390,10 +394,11 @@ export function NominationCreateForm({
                   <div className="grid gap-5 sm:grid-cols-[180px_minmax(0,1fr)]">
                     <div className="w-full max-w-[180px] space-y-2">
                       <Label className="inline-flex items-center gap-2"><ImagePlus className="size-4" />图片{requiresImage ? "（必填）" : "（选填）"}</Label>
-                      <ImageCropUpload mode="candidate-image" storagePath={nominationDraftImagePath(userId, entry.id)}
-                        value={entry.image ?? undefined} disabled={isSubmitting}
-                        characterSearchQuery={entry.name}
-                        onCharacterSelected={(character) => updateEntry(entry.id, { name: character.name.slice(0, 120), state: "editing", error: null })}
+                      <ImageCropUpload key={entry.character?.kind === "existing" ? entry.character.id
+                        : entry.character?.refs.map(ref => `${ref.provider}:${ref.external_id}`).join(",") ?? ""}
+                        mode="candidate-image" storagePath={nominationDraftImagePath(userId, entry.id)}
+                        value={entry.image ?? (entry.character?.kind === "existing" ? { imagePath: entry.character.avatarPath } : undefined)}
+                        disabled={isSubmitting} hideExternalSearch externalCharacter={entry.externalImage}
                         onBusyChange={(busy) => setImageBusy(entry.id, busy)}
                         onUploaded={(result) => updateEntry(entry.id, { image: {
                           imagePath: result.imagePath, imageWidth: result.imageWidth,
@@ -402,6 +407,11 @@ export function NominationCreateForm({
                         }, error: null, state: "editing" })} />
                     </div>
                     <div className="min-w-0 space-y-4">
+                      <NominationCharacterFields value={entry.character ?? null} candidateName={entry.name} disabled={isSubmitting}
+                        onChange={(character, name) => updateEntry(entry.id, {
+                          character, ...(name ? { name: name.slice(0, 120), image: null } : {}), state: "editing", error: null,
+                        })}
+                        onExternalImage={item => updateEntry(entry.id, { externalImage: item ?? undefined })} />
                       <div className="space-y-2">
                         <Label htmlFor={`nomination-name-${entry.id}`}>候选项名称</Label>
                         <div className="relative">

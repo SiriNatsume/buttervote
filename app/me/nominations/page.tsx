@@ -17,7 +17,7 @@ export default async function MyNominationsPage({
   const { data: nominations } = await supabase
     .from("nominations")
     .select(
-      "id,contest_id,name,description,status,rejection_reason,rejected_at,created_at,updated_at,image_path,image_width,image_height,image_size,nominator_display_name, contests(id,title,status,candidate_description_max_length,nomination_image_required,archived_at)",
+      "id,contest_id,name,description,status,rejection_reason,rejected_at,created_at,updated_at,image_path,image_width,image_height,image_size,nominator_display_name,selected_character_id,proposed_character,contests(id,title,status,candidate_description_max_length,nomination_image_required,archived_at)",
     )
     .eq("submitter_id", user.id)
     .order("created_at", { ascending: false });
@@ -52,6 +52,8 @@ export default async function MyNominationsPage({
         image_height: nomination.image_height,
         image_size: nomination.image_size,
         nominator_display_name: nomination.nominator_display_name,
+        selected_character_id: nomination.selected_character_id,
+        proposed_character: nomination.proposed_character,
         contest: activeContest
           ? {
               id: activeContest.id,

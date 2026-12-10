@@ -29,6 +29,24 @@ test("draft recovery preserves candidate IDs, text, shared name and uploaded ima
   assert.deepEqual(restoreNominationDrafts(serializeNominationDrafts(saved), userId, contestId), saved);
 });
 
+test("draft recovery preserves submitted source keys, works, and the existing-role image fallback", () => {
+  const saved = snapshot();
+  saved.drafts[0].character = {
+    kind: "new",
+    name_original: "原作名",
+    works: [{ name: "作品" }],
+    refs: [{ provider: "vndb", external_id: "c42" }],
+  };
+  const existing = createNominationDraft();
+  existing.name = "自定义候选项";
+  existing.character = { kind: "existing", id: contestId, name: "本站角色", avatarPath: "characters/example/image.jpg" };
+  saved.drafts.push(existing);
+
+  assert.deepEqual(restoreNominationDrafts(serializeNominationDrafts(saved), userId, contestId), saved);
+  assert.equal(getNominationDraftError(existing, true), null);
+  assert.match(getNominationDraftError({ ...existing, character: null }, true) ?? "", /要求图片/);
+});
+
 test("drafts are isolated by user and contest, including when a value is stored under the wrong key", () => {
   const raw = serializeNominationDrafts(snapshot());
   assert.equal(restoreNominationDrafts(raw, "another-user", contestId), null);
