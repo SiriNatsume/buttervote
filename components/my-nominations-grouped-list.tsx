@@ -208,7 +208,7 @@ function NominationCard({
     nomination.status === "approved" && !nomination.image_path;
 
   return (
-    <Card className="overflow-hidden bg-[#FFFCF4]/85">
+    <Card className="bg-[#FFFCF4]/85">
       <CardHeader className="p-4 sm:p-6">
         <div className="flex gap-3">
           <NominationSummaryImage nomination={nomination} />
@@ -287,7 +287,7 @@ function NominationCard({
               successMessage="已保存并重新提交"
             >
               <input type="hidden" name="nominationId" value={nomination.id} />
-              <NominationCharacterFormField initial={readNominationCharacter(nomination)} />
+              <NominationCharacterFormField initial={readNominationCharacter(nomination)} candidateName={nomination.name} />
               <div className="space-y-2">
                 <Label htmlFor={`name-${nomination.id}`}>候选项名称</Label>
                 <Input
@@ -482,11 +482,11 @@ export function MyNominationsGroupedList({
             return (
               <section
                 key={group.key}
-                className="overflow-hidden rounded-2xl border border-[#EED8AA]/70 bg-[#FFFCF4]/80 shadow-sm"
+                className="rounded-2xl border border-[#EED8AA]/70 bg-[#FFFCF4]/80 shadow-sm"
               >
                 <button
                   type="button"
-                  className="flex w-full items-center gap-3 px-4 py-4 text-left transition hover:bg-[#FFF3D0]/60 sm:px-5"
+                  className="flex w-full items-center gap-3 rounded-t-2xl px-4 py-4 text-left transition hover:bg-[#FFF3D0]/60 sm:px-5"
                   onClick={() => toggleGroup(group.key)}
                   aria-expanded={isOpen}
                 >

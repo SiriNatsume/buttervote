@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Loader2, Search } from "lucide-react";
 import { CharacterSearchResultCard } from "@/components/character-search-result-card";
 import { toUserFacingError } from "@/lib/action-error";
-import { searchCharacterImages } from "@/lib/character-search/client-search";
+import { searchCharacterImages, searchNominationCharacters } from "@/lib/character-search/client-search";
 import {
   CHARACTER_SOURCES,
   CHARACTER_SOURCE_LABELS,
@@ -56,19 +56,8 @@ export function CharacterSearchDialog({
     setError(null);
     if (nextPage === 1) setResult(null);
     try {
-      let data = await searchCharacterImages(keyword, nextSource, nextPage, controller.signal);
-      if (forNomination && data.items.length) {
-        const response = await fetch("/api/characters/catalog/external-matches", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(data.items.map(item => ({ provider: item.source, external_id: item.id }))),
-          signal: controller.signal,
-        });
-        if (!response.ok) throw new Error("无法核对本站角色，请稍后重试。");
-        const refs: Array<{ provider: string; external_id: string }> = await response.json();
-        const linked = new Set(refs.map(ref => `${ref.provider}:${ref.external_id}`));
-        data = { ...data, items: data.items.filter(item => !linked.has(`${item.source}:${item.id}`)) };
-      }
+      const searchCharacters = forNomination ? searchNominationCharacters : searchCharacterImages;
+      const data = await searchCharacters(keyword, nextSource, nextPage, controller.signal);
       if (controller.signal.aborted) return;
       setResult((previous) => {
         if (nextPage === 1 || !previous) return data;

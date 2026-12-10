@@ -1,6 +1,6 @@
 import type { SiteNavigationValue } from "./types";
 
-export type SiteSection = "home" | "results" | "hall-of-fame";
+export type SiteSection = "home" | "results" | "hall-of-fame" | "characters";
 
 export type PageSection = { pathname: string; section: SiteSection };
 
@@ -61,6 +61,7 @@ export function getPageSection(pathname: string, navigation: SiteNavigationData)
   const path = pathname.split(/[?#]/, 1)[0].replace(/\/+$/, "") || "/";
   if (path === "/") return "home";
   if (path === "/hall-of-fame" || path.startsWith("/hall-of-fame/")) return "hall-of-fame";
+  if (path === "/characters" || path.startsWith("/characters/")) return "characters";
   const group = /^\/groups\/([^/]+)(?:\/|$)/.exec(path);
   if (group) return getActivitySection(navigation, { groupId: group[1] });
   const contest = /^\/contests\/([^/]+)(?:\/|$)/.exec(path);

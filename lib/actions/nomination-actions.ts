@@ -12,7 +12,7 @@ import { createRequiredServiceClient } from "@/lib/supabase/service";
 import { voteMediaBucket } from "@/lib/image/vote-media-binding";
 import { characterAvatarOwner, readMediaRef, refKey } from "@/lib/image/vote-media";
 import type { Nomination, Profile } from "@/lib/types";
-import { nominationCharacterFields, parseNominationCharacter } from "@/lib/validation/nomination-character";
+import { getNominationSourceError, nominationCharacterFields, parseNominationCharacter, readNominationCharacter } from "@/lib/validation/nomination-character";
 
 const nominationSchema = z.object({
   contestId: z.string().uuid(),
@@ -196,8 +196,8 @@ export async function createNominationAction(formData: FormData): Promise<
   }
 
   const selection = parseNominationCharacter(formData.get("characterSelection"));
-  if (!selection.success) return { ok: false, error: "角色关联或外部条目无效。" };
-  const characterFields = nominationCharacterFields(selection.data);
+  if (!selection.success) return { ok: false, error: selection.error.issues[0]?.message ?? "角色关联或外部条目无效。" };
+  const characterFields = nominationCharacterFields(selection.data, parsed.data.name);
   const service = createRequiredServiceClient();
   let defaultAvatar: string | null = null;
   if (characterFields.selected_character_id) {
@@ -276,6 +276,9 @@ export async function createNominationAction(formData: FormData): Promise<
       return completeCreation(existing);
     }
   }
+
+  const sourceError = getNominationSourceError(selection.data);
+  if (sourceError) return { ok: false, error: sourceError };
 
   if (!isAdmin && contest.max_nominations_per_user !== null) {
     const { count, error: countError } = await supabase
@@ -405,7 +408,7 @@ export async function updateNominationImageAction(
   const { data: nomination, error: nominationError } = await supabase
     .from("nominations")
     .select(
-      "id,contest_id,submitter_id,name,description,status,nominator_display_name,nominator_note",
+      "id,contest_id,submitter_id,name,description,status,nominator_display_name,nominator_note,updated_at,selected_character_id,proposed_character",
     )
     .eq("id", nominationIdParsed.data)
     .maybeSingle();
@@ -446,6 +449,10 @@ export async function updateNominationImageAction(
 
   const shouldSubmitDraft =
     nomination.status === "draft" && contest.nomination_image_required === true;
+  if (shouldSubmitDraft) {
+    const sourceError = getNominationSourceError(readNominationCharacter(nomination));
+    if (sourceError) return { ok: false, error: sourceError };
+  }
   const statusUpdate = shouldSubmitDraft
     ? {
         status: "pending" as const,
@@ -460,17 +467,21 @@ export async function updateNominationImageAction(
     image_size: imageMetaParsed.data.imageSize,
   };
 
-  const { error } = await supabase
+  const patch = supabase
     .from("nominations")
     .update({
       ...imageUpdate,
       ...statusUpdate,
     })
     .eq("id", nomination.id);
+  const { data: saved, error } = shouldSubmitDraft
+    ? await patch.eq("updated_at", nomination.updated_at).select("id").maybeSingle()
+    : await patch;
 
   if (error) {
     return { ok: false, error: error.message };
   }
+  if (shouldSubmitDraft && !saved) return { ok: false, error: "提名已被修改，请刷新后重试。" };
 
   if (nomination.status === "approved" && isAdmin) {
     const { error: candidateError } = await supabase
@@ -625,7 +636,7 @@ export async function updateMyNomination(formData: FormData) {
   const supabase = await createServerDataClient();
   const { data: nomination, error: nominationError } = await supabase
     .from("nominations")
-    .select("id,contest_id,submitter_id,status,image_path,updated_at")
+    .select("id,contest_id,submitter_id,status,name,image_path,updated_at,selected_character_id,proposed_character")
     .eq("id", parsed.data.nominationId)
     .maybeSingle();
 
@@ -665,8 +676,8 @@ export async function updateMyNomination(formData: FormData) {
   }
 
   const selection = parseNominationCharacter(formData.get("characterSelection"));
-  if (!selection.success) return { ok: false, error: "角色关联或外部条目无效。" };
-  const characterFields = formData.has("characterSelection") ? nominationCharacterFields(selection.data) : null;
+  if (!selection.success) return { ok: false, error: selection.error.issues[0]?.message ?? "角色关联或外部条目无效。" };
+  const characterFields = formData.has("characterSelection") ? nominationCharacterFields(selection.data, parsed.data.name) : null;
   let imagePath = nomination.image_path;
   if (characterFields && (!imagePath || characterAvatarOwner(imagePath))) {
     imagePath = null;
@@ -682,6 +693,10 @@ export async function updateMyNomination(formData: FormData) {
     contest.nomination_image_required === true && !imagePath
       ? "draft"
       : "pending";
+  if (nextStatus === "pending") {
+    const sourceError = getNominationSourceError(characterFields ? selection.data : readNominationCharacter(nomination));
+    if (sourceError) return { ok: false, error: sourceError };
+  }
   const { data: updated, error } = await supabase
     .from("nominations")
     .update({

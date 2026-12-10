@@ -18,7 +18,7 @@ import { createRequiredServiceClient } from "@/lib/supabase/service";
 import { siteNavigationFormSchema } from "@/lib/validation/site-navigation";
 import { getSiteNavigationSettings } from "@/lib/site-navigation";
 import { updateNavigationTargets } from "@/lib/page-navigation";
-import { nominationCharacterFields, parseNominationCharacter } from "@/lib/validation/nomination-character";
+import { nominationCharacterFields, parseNominationCharacter, readNominationCharacter } from "@/lib/validation/nomination-character";
 import type {
   ContestStatus,
   HomepageBracketValue,
@@ -1407,12 +1407,12 @@ export async function batchUpdateGroupContestVotingSettings(input: unknown) {
 }
 
 async function submitNominationReview(
-  requests: { id: string; updated_at: string; character_id?: string; proposal?: { works: { name: string }[]; refs?: [] } }[],
+  requests: { id: string; updated_at: string; character_id?: string; proposal?: { works?: { name: string }[]; refs?: [] } }[],
   action: "approve" | "reject",
   reason?: string,
 ) {
   const nominations = action === "approve"
-    ? await createRequiredServiceClient().from("nominations").select("id,image_path,selected_character_id")
+    ? await createRequiredServiceClient().from("nominations").select("id,name,image_path,selected_character_id,proposed_character")
       .in("id", requests.map(request => request.id)) : null;
   if (nominations?.error) return actionFailure("无法读取提名资料。");
   const byId = new Map(nominations?.data?.map(row => [row.id, row]));
@@ -1420,7 +1420,12 @@ async function submitNominationReview(
     const nomination = byId.get(request.id);
     const avatar_path = nomination && !nomination.selected_character_id && !request.character_id
       ? await prepareAdmissionAvatar(request.id, nomination.image_path) : null;
-    return { ...request, avatar_path };
+    const submitted = nomination ? readNominationCharacter(nomination) : null;
+    const proposal = request.proposal;
+    const works = proposal?.works?.map(({ name }) => submitted?.kind === "new"
+      ? submitted.works.find(work => work.name === name) ?? { name }
+      : { name });
+    return { ...request, proposal: proposal ? { ...proposal, works } : undefined, avatar_path };
   }));
   const { data, error } = await submitAdmission({
     p_requests: approvals,
@@ -1462,7 +1467,7 @@ export async function reviewNominationAction(formData: FormData) {
     updated_at: version,
     character_id: characterId,
     proposal: works ? { works: works.map(name => ({ name })), ...(discardRefs ? { refs: [] as [] } : {}) }
-      : discardRefs ? { works: [], refs: [] } : undefined,
+      : discardRefs ? { refs: [] } : undefined,
   }], reviewAction, rejectionReason);
 }
 

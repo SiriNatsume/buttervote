@@ -7,7 +7,7 @@ import { ExternalLink, UserRound } from "lucide-react";
 import { TablePagination } from "@/components/table-pagination";
 import { VoteImage } from "@/components/vote-image";
 import { loadPublicCharacterContestHistory, loadPublicCharacterPlacements } from "@/lib/character-history";
-import { CHARACTER_SOURCE_LABELS } from "@/lib/character-search/types";
+import { CHARACTER_SOURCE_LABELS, CHARACTER_SOURCE_URLS as refBase } from "@/lib/character-search/types";
 import { getCharacterProfile } from "@/lib/characters";
 import { formatResultRank } from "@/lib/competition-results";
 import { getPublicImageUrl } from "@/lib/image/image-url";
@@ -17,12 +17,6 @@ import { formatDate } from "@/lib/time";
 type PageProps = {
   params: Promise<{ id: string }>;
   searchParams: Promise<{ pollPage?: string | string[] }>;
-};
-
-const refBase = {
-  bangumi: "https://bgm.tv/character/",
-  anilist: "https://anilist.co/character/",
-  vndb: "https://vndb.org/",
 };
 
 const loadProfile = cache(async (id: string) => {

@@ -16,13 +16,7 @@ function jsonError(message: string, status: number) {
 }
 
 async function canUploadPath(storagePath: string, profileId: string, isAdmin: boolean) {
-  const characterId = characterAvatarOwner(storagePath);
-  if (characterId) {
-    if (!isAdmin) return false;
-    const { data } = await createRequiredServiceClient()
-      .from("characters").select("id").eq("id", characterId).maybeSingle();
-    return Boolean(data);
-  }
+  if (characterAvatarOwner(storagePath)) return isAdmin;
 
   if (storagePath === "homepage/hero.webp") {
     return isAdmin;

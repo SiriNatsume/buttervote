@@ -93,6 +93,13 @@ test("home and hall of fame are peer roots; admin and account pages do not selec
   }
 });
 
+test("character lookup and profiles use the character navigation section", () => {
+  assert.equal(getPageSection("/characters?work=Example&page=2", navigation), "characters");
+  assert.equal(getPageSection(`/characters/${contestId}/`, navigation), "characters");
+  assert.equal(getPageSection("/admin/characters", navigation), null);
+  assert.equal(getPageSection("/characters-other", navigation), null);
+});
+
 test("results breadcrumbs start at their section and contain clickable resource parents", () => {
   assert.deepEqual(buildActivityBreadcrumbs(settings, { group }), [
     { label: "赛程结果" },

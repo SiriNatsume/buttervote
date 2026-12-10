@@ -56,8 +56,6 @@ export type ImageCropUploadProps = {
   onBusyChange?: (busy: boolean) => void;
   characterSearchQuery?: string;
   onCharacterSelected?: (item: CharacterSearchItem) => void;
-  hideExternalSearch?: boolean;
-  externalCharacter?: CharacterSearchItem;
 };
 
 const modeConfig: Record<
@@ -111,8 +109,6 @@ export function ImageCropUpload({
   onBusyChange,
   characterSearchQuery,
   onCharacterSelected,
-  hideExternalSearch = false,
-  externalCharacter,
 }: ImageCropUploadProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const config = modeConfig[mode];
@@ -301,7 +297,7 @@ export function ImageCropUpload({
         disabled={disabled || isUploading}
         onChange={handleFileChange}
       />
-      <div className={mode === "candidate-image" ? "grid grid-cols-2 gap-2" : undefined}>
+      <div className={mode === "candidate-image" ? "grid grid-cols-2 gap-2" : "flex flex-wrap gap-2"}>
         <LoadingButton
           type="button"
           variant="outline"
@@ -315,19 +311,14 @@ export function ImageCropUpload({
           <UploadCloud className="size-4" />
           {previewUrl ? "替换图片" : config.label}
         </LoadingButton>
-        {externalCharacter ? (
-          <Button type="button" variant="outline" size="sm" disabled={disabled || isUploading}
-            onClick={() => void handleCharacterSelect(externalCharacter).catch(cause => {
-              setError(cause instanceof Error ? cause.message : "角色图片加载失败。");
-            })}>使用来源图片</Button>
-        ) : mode === "candidate-image" && !hideExternalSearch ? (
+        {mode !== "contest-cover" ? (
           <Button type="button" variant="outline" size="sm" className="w-full min-w-0 gap-1 px-1" disabled={disabled || isUploading}
             onClick={() => setSearchOpen(true)}>
-            <Search className="size-4" />搜索角色
+            <Search className="size-4" />选择来源
           </Button>
         ) : null}
       </div>
-      {mode === "candidate-image" && searchOpen ? <CharacterSearchDialog onClose={() => setSearchOpen(false)}
+      {mode !== "contest-cover" && searchOpen ? <CharacterSearchDialog onClose={() => setSearchOpen(false)}
         initialQuery={characterSearchQuery} onSelect={handleCharacterSelect} /> : null}
 
       <Dialog

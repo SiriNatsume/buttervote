@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { getDescriptionLimitError } from "./description-limit";
-import { nominationCharacterSelection } from "./validation/nomination-character";
+import { getNominationSourceError, nominationCharacterSelection } from "./validation/nomination-character";
 
 const imageSchema = z.object({
   imagePath: z.string().min(1).max(500),
@@ -113,5 +113,5 @@ export function getNominationDraftError(
   if (imageRequired && !draft.image && !(draft.character?.kind === "existing" && draft.character.avatarPath)) {
     return "本活动要求图片，请先上传这条提名的图片。";
   }
-  return null;
+  return getNominationSourceError(draft.character);
 }

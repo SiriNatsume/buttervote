@@ -19,6 +19,14 @@ export const characterCatalogQuery = z.object({
   page: z.coerce.number().int().min(1).max(1000).default(1),
 });
 
+export const characterDirectoryFilters = z.object({
+  name: characterCatalogQuery.shape.query,
+  work: characterCatalogQuery.shape.query,
+});
+
+export const characterListPage = z.string().regex(/^[1-9][0-9]*$/)
+  .pipe(z.coerce.number().int().max(2147483647)).catch(1);
+
 function namedReference(idPattern: RegExp, invalidIdMessage: string) {
   return z.object({
     name: z.string().trim().min(1, "请填写名称。"),
@@ -53,3 +61,5 @@ export const characterProfileEdit = z.object({
     }
   }),
 });
+
+export const characterProfileCreate = characterProfileEdit.omit({ updatedAt: true });

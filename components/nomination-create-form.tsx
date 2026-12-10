@@ -25,7 +25,6 @@ import { DescriptionTextarea } from "@/components/description-textarea";
 import { LoadingButton } from "@/components/loading-button";
 import { ImageCropUpload } from "@/components/image-crop-upload";
 import { NominationCharacterFields } from "@/components/nomination-character-fields";
-import type { CharacterSearchItem } from "@/lib/character-search/types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -36,7 +35,6 @@ type DraftEntry = NominationDraft & {
   state: "editing" | "submitting" | "success" | "error";
   error: string | null;
   submittedStatus?: NominationStatus;
-  externalImage?: CharacterSearchItem;
 };
 
 function toDraftEntry(draft: NominationDraft): DraftEntry {
@@ -372,7 +370,7 @@ export function NominationCreateForm({
             ? `${publicImageUrl}?v=${display.imageVersion}` : publicImageUrl;
           const duplicateInBatch = entry.name.trim() && entries.some((other) => other.id !== entry.id && normalizeSearch(other.name) === normalizeSearch(entry.name));
           return (
-            <section key={entry.id} className="overflow-hidden rounded-2xl border border-[#EED8AA]/80 bg-[#FFFCF4]/90" aria-label={`提名 ${index + 1}`}>
+            <section key={entry.id} className="rounded-2xl border border-[#EED8AA]/80 bg-[#FFFCF4]/90" aria-label={`提名 ${index + 1}`}>
               <div className="flex items-center gap-2 p-3 sm:p-4">
                 <button type="button" className="flex min-w-0 flex-1 items-center gap-3 text-left"
                   disabled={submitted || isSubmitting || busyImages.has(entry.id)} aria-expanded={entry.expanded}
@@ -394,11 +392,11 @@ export function NominationCreateForm({
                   <div className="grid gap-5 sm:grid-cols-[180px_minmax(0,1fr)]">
                     <div className="w-full max-w-[180px] space-y-2">
                       <Label className="inline-flex items-center gap-2"><ImagePlus className="size-4" />图片{requiresImage ? "（必填）" : "（选填）"}</Label>
-                      <ImageCropUpload key={entry.character?.kind === "existing" ? entry.character.id
-                        : entry.character?.refs.map(ref => `${ref.provider}:${ref.external_id}`).join(",") ?? ""}
+                      <ImageCropUpload key={entry.character?.kind === "existing" ? entry.character.id : "manual"}
                         mode="candidate-image" storagePath={nominationDraftImagePath(userId, entry.id)}
                         value={entry.image ?? (entry.character?.kind === "existing" ? { imagePath: entry.character.avatarPath } : undefined)}
-                        disabled={isSubmitting} hideExternalSearch externalCharacter={entry.externalImage}
+                        disabled={isSubmitting}
+                        characterSearchQuery={entry.character?.kind === "new" ? entry.character.name_zh || entry.name : entry.name}
                         onBusyChange={(busy) => setImageBusy(entry.id, busy)}
                         onUploaded={(result) => updateEntry(entry.id, { image: {
                           imagePath: result.imagePath, imageWidth: result.imageWidth,
@@ -409,9 +407,11 @@ export function NominationCreateForm({
                     <div className="min-w-0 space-y-4">
                       <NominationCharacterFields value={entry.character ?? null} candidateName={entry.name} disabled={isSubmitting}
                         onChange={(character, name) => updateEntry(entry.id, {
-                          character, ...(name ? { name: name.slice(0, 120), image: null } : {}), state: "editing", error: null,
-                        })}
-                        onExternalImage={item => updateEntry(entry.id, { externalImage: item ?? undefined })} />
+                          character, ...(name ? { name: name.slice(0, 120) } : {}),
+                          ...(character?.kind === "existing" &&
+                            (entry.character?.kind !== "existing" || entry.character.id !== character.id) ? { image: null } : {}),
+                          state: "editing", error: null,
+                        })} />
                       <div className="space-y-2">
                         <Label htmlFor={`nomination-name-${entry.id}`}>候选项名称</Label>
                         <div className="relative">

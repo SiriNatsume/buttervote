@@ -1082,6 +1082,21 @@ export type Database = {
         Args: { p_query: string; p_page?: number };
         Returns: Array<Pick<Character, "id" | "name_zh" | "name_original" | "name_variants" | "avatar_path" | "metadata">>;
       };
+      search_character_directory: {
+        Args: { p_name: string; p_work: string; p_page?: number };
+        Returns: Array<Pick<Character, "id" | "name_zh" | "name_original" | "name_variants" | "avatar_path"> & {
+          work_names: string[];
+        }>;
+      };
+      list_character_directory_page: {
+        Args: { p_name: string; p_work: string; p_page: number };
+        Returns: {
+          items: Array<Pick<Character, "id" | "name_zh" | "name_original" | "avatar_path"> & { work_names: string[] }>;
+          page: number;
+          totalCount: number;
+          totalPages: number;
+        };
+      };
       update_character_profile: {
         Args: {
           p_id: string;
@@ -1090,6 +1105,17 @@ export type Database = {
           p_name_original: string | null;
           p_name_variants: string[];
           p_avatar_path: string | null;
+          p_metadata: CharacterMetadata;
+          p_external_refs: Json;
+        };
+        Returns: string;
+      };
+      create_character_profile: {
+        Args: {
+          p_id: string;
+          p_name_zh: string;
+          p_name_original: string | null;
+          p_name_variants: string[];
           p_metadata: CharacterMetadata;
           p_external_refs: Json;
         };

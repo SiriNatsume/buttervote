@@ -24,7 +24,10 @@ begin
     where tournament_id = event_id and contest_id = poll_id and kind = 'screening';
 
   insert into public.nominations(id, contest_id, name, proposed_character, updated_at)
-  values (pending_id, poll_id, 'Nominee', '{"works":[{"name":"Work"}],"refs":[]}', '2000-01-01')
+  values (pending_id, poll_id, 'Nominee',
+    '{"name_zh":"Profile name","name_original":"Original","name_variants":["Alias"],
+      "works":[{"name":"Work","vndb_id":"v123"}],"voice_actors":[{"name":"Actor","vndb_id":"s123"}],"refs":[]}',
+    '2000-01-01')
   returning updated_at into version;
   if exists (select 1 from public.tournament_entries where tournament_id = event_id) then
     raise exception 'Pending nominations must not create entries';
@@ -41,6 +44,11 @@ begin
   select e.id into strict entry_id from public.tournament_entries e
     join public.candidates c on c.tournament_entry_id = e.id
     where e.tournament_id = event_id and e.character_id = pending_id and c.nomination_id = pending_id;
+  if not exists (select 1 from public.characters where id = pending_id
+    and name_zh = 'Profile name' and name_original = 'Original' and name_variants = array['Alias']
+    and metadata #>> '{works,0,vndb_id}' = 'v123' and metadata #>> '{voice_actors,0,vndb_id}' = 's123') then
+    raise exception 'Admission should preserve the submitted Character details and VNDB links';
+  end if;
 
   insert into public.contests(id, title) values (independent_poll, 'Independent');
   insert into public.nominations(id, contest_id, name, updated_at)

@@ -8,15 +8,23 @@ export const CHARACTER_SOURCE_LABELS: Record<CharacterSource, string> = {
   vndb: "VNDB",
 };
 
+export const CHARACTER_SOURCE_URLS: Record<CharacterSource, string> = {
+  bangumi: "https://bgm.tv/character/",
+  anilist: "https://anilist.co/character/",
+  vndb: "https://vndb.org/",
+};
+
 export type CharacterSearchItem = {
   id: string;
   source: CharacterSource;
   name: string;
   originalName: string;
+  nativeName?: string;
   imageUrl: string;
   thumbnailUrl: string;
   sourceUrl: string;
   works: string[];
+  workRefs?: { name: string; vndb_id: string }[];
 };
 
 export type CharacterSearchResponse = {
@@ -25,6 +33,8 @@ export type CharacterSearchResponse = {
   errors: { source: CharacterSource; message: string }[];
   queryVariants?: string[];
 };
+
+export type VndbVoiceActor = { name: string; vndb_id: string };
 
 export function interleaveCharacterItems(items: CharacterSearchItem[]): CharacterSearchItem[] {
   const groups = CHARACTER_SOURCES.map((source) => items.filter((item) => item.source === source));

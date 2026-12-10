@@ -2,43 +2,88 @@
 
 import { revalidatePath } from "next/cache";
 import { getActionAdmin } from "@/lib/auth";
-import { CHARACTER_SOURCES } from "@/lib/character-search/types";
 import { voteMediaBucket } from "@/lib/image/vote-media-binding";
 import { characterAvatarOwner, refKey } from "@/lib/image/vote-media";
 import { createRequiredServiceClient } from "@/lib/supabase/service";
-import { characterProfileEdit } from "@/lib/validation/character";
+import { characterProfileCreate, characterProfileEdit } from "@/lib/validation/character";
+import { parseNominationCharacter } from "@/lib/validation/nomination-character";
 
-function lines(value: FormDataEntryValue | null) {
-  return [...new Set(String(value ?? "").split(/\r?\n/).map(line => line.trim()).filter(Boolean))];
+function profileFields(form: FormData) {
+  const parsed = parseNominationCharacter(form.get("characterSelection"));
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "角色资料有误。" };
+  const selection = parsed.data;
+  if (selection?.kind !== "new") return { error: "请填写角色资料。" };
+  return {
+    fields: {
+      id: form.get("id"),
+      name_zh: selection.name_zh ?? "",
+      name_original: selection.name_original || null,
+      name_variants: selection.name_variants ?? [],
+      avatar_path: form.get("avatar_path") || null,
+      metadata: {
+        description: String(form.get("description") ?? "").trim() || undefined,
+        works: selection.works,
+        voice_actors: selection.voice_actors ?? [],
+      },
+      external_refs: selection.refs,
+    },
+  };
 }
 
-function namedReferences(form: FormData, key: string) {
-  const ids = form.getAll(`${key}-id`);
-  return form.getAll(`${key}-name`).map((value, i) => ({
-    name: String(value).trim(),
-    vndb_id: String(ids[i] ?? "").trim() || undefined,
-  })).filter(row => row.name || row.vndb_id);
+async function verifyAvatar(supabase: ReturnType<typeof createRequiredServiceClient>, characterId: string, path: string) {
+  if (characterAvatarOwner(path) !== characterId) return "请先上传该角色的头像。";
+  const bucket = voteMediaBucket();
+  const exists = bucket ? await bucket.head(refKey(path)) : (await supabase.storage.from("vote-images").exists(path)).data;
+  return exists ? null : "找不到上传的头像，请重新上传。";
+}
+
+export async function createCharacterProfile(form: FormData) {
+  const auth = await getActionAdmin();
+  if (!auth.ok) return { ok: false, error: auth.error };
+
+  const { fields, error: fieldError } = profileFields(form);
+  if (fieldError) return { ok: false, error: fieldError };
+  const parsed = characterProfileCreate.safeParse(fields);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "角色资料有误。" };
+
+  const character = parsed.data;
+  const supabase = createRequiredServiceClient();
+  if (character.avatar_path) {
+    const error = await verifyAvatar(supabase, character.id, character.avatar_path);
+    if (error) return { ok: false, error };
+  }
+  const { data, error } = await supabase.rpc("create_character_profile", {
+    p_id: character.id,
+    p_name_zh: character.name_zh,
+    p_name_original: character.name_original,
+    p_name_variants: character.name_variants,
+    p_metadata: character.metadata,
+    p_external_refs: character.external_refs,
+    p_avatar_path: character.avatar_path,
+  });
+  if (error?.code === "23505") {
+    return { ok: false, error: "有外部角色条目已关联其他档案，请核对来源和 ID。" };
+  }
+  if (error || !data) {
+    console.error("Character profile creation failed", error);
+    return { ok: false, error: "新增角色失败，请稍后重试。" };
+  }
+
+  revalidatePath("/admin/characters");
+  revalidatePath("/characters");
+  revalidatePath(`/characters/${data}`);
+  return { ok: true, message: "角色档案已创建。", redirectTo: `/admin/characters/${data}` };
 }
 
 export async function updateCharacterProfile(form: FormData) {
   const auth = await getActionAdmin();
   if (!auth.ok) return { ok: false, error: auth.error };
 
+  const { fields, error: fieldError } = profileFields(form);
+  if (fieldError) return { ok: false, error: fieldError };
   const parsed = characterProfileEdit.safeParse({
-    id: form.get("id"),
+    ...fields,
     updatedAt: form.get("updatedAt"),
-    name_zh: form.get("name_zh"),
-    name_original: String(form.get("name_original") ?? "").trim() || null,
-    name_variants: lines(form.get("name_variants")),
-    avatar_path: form.get("avatar_path") || null,
-    metadata: {
-      description: String(form.get("description") ?? "").trim() || undefined,
-      works: namedReferences(form, "work"),
-      voice_actors: namedReferences(form, "voice"),
-    },
-    external_refs: CHARACTER_SOURCES.flatMap(provider =>
-      lines(form.get(provider)).map(external_id => ({ provider, external_id })),
-    ),
   });
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "角色资料有误。" };
 
@@ -49,14 +94,8 @@ export async function updateCharacterProfile(form: FormData) {
       .from("characters").select("avatar_path").eq("id", character.id).maybeSingle();
     if (readError || !current) return { ok: false, error: "无法读取角色档案。" };
     if (current.avatar_path !== character.avatar_path) {
-      if (characterAvatarOwner(character.avatar_path) !== character.id) {
-        return { ok: false, error: "请先上传该角色的头像。" };
-      }
-      const bucket = voteMediaBucket();
-      const exists = bucket
-        ? await bucket.head(refKey(character.avatar_path))
-        : (await supabase.storage.from("vote-images").exists(character.avatar_path)).data;
-      if (!exists) return { ok: false, error: "找不到上传的头像，请重新上传。" };
+      const error = await verifyAvatar(supabase, character.id, character.avatar_path);
+      if (error) return { ok: false, error };
     }
   }
 
@@ -82,6 +121,7 @@ export async function updateCharacterProfile(form: FormData) {
   }
 
   revalidatePath("/admin/characters");
+  revalidatePath("/characters");
   revalidatePath(`/admin/characters/${character.id}`);
   revalidatePath(`/characters/${character.id}`);
   return { ok: true, message: "角色资料已保存。" };

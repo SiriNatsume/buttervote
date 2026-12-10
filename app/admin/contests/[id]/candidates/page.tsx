@@ -192,7 +192,7 @@ export default async function AdminContestCandidatesPage({
           >
             <input type="hidden" name="contestId" value={contest.id} />
             <input type="hidden" name="requestId" value={requestId} />
-            <NominationCharacterFormField key={requestId} uploadPath={`candidates/${requestId}/image.jpg`} />
+            <NominationCharacterFormField key={requestId} uploadPath={`candidates/${requestId}/image.jpg`} requireSource={false} />
             <div className="space-y-2">
               <Label htmlFor="name">名称</Label>
               <Input id="name" name="name" required />

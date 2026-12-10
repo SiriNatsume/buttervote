@@ -148,7 +148,8 @@ export function NominationReviewTable({
     formData.set("reviewAction", reviewAction);
     formData.set("version", nomination.updated_at);
     if (reviewAction === "approve" && approveTarget?.id === nominationId) {
-      formData.set("works", approveWorks);
+      const originalWorks = activeProposal?.kind === "new" ? activeProposal.works.map(work => work.name).join("\n") : "";
+      if (approveWorks !== originalWorks) formData.set("works", approveWorks);
       if (approveCharacter) formData.set("characterId", approveCharacter.id);
       if (discardRefs) formData.set("discardRefs", "on");
     }
@@ -499,6 +500,15 @@ export function NominationReviewTable({
           {approveTarget?.selected_character_id
             ? <Link className="text-sm underline" href={`/admin/characters/${approveTarget.selected_character_id}`}>查看已选角色档案</Link>
             : <p className="text-sm text-muted-foreground">以审核确认的来源复用已有角色，或为新角色建立档案。</p>}
+          {activeProposal?.kind === "new" && (
+            <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 break-words text-sm">
+              {activeProposal.name_zh && <><dt>中文主显示名</dt><dd>{activeProposal.name_zh}</dd></>}
+              {activeProposal.name_original && <><dt>原名</dt><dd>{activeProposal.name_original}</dd></>}
+              {Boolean(activeProposal.name_variants?.length) && <><dt>翻译变体</dt><dd>{activeProposal.name_variants?.join("、")}</dd></>}
+              {Boolean(activeProposal.voice_actors?.length) && <><dt>配音声优</dt><dd>{activeProposal.voice_actors?.map(actor =>
+                actor.vndb_id ? `${actor.name} (${actor.vndb_id})` : actor.name).join("、")}</dd></>}
+            </dl>
+          )}
           {activeProposal?.kind === "new" && activeProposal.refs.length > 0 && (
             <ul className="space-y-1 text-sm text-muted-foreground">
               {activeProposal.refs.map(ref => <li key={`${ref.provider}:${ref.external_id}`}>

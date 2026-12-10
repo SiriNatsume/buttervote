@@ -46,3 +46,19 @@ export function createCharacterSearchClient({ fetcher = fetch, now = Date.now }:
 }
 
 export const searchCharacterImages = createCharacterSearchClient();
+
+export async function searchNominationCharacters(query: string, source: CharacterSearchSource, page: number, signal: AbortSignal) {
+  const result = await searchCharacterImages(query, source, page, signal);
+  if (!result.items.length) return result;
+
+  const response = await fetch("/api/characters/catalog/external-matches", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(result.items.map(item => ({ provider: item.source, external_id: item.id }))),
+    signal,
+  });
+  if (!response.ok) throw new Error("无法核对本站角色，请稍后重试。");
+  const refs: Array<{ provider: string; external_id: string }> = await response.json();
+  const linked = new Set(refs.map(ref => `${ref.provider}:${ref.external_id}`));
+  return { ...result, items: result.items.filter(item => !linked.has(`${item.source}:${item.id}`)) };
+}

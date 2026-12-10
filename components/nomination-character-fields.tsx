@@ -1,29 +1,26 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
-import { Search } from "lucide-react";
+import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
 import { CharacterSearchDialog } from "@/components/character-search-dialog";
+import { CharacterNamedReferencePicker } from "@/components/character-named-reference-picker";
 import { ImageCropUpload } from "@/components/image-crop-upload";
+import { CatalogCharacterDetails, NominationCharacterAutocomplete, readCharacterCatalog, type CatalogItem } from "@/components/nomination-character-autocomplete";
+import { NominationSourcePicker } from "@/components/nomination-source-picker";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { VoteImage } from "@/components/vote-image";
-import type { CharacterSearchItem } from "@/lib/character-search/types";
-import { getPublicImageUrl } from "@/lib/image/image-url";
+import { CHARACTER_SOURCES, type VndbVoiceActor } from "@/lib/character-search/types";
 import type { NominationDraftImage } from "@/lib/nomination-drafts";
-import type { Character } from "@/lib/types";
-import type { NominationCharacterSelection } from "@/lib/validation/nomination-character";
+import { mergeNominationSourceIds, nominationSourceInputs, readNominationSourceId, type NominationCharacterSelection } from "@/lib/validation/nomination-character";
 
-type CatalogItem = Pick<Character, "id" | "name_zh" | "name_original" | "avatar_path" | "metadata">;
 type Existing = Extract<NominationCharacterSelection, { kind: "existing" }>;
 
-export function SiteCharacterPicker({ initialQuery = "", onClose, onSelect, onExternal }: {
+export function SiteCharacterPicker({ initialQuery = "", onClose, onSelect }: {
   initialQuery?: string;
   onClose: () => void;
   onSelect: (selection: Existing) => void;
-  onExternal?: (query: string) => void;
 }) {
   const id = useId();
   const [query, setQuery] = useState(initialQuery.slice(0, 100));
@@ -43,10 +40,7 @@ export function SiteCharacterPicker({ initialQuery = "", onClose, onSelect, onEx
     setError("");
     if (page === 1) setState(undefined);
     try {
-      const params = new URLSearchParams({ q: keyword, page: String(page) });
-      const response = await fetch(`/api/characters/catalog?${params}`, { signal: controller.signal });
-      if (!response.ok) throw new Error("本站角色搜索失败，请稍后重试。");
-      const data: { items: CatalogItem[]; hasMore: boolean } = await response.json();
+      const data = await readCharacterCatalog(keyword, page, controller.signal);
       if (!controller.signal.aborted) {
         setState(previous => ({
           ...data, query: keyword, page,
@@ -79,107 +73,205 @@ export function SiteCharacterPicker({ initialQuery = "", onClose, onSelect, onEx
         {state?.items.length === 0 && <p className="text-sm text-muted-foreground">未找到本站角色。</p>}
         {state && state.items.length > 0 && (
           <ul className="max-h-72 divide-y overflow-y-auto">
-            {state.items.map(item => {
-              const avatar = getPublicImageUrl(item.avatar_path);
-              return (
-                <li key={item.id}>
+            {state.items.map(item => (
+              <li key={item.id}>
                   <button type="button" className="flex w-full items-center gap-3 px-2 py-2 text-left hover:bg-muted"
                     onClick={() => {
                       onSelect({ kind: "existing", id: item.id, name: item.name_zh, avatarPath: item.avatar_path });
                       onClose();
                     }}>
-                    {avatar && <VoteImage src={avatar} alt="" width={40} height={40} maxWidth={128}
-                      sizes="40px" className="size-10 shrink-0 rounded object-cover" />}
-                    <div className="min-w-0">
-                      <p className="font-medium">{item.name_zh}</p>
-                      <p className="text-sm text-muted-foreground">{item.metadata.works.map(work => work.name).join("、")}</p>
-                    </div>
+                    <CatalogCharacterDetails item={item} />
                   </button>
-                </li>
-              );
-            })}
+              </li>
+            ))}
           </ul>
         )}
         <div className="flex flex-wrap gap-2">
           {state?.hasMore && <Button type="button" variant="outline" disabled={loading}
             onClick={() => void search(state.page + 1)}>加载更多</Button>}
-          {onExternal && <Button type="button" variant="outline" onClick={() => onExternal(query)}>搜索外部来源</Button>}
         </div>
       </DialogContent>
     </Dialog>
   );
 }
 
-export function NominationCharacterFields({ value, onChange, candidateName = "", disabled, onExternalImage }: {
+export function NominationCharacterFields({ value, onChange, candidateName = "", disabled, onSelectExisting, requireSource = true }: {
   value: NominationCharacterSelection | null;
   onChange: (value: NominationCharacterSelection | null, name?: string) => void;
   candidateName?: string;
   disabled?: boolean;
-  onExternalImage?: (item: CharacterSearchItem | null) => void;
+  onSelectExisting?: (selection: Existing) => void;
+  requireSource?: boolean;
 }) {
-  const [picker, setPicker] = useState<"site" | "external" | null>(null);
-  const [query, setQuery] = useState("");
-  const worksId = useId();
+  const [searchText, setSearchText] = useState<string | null>(null);
+  const [externalQuery, setExternalQuery] = useState<string | null>(null);
+  const [variantsInput, setVariantsInput] = useState<string | null>(null);
+  const [voiceRequest, setVoiceRequest] = useState<{ id: string }>();
+  const [voiceResult, setVoiceResult] = useState<{ request: { id: string }; failed: boolean }>();
+  const nameId = useId();
+  const sourcesId = useId();
   const proposal = value?.kind === "new" ? value : null;
+  const sources = nominationSourceInputs(proposal);
+  const newCharacter = proposal ?? { kind: "new" as const, works: [], refs: [] };
+  const characterQuery = searchText ?? (value?.kind === "existing" ? value.name : proposal?.name_zh || candidateName).slice(0, 100);
+  const vndbId = readNominationSourceId("vndb", sources.vndb ?? "");
+  const activeVoiceRequest = voiceRequest?.id === vndbId ? voiceRequest : undefined;
+
+  const applyVoiceActors = useEffectEvent((id: string, items: VndbVoiceActor[]) => {
+    if (!proposal || id !== vndbId || !items.length) return;
+    const voice_actors = [...(proposal.voice_actors ?? [])];
+    let changed = false;
+    for (const actor of items) {
+      if (voice_actors.some(voice => voice.vndb_id === actor.vndb_id)) continue;
+      const manual = voice_actors.findIndex(voice => !voice.vndb_id && voice.name.trim() === actor.name);
+      if (manual !== -1) voice_actors[manual] = { ...voice_actors[manual], vndb_id: actor.vndb_id };
+      else if (voice_actors.length < 30) voice_actors.push(actor);
+      else continue;
+      changed = true;
+    }
+    if (changed) onChange({ ...proposal, voice_actors });
+  });
+
+  useEffect(() => {
+    if (!activeVoiceRequest) return;
+    const controller = new AbortController();
+    async function importVoiceActors(request: { id: string }) {
+      try {
+        const params = new URLSearchParams({ id: request.id });
+        const response = await fetch(`/api/characters/vndb-voice-actors?${params}`, { signal: controller.signal });
+        if (!response.ok) throw new Error("VNDB voice actor lookup failed");
+        const { items } = await response.json() as { items: VndbVoiceActor[] };
+        if (controller.signal.aborted) return;
+        applyVoiceActors(request.id, items);
+        setVoiceResult({ request, failed: false });
+      } catch {
+        if (!controller.signal.aborted) setVoiceResult({ request, failed: true });
+      }
+    }
+    void importVoiceActors(activeVoiceRequest);
+    return () => controller.abort();
+  }, [activeVoiceRequest]);
 
   return (
-    <div className="space-y-2">
-      <div className="flex flex-wrap items-center gap-2">
-        <Button type="button" variant="outline" size="sm" disabled={disabled} onClick={() => {
-          setQuery(candidateName); setPicker("site");
-        }}><Search className="size-4" />选择角色</Button>
-        {(value?.kind === "existing" || proposal?.refs.length) ? (
+    <div className="space-y-3">
+      <NominationCharacterAutocomplete
+        text={characterQuery}
+        disabled={disabled}
+        onTextChange={text => {
+          setSearchText(text);
+          if (value?.kind === "existing" && text !== value.name) {
+            onChange(null);
+          }
+        }}
+        onSelect={selection => {
+          if (onSelectExisting) { onSelectExisting(selection); return; }
+          setSearchText(null);
+          setVariantsInput(null);
+          onChange(selection, selection.name);
+        }}
+        onExternal={setExternalQuery}
+      />
+      {value?.kind === "existing" ? (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm text-muted-foreground">已选择本站角色 {value.name}</p>
           <Button type="button" variant="ghost" size="sm" disabled={disabled} onClick={() => {
-            onChange({ kind: "new", works: [], refs: [] });
-            onExternalImage?.(null);
+            setSearchText(null);
+            setVariantsInput(null);
+            onChange(null);
           }}>改为手填</Button>
-        ) : null}
-      </div>
-      {value?.kind === "existing" && <p className="text-sm text-muted-foreground">已选择本站角色 {value.name}</p>}
-      {proposal?.refs.map(ref => (
-        <p key={`${ref.provider}:${ref.external_id}`} className="text-sm text-muted-foreground">
-          来源 {ref.provider} · {ref.external_id}
-        </p>
-      ))}
-      {value?.kind !== "existing" && (
-        <div className="space-y-2">
-          <Label htmlFor={worksId}>所属作品（每行一个）</Label>
-          <Textarea id={worksId} rows={2} key={proposal?.refs.map(ref => ref.external_id).join(",") ?? ""}
-            placeholder="新角色建档前须确认至少一个所属作品"
-            defaultValue={proposal?.works.map(work => work.name).join("\n") ?? ""}
-            onChange={event => onChange({
-              kind: "new",
-              refs: proposal?.refs ?? [],
-              name_original: proposal?.name_original,
-              works: event.target.value.split(/\r?\n/).map(name => name.trim()).filter(Boolean).map(name => ({ name })),
-            })} disabled={disabled} />
         </div>
+      ) : (
+        <>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label htmlFor={nameId}>中文主显示名</Label>
+              <Input id={nameId} value={proposal?.name_zh ?? candidateName} maxLength={300} required disabled={disabled}
+                onChange={event => onChange({ ...newCharacter, name_zh: event.target.value })}
+                onBlur={event => {
+                  const name = event.target.value.trim();
+                  if (!candidateName && name) onChange({ ...newCharacter, name_zh: name }, name);
+                }} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor={`${nameId}-original`}>原名</Label>
+              <Input id={`${nameId}-original`} value={proposal?.name_original ?? ""} maxLength={300} disabled={disabled}
+                onChange={event => onChange({ ...newCharacter, name_original: event.target.value })} />
+            </div>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor={`${nameId}-variants`}>翻译变体（每行一个）</Label>
+            <Textarea id={`${nameId}-variants`} rows={2} disabled={disabled}
+              value={variantsInput ?? proposal?.name_variants?.join("\n") ?? ""}
+              onChange={event => {
+                const text = event.target.value;
+                setVariantsInput(text);
+                onChange({ ...newCharacter, name_variants: [...new Set(text.split(/\r?\n/).map(name => name.trim()).filter(Boolean))] });
+              }} />
+          </div>
+          <CharacterNamedReferencePicker kind="work" values={newCharacter.works} disabled={disabled}
+            onChange={works => onChange({ ...newCharacter, works })} />
+          <CharacterNamedReferencePicker kind="voice" values={newCharacter.voice_actors ?? []} disabled={disabled}
+            onChange={voice_actors => onChange({ ...newCharacter, voice_actors })} />
+          {activeVoiceRequest && (voiceResult?.request !== activeVoiceRequest || voiceResult.failed) && (
+            <p role="status" className="text-xs text-muted-foreground">
+              {voiceResult?.request === activeVoiceRequest ? "暂时无法获取 VNDB 配音资料，可手工填写。" : "正在获取 VNDB 配音资料…"}
+            </p>
+          )}
+          <fieldset className="space-y-2" disabled={disabled} aria-describedby={`${sourcesId}-hint`}>
+            <legend className="text-sm font-medium">角色来源</legend>
+            <p id={`${sourcesId}-hint`} className="text-xs text-muted-foreground">
+              {requireSource ? "至少填写一个来源。能查到的话，建议补齐三个来源。" : "能查到的话，建议补齐三个来源。"}
+            </p>
+            <div className="space-y-3">
+              {CHARACTER_SOURCES.map(provider => (
+                <NominationSourcePicker key={provider} provider={provider} value={sources[provider] ?? ""}
+                  defaultQuery={characterQuery} disabled={disabled}
+                  onChange={value => {
+                    if (provider === "vndb") {
+                      const id = readNominationSourceId(provider, value);
+                      if (id !== vndbId) setVoiceRequest(id ? { id } : undefined);
+                    }
+                    onChange({ ...newCharacter, source_inputs: { ...sources, [provider]: value } });
+                  }} />
+              ))}
+            </div>
+          </fieldset>
+        </>
       )}
-      {picker === "site" && <SiteCharacterPicker initialQuery={query} onClose={() => setPicker(null)}
-        onSelect={selection => { onChange(selection, selection.name); onExternalImage?.(null); }}
-        onExternal={value => { setQuery(value); setPicker("external"); }} />}
-      {picker === "external" && <CharacterSearchDialog initialQuery={query} forNomination onClose={() => setPicker(null)}
+      {externalQuery !== null && <CharacterSearchDialog initialQuery={externalQuery} forNomination onClose={() => setExternalQuery(null)}
         onSelect={async item => {
-          onChange({ kind: "new", name_original: item.originalName || undefined,
-            works: item.works.map(name => ({ name })), refs: [{ provider: item.source, external_id: item.id }] }, item.name);
-          onExternalImage?.(item);
+          const next = mergeNominationSourceIds(item.source, sources[item.source] ?? "", [item.id]);
+          if (item.source === "vndb") setVoiceRequest({ id: item.id });
+          const works = [...newCharacter.works];
+          for (const name of item.works) {
+            const vndb_id = item.workRefs?.find(work => work.name === name)?.vndb_id;
+            const existing = works.findIndex(work => work.name === name);
+            if (existing === -1 && works.length < 30) works.push({ name, vndb_id });
+            else if (existing >= 0 && vndb_id && !works[existing].vndb_id) works[existing] = { name, vndb_id };
+          }
+          const name_zh = newCharacter.name_zh || candidateName || item.name;
+          if (!candidateName && !newCharacter.name_zh) setSearchText(name_zh.slice(0, 100));
+          onChange({ ...newCharacter, name_zh, name_original: newCharacter.name_original || item.nativeName || item.originalName || undefined, works,
+            source_inputs: { ...sources, [item.source]: next } }, candidateName ? undefined : name_zh);
         }} />}
     </div>
   );
 }
 
-export function NominationCharacterFormField({ initial = null, uploadPath }: {
+export function NominationCharacterFormField({ initial = null, uploadPath, candidateName, requireSource = true }: {
   initial?: NominationCharacterSelection | null;
   uploadPath?: string;
+  candidateName?: string;
+  requireSource?: boolean;
 }) {
   const [selection, setSelection] = useState(initial);
   const [image, setImage] = useState<NominationDraftImage | null>(null);
-  const [source, setSource] = useState<CharacterSearchItem | null>(null);
   return <div className="space-y-3">
     <input type="hidden" name="characterSelection" value={JSON.stringify(selection)} />
-    <NominationCharacterFields value={selection} onChange={setSelection} onExternalImage={setSource} />
+    <NominationCharacterFields value={selection} onChange={setSelection}
+      candidateName={candidateName} requireSource={requireSource} />
     {uploadPath && <ImageCropUpload mode="candidate-image" storagePath={uploadPath} value={image ?? undefined}
-      hideExternalSearch externalCharacter={source ?? undefined}
+      characterSearchQuery={selection?.kind === "new" ? selection.name_zh || candidateName : candidateName}
       onUploaded={({ imagePath, imageWidth, imageHeight, imageSize }) =>
         setImage({ imagePath, imageWidth, imageHeight, imageSize })} />}
     {uploadPath && image && Object.entries(image).map(([key, value]) =>
