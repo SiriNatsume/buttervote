@@ -13,6 +13,7 @@ import {
 } from "@/components/my-nominations-grouped-list";
 import { Button } from "@/components/ui/button";
 import { requireUser } from "@/lib/auth";
+import { getContestCharacterPolicy } from "@/lib/contest-character-policy";
 import { canParticipateContestGroup } from "@/lib/permissions/user-groups";
 import { applyDueScheduledTransitionsForContest } from "@/lib/scheduled-transitions";
 import { fetchAllRows } from "@/lib/supabase-pagination";
@@ -97,6 +98,7 @@ export default async function ContestMyNominationsPage({
     );
   }
 
+  const characterPolicy = await getContestCharacterPolicy(contest.id);
   const nominationItems: MyNominationItem[] = (nominations ?? []).map((item) => ({
     ...item,
     status: item.status as NominationStatus,
@@ -104,6 +106,7 @@ export default async function ContestMyNominationsPage({
       id: contest.id,
       title: contest.title,
       status: contest.status as ContestStatus,
+      characterPolicy,
       candidate_description_max_length: contest.candidate_description_max_length,
       nomination_image_required: contest.nomination_image_required === true,
     },

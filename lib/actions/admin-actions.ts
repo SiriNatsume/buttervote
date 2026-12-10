@@ -19,6 +19,7 @@ import { siteNavigationFormSchema } from "@/lib/validation/site-navigation";
 import { getSiteNavigationSettings } from "@/lib/site-navigation";
 import { updateNavigationTargets } from "@/lib/page-navigation";
 import { nominationCharacterFields, parseNominationCharacter, readNominationCharacter } from "@/lib/validation/nomination-character";
+import { getContestCharacterPolicy, validateContestCharacterSelection } from "@/lib/contest-character-policy";
 import type {
   ContestStatus,
   HomepageBracketValue,
@@ -36,6 +37,7 @@ const contestSchema = z.object({
   max_choices: z.coerce.number().int().min(1),
   require_exact_choices: z.boolean(),
   nomination_image_required: z.boolean(),
+  require_linked_character: z.boolean(),
   group_id: z.string().uuid().nullable(),
   show_candidate_image: z.boolean(),
   show_candidate_description: z.boolean(),
@@ -495,6 +497,7 @@ export async function createContestAction(formData: FormData) {
     nomination_image_required: checkboxFromForm(
       formData.get("nomination_image_required"),
     ),
+    require_linked_character: checkboxFromForm(formData.get("require_linked_character")),
     group_id: optionalUuidFromForm(formData.get("group_id")),
     show_candidate_image: checkboxFromForm(formData.get("show_candidate_image")),
     show_candidate_description: checkboxFromForm(
@@ -522,6 +525,7 @@ export async function createContestAction(formData: FormData) {
       max_choices: parsed.data.max_choices,
       require_exact_choices: parsed.data.require_exact_choices,
       nomination_image_required: parsed.data.nomination_image_required,
+      require_linked_character: parsed.data.require_linked_character,
       group_id: parsed.data.group_id,
       show_candidate_image: parsed.data.show_candidate_image,
       show_candidate_description: parsed.data.show_candidate_description,
@@ -560,6 +564,7 @@ export async function updateContestAction(formData: FormData) {
     nomination_image_required: checkboxFromForm(
       formData.get("nomination_image_required"),
     ),
+    require_linked_character: checkboxFromForm(formData.get("require_linked_character")),
     group_id: optionalUuidFromForm(formData.get("group_id")),
     show_candidate_image: checkboxFromForm(formData.get("show_candidate_image")),
     show_candidate_description: checkboxFromForm(
@@ -602,6 +607,7 @@ export async function updateContestAction(formData: FormData) {
       max_choices: updates.max_choices,
       require_exact_choices: updates.require_exact_choices,
       nomination_image_required: updates.nomination_image_required,
+      require_linked_character: updates.require_linked_character,
       group_id: updates.group_id,
       show_candidate_image: updates.show_candidate_image,
       show_candidate_description: updates.show_candidate_description,
@@ -890,6 +896,9 @@ export async function createCandidateByAdmin(formData: FormData) {
   const id = z.string().uuid().safeParse(formData.get("requestId"));
   const identity = parseNominationCharacter(formData.get("characterSelection"));
   if (!id.success || !identity.success) return actionFailure("候选项请求或角色关联无效。");
+  const characterPolicy = await getContestCharacterPolicy(parsed.data.contestId);
+  const characterError = await validateContestCharacterSelection(characterPolicy, identity.data, false);
+  if (characterError) return actionFailure(characterError);
   const selection = nominationCharacterFields(identity.data);
   const image = formData.get("imagePath") ? imageMetaSchema.safeParse({
     imagePath: formData.get("imagePath"),

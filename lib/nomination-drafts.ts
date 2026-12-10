@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { getDescriptionLimitError } from "./description-limit";
-import { getNominationSourceError, nominationCharacterSelection } from "./validation/nomination-character";
+import { getNominationSourceError, nominationCharacterSelection, type ContestCharacterPolicy } from "./validation/nomination-character";
 
 const imageSchema = z.object({
   imagePath: z.string().min(1).max(500),
@@ -105,6 +105,7 @@ export function getNominationDraftError(
   draft: NominationDraft,
   imageRequired: boolean,
   descriptionMaxLength?: number | null,
+  policy: ContestCharacterPolicy = "formal",
 ) {
   if (!draft.name.trim()) return "请填写候选项名称。";
   if (draft.name.trim().length > 120) return "候选项名称最多 120 字。";
@@ -113,5 +114,6 @@ export function getNominationDraftError(
   if (imageRequired && !draft.image && !(draft.character?.kind === "existing" && draft.character.avatarPath)) {
     return "本活动要求图片，请先上传这条提名的图片。";
   }
-  return getNominationSourceError(draft.character);
+  if (policy === "formal") return getNominationSourceError(draft.character);
+  return policy === "required" && draft.character?.kind !== "existing" ? "请选择已有外部来源的本站角色。" : null;
 }

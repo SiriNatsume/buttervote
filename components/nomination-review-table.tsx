@@ -26,7 +26,7 @@ import {
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { SiteCharacterPicker } from "@/components/nomination-character-fields";
-import { readNominationCharacter, type NominationCharacterSelection } from "@/lib/validation/nomination-character";
+import { readNominationCharacter, type ContestCharacterPolicy, type NominationCharacterSelection } from "@/lib/validation/nomination-character";
 import {
   Table,
   TableBody,
@@ -37,6 +37,7 @@ import {
 } from "@/components/ui/table";
 
 type ReviewNomination = Nomination & {
+  characterPolicy: ContestCharacterPolicy;
   selected_character_id: string | null;
   proposed_character: Json;
   contests?: {
@@ -105,7 +106,7 @@ export function NominationReviewTable({
   const [approveCharacter, setApproveCharacter] = useState<Extract<NominationCharacterSelection, { kind: "existing" }>>();
   const [chooseCharacter, setChooseCharacter] = useState(false);
   const [discardRefs, setDiscardRefs] = useState(false);
-  const activeProposal = approveTarget ? readNominationCharacter(approveTarget) : null;
+  const activeProposal = approveTarget?.characterPolicy === "formal" ? readNominationCharacter(approveTarget) : null;
   const [isBatchPending, setIsBatchPending] = useState(false);
   const [, startTransition] = useTransition();
 
@@ -149,7 +150,7 @@ export function NominationReviewTable({
     formData.set("version", nomination.updated_at);
     if (reviewAction === "approve" && approveTarget?.id === nominationId) {
       const originalWorks = activeProposal?.kind === "new" ? activeProposal.works.map(work => work.name).join("\n") : "";
-      if (approveWorks !== originalWorks) formData.set("works", approveWorks);
+      if (approveTarget.characterPolicy === "formal" && approveWorks !== originalWorks) formData.set("works", approveWorks);
       if (approveCharacter) formData.set("characterId", approveCharacter.id);
       if (discardRefs) formData.set("discardRefs", "on");
     }
@@ -499,7 +500,8 @@ export function NominationReviewTable({
           </DialogHeader>
           {approveTarget?.selected_character_id
             ? <Link className="text-sm underline" href={`/admin/characters/${approveTarget.selected_character_id}`}>查看已选角色档案</Link>
-            : <p className="text-sm text-muted-foreground">以审核确认的来源复用已有角色，或为新角色建立档案。</p>}
+            : approveTarget?.characterPolicy === "formal" ? <p className="text-sm text-muted-foreground">以审核确认的来源复用已有角色，或为新角色建立档案。</p>
+              : approveTarget?.characterPolicy === "required" ? <p className="text-sm text-muted-foreground">请选择已有外部来源的本站角色。</p> : null}
           {activeProposal?.kind === "new" && (
             <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 break-words text-sm">
               {activeProposal.name_zh && <><dt>中文主显示名</dt><dd>{activeProposal.name_zh}</dd></>}
@@ -526,15 +528,17 @@ export function NominationReviewTable({
               清除这次提名提供的外部引用
             </label>
           )}
-          <label className="space-y-1 text-sm">
+          {approveTarget?.characterPolicy === "formal" && <label className="space-y-1 text-sm">
             <span>新角色所属作品（每行一个）</span>
             <Textarea value={approveWorks} onChange={event => setApproveWorks(event.target.value)} />
-          </label>
+          </label>}
           <LoadingButton type="button" loading={pendingReview !== null}
+            disabled={approveTarget?.characterPolicy === "required" && !approveTarget.selected_character_id && !approveCharacter}
             onClick={() => approveTarget && handleReview(approveTarget.id, "approve")}>确认通过</LoadingButton>
         </DialogContent>
       </Dialog>
       {chooseCharacter && approveTarget && <SiteCharacterPicker initialQuery={approveTarget.name}
+        withSources={approveTarget.characterPolicy === "required"}
         onClose={() => setChooseCharacter(false)} onSelect={setApproveCharacter} />}
       <Dialog
         open={batchAction !== null}

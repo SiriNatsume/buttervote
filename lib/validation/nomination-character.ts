@@ -39,6 +39,7 @@ export const nominationCharacterSelection = z.discriminatedUnion("kind", [
 ]);
 
 export type NominationCharacterSelection = z.infer<typeof nominationCharacterSelection>;
+export type ContestCharacterPolicy = "formal" | "optional" | "required";
 type NewCharacter = Extract<NominationCharacterSelection, { kind: "new" }>;
 
 const sourceHosts = {

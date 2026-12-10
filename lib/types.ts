@@ -157,6 +157,7 @@ export type Contest = {
   show_nominator_info: boolean;
   show_existing_nominations: boolean;
   nomination_image_required: boolean;
+  require_linked_character: boolean;
   max_nominations_per_user: number | null;
   candidate_description_max_length: number | null;
   live_results_enabled: boolean;
@@ -698,6 +699,7 @@ type Tables = {
       show_nominator_info?: boolean;
       show_existing_nominations?: boolean;
       nomination_image_required?: boolean;
+      require_linked_character?: boolean;
       max_nominations_per_user?: number | null;
       candidate_description_max_length?: number | null;
       live_results_enabled?: boolean;
@@ -1081,6 +1083,14 @@ export type Database = {
       search_character_catalog: {
         Args: { p_query: string; p_page?: number };
         Returns: Array<Pick<Character, "id" | "name_zh" | "name_original" | "name_variants" | "avatar_path" | "metadata">>;
+      };
+      search_sourced_characters: {
+        Args: { p_query: string; p_page?: number };
+        Returns: Array<Pick<Character, "id" | "name_zh" | "name_original" | "name_variants" | "avatar_path" | "metadata">>;
+      };
+      get_contest_character_policies: {
+        Args: { p_ids: string[] };
+        Returns: { contest_id: string; policy: "formal" | "optional" | "required" }[];
       };
       search_character_directory: {
         Args: { p_name: string; p_work: string; p_page?: number };

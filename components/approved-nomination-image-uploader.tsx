@@ -15,8 +15,10 @@ import { ImageCropUpload } from "@/components/image-crop-upload";
 
 export function ApprovedNominationImageUploader({
   nominationId,
+  allowSourceSearch = true,
 }: {
   nominationId: string;
+  allowSourceSearch?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [uploaded, setUploaded] = useState(false);
@@ -50,6 +52,7 @@ export function ApprovedNominationImageUploader({
           </DialogHeader>
           <ImageCropUpload
             mode="candidate-image"
+            allowSourceSearch={allowSourceSearch}
             storagePath={`nominations/${nominationId}/image.jpg`}
             onUploaded={async (result) => {
               const response = await updateApprovedNominationImage(nominationId, {

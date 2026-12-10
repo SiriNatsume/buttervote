@@ -13,14 +13,15 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { CHARACTER_SOURCES, type VndbVoiceActor } from "@/lib/character-search/types";
 import type { NominationDraftImage } from "@/lib/nomination-drafts";
-import { mergeNominationSourceIds, nominationSourceInputs, readNominationSourceId, type NominationCharacterSelection } from "@/lib/validation/nomination-character";
+import { mergeNominationSourceIds, nominationSourceInputs, readNominationSourceId, type ContestCharacterPolicy, type NominationCharacterSelection } from "@/lib/validation/nomination-character";
 
 type Existing = Extract<NominationCharacterSelection, { kind: "existing" }>;
 
-export function SiteCharacterPicker({ initialQuery = "", onClose, onSelect }: {
+export function SiteCharacterPicker({ initialQuery = "", onClose, onSelect, withSources = false }: {
   initialQuery?: string;
   onClose: () => void;
   onSelect: (selection: Existing) => void;
+  withSources?: boolean;
 }) {
   const id = useId();
   const [query, setQuery] = useState(initialQuery.slice(0, 100));
@@ -40,7 +41,7 @@ export function SiteCharacterPicker({ initialQuery = "", onClose, onSelect }: {
     setError("");
     if (page === 1) setState(undefined);
     try {
-      const data = await readCharacterCatalog(keyword, page, controller.signal);
+      const data = await readCharacterCatalog(keyword, page, controller.signal, withSources);
       if (!controller.signal.aborted) {
         setState(previous => ({
           ...data, query: keyword, page,
@@ -258,20 +259,54 @@ export function NominationCharacterFields({ value, onChange, candidateName = "",
   );
 }
 
-export function NominationCharacterFormField({ initial = null, uploadPath, candidateName, requireSource = true }: {
+export function StandaloneCharacterField({ value, onChange, required, disabled }: {
+  value: NominationCharacterSelection | null;
+  onChange: (value: Existing | null, name?: string) => void;
+  required: boolean;
+  disabled?: boolean;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const [text, setText] = useState("");
+  if (value?.kind === "existing") return (
+    <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+      <p>已关联本站角色 {value.name}</p>
+      <Button type="button" variant="ghost" size="sm" disabled={disabled} onClick={() => {
+        setText("");
+        onChange(null);
+      }}>移除关联</Button>
+    </div>
+  );
+  if (!required && !expanded) return (
+    <Button type="button" variant="outline" size="sm" disabled={disabled} onClick={() => setExpanded(true)}>
+      关联已有本站角色（选填）
+    </Button>
+  );
+  return (
+    <div className="space-y-2">
+      {required && <p className="text-sm text-muted-foreground">必填。请选择已有外部来源的本站角色。</p>}
+      <NominationCharacterAutocomplete text={text} disabled={disabled} withSources={required}
+        onTextChange={setText} onSelect={selection => { setExpanded(false); onChange(selection, selection.name); }} />
+      {!required && <Button type="button" variant="ghost" size="sm" disabled={disabled} onClick={() => setExpanded(false)}>取消关联</Button>}
+    </div>
+  );
+}
+
+export function NominationCharacterFormField({ initial = null, uploadPath, candidateName, requireSource = true, policy = "formal" }: {
   initial?: NominationCharacterSelection | null;
   uploadPath?: string;
   candidateName?: string;
   requireSource?: boolean;
+  policy?: ContestCharacterPolicy;
 }) {
-  const [selection, setSelection] = useState(initial);
+  const [selection, setSelection] = useState(policy !== "formal" && initial?.kind === "new" ? null : initial);
   const [image, setImage] = useState<NominationDraftImage | null>(null);
   return <div className="space-y-3">
     <input type="hidden" name="characterSelection" value={JSON.stringify(selection)} />
-    <NominationCharacterFields value={selection} onChange={setSelection}
+    {policy === "formal" ? <NominationCharacterFields value={selection} onChange={setSelection}
       candidateName={candidateName} requireSource={requireSource} />
+      : <StandaloneCharacterField value={selection} onChange={setSelection} required={policy === "required"} />}
     {uploadPath && <ImageCropUpload mode="candidate-image" storagePath={uploadPath} value={image ?? undefined}
-      characterSearchQuery={selection?.kind === "new" ? selection.name_zh || candidateName : candidateName}
+      characterSearchQuery={selection?.kind === "new" ? selection.name_zh || candidateName : candidateName} allowSourceSearch={policy === "formal"}
       onUploaded={({ imagePath, imageWidth, imageHeight, imageSize }) =>
         setImage({ imagePath, imageWidth, imageHeight, imageSize })} />}
     {uploadPath && image && Object.entries(image).map(([key, value]) =>

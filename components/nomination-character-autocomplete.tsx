@@ -14,8 +14,9 @@ type Existing = Extract<NominationCharacterSelection, { kind: "existing" }>;
 type CatalogPage = { items: CatalogItem[]; hasMore: boolean };
 type SearchState = CatalogPage & { query: string; page: number; error?: string };
 
-export async function readCharacterCatalog(query: string, page: number, signal: AbortSignal): Promise<CatalogPage> {
+export async function readCharacterCatalog(query: string, page: number, signal: AbortSignal, withSources = false): Promise<CatalogPage> {
   const params = new URLSearchParams({ q: query, page: String(page) });
+  if (withSources) params.set("withSources", "1");
   const response = await fetch(`/api/characters/catalog?${params}`, { signal });
   if (!response.ok) throw new Error("本站角色查询失败，请稍后重试。");
   return response.json();
@@ -43,12 +44,13 @@ export function CatalogCharacterDetails({ item }: { item: CatalogItem }) {
 
 const SEARCH_DELAY_MS = 1000;
 
-export function NominationCharacterAutocomplete({ text, disabled, onTextChange, onSelect, onExternal }: {
+export function NominationCharacterAutocomplete({ text, disabled, onTextChange, onSelect, onExternal, withSources = false }: {
   text: string;
   disabled?: boolean;
   onTextChange: (text: string) => void;
   onSelect: (item: Existing) => void;
-  onExternal: (query: string) => void;
+  onExternal?: (query: string) => void;
+  withSources?: boolean;
 }) {
   const id = useId();
   const [open, setOpen] = useState(false);
@@ -66,7 +68,7 @@ export function NominationCharacterAutocomplete({ text, disabled, onTextChange, 
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
       try {
-        const data = await readCharacterCatalog(keyword, 1, controller.signal);
+        const data = await readCharacterCatalog(keyword, 1, controller.signal, withSources);
         if (!controller.signal.aborted) setResult({ ...data, query: keyword, page: 1 });
       } catch (error) {
         if (!controller.signal.aborted) setResult({
@@ -79,7 +81,7 @@ export function NominationCharacterAutocomplete({ text, disabled, onTextChange, 
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [expanded, composing, keyword]);
+  }, [expanded, composing, keyword, withSources]);
 
   useEffect(() => () => nextRequest.current?.abort(), [keyword, expanded]);
 
@@ -91,7 +93,7 @@ export function NominationCharacterAutocomplete({ text, disabled, onTextChange, 
     setLoadingMore(true);
     try {
       const page = current.page + 1;
-      const data = await readCharacterCatalog(keyword, page, controller.signal);
+      const data = await readCharacterCatalog(keyword, page, controller.signal, withSources);
       if (!controller.signal.aborted) {
         const seen = new Set(current.items.map(item => item.id));
         setResult({ ...data, query: keyword, page, items: [...current.items, ...data.items.filter(item => !seen.has(item.id))] });
@@ -106,7 +108,7 @@ export function NominationCharacterAutocomplete({ text, disabled, onTextChange, 
   const options = [
     ...(current?.items ?? []).map(item => ({ key: item.id, content: <CatalogCharacterDetails item={item} /> })),
     ...(current?.hasMore ? [{ key: "more", content: loadingMore ? "正在加载…" : "加载更多角色" }] : []),
-    { key: "external", content: <><Search className="size-4" aria-hidden="true" />搜索外部来源</> },
+    ...(onExternal ? [{ key: "external", content: <><Search className="size-4" aria-hidden="true" />搜索外部来源</> }] : []),
   ];
 
   function selectOption(key: string) {
@@ -116,7 +118,7 @@ export function NominationCharacterAutocomplete({ text, disabled, onTextChange, 
     }
     setOpen(false);
     if (key === "external") {
-      onExternal(keyword);
+      onExternal?.(keyword);
       return;
     }
     const item = current?.items.find(candidate => candidate.id === key);
@@ -147,6 +149,7 @@ export function NominationCharacterAutocomplete({ text, disabled, onTextChange, 
           if (event.key === "ArrowDown" || event.key === "ArrowUp") {
             event.preventDefault();
             setOpen(true);
+            if (!options.length) return;
             const next = event.key === "ArrowDown" ? (index + 1) % options.length
               : (index <= 0 ? options.length - 1 : index - 1);
             setActiveKey(options[next].key);

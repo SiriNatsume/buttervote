@@ -18,7 +18,7 @@ export async function GET(request: Request) {
   }
 
   try {
-    return NextResponse.json(await searchCharacterCatalog(parsed.data.query, parsed.data.page), { headers });
+    return NextResponse.json(await searchCharacterCatalog(parsed.data.query, parsed.data.page, params.get("withSources") === "1"), { headers });
   } catch (error) {
     console.error("Character catalog search failed", error);
     return NextResponse.json({ error: "读取本站角色失败，请稍后重试。" }, { status: 500, headers });

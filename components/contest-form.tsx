@@ -161,6 +161,12 @@ export function ContestForm({
                 </span>
               </span>
             </Label>
+            <Label className="flex items-center gap-3 sm:col-span-2">
+              <Checkbox name="require_linked_character" />
+              <span>要求关联已有外部来源的本站角色
+                <span className="block text-xs text-muted-foreground">关闭时可直接添加普通投票选项。</span>
+              </span>
+            </Label>
           </div>
             <FormSubmitButton className="w-full" loadingText="保存中...">
               创建

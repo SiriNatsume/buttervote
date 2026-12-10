@@ -55,6 +55,7 @@ export type ImageCropUploadProps = {
   disabled?: boolean;
   onBusyChange?: (busy: boolean) => void;
   characterSearchQuery?: string;
+  allowSourceSearch?: boolean;
   onCharacterSelected?: (item: CharacterSearchItem) => void;
 };
 
@@ -108,6 +109,7 @@ export function ImageCropUpload({
   disabled = false,
   onBusyChange,
   characterSearchQuery,
+  allowSourceSearch = true,
   onCharacterSelected,
 }: ImageCropUploadProps) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -297,7 +299,7 @@ export function ImageCropUpload({
         disabled={disabled || isUploading}
         onChange={handleFileChange}
       />
-      <div className={mode === "candidate-image" ? "grid grid-cols-2 gap-2" : "flex flex-wrap gap-2"}>
+      <div className={mode === "candidate-image" && allowSourceSearch ? "grid grid-cols-2 gap-2" : "flex flex-wrap gap-2"}>
         <LoadingButton
           type="button"
           variant="outline"
@@ -311,14 +313,14 @@ export function ImageCropUpload({
           <UploadCloud className="size-4" />
           {previewUrl ? "替换图片" : config.label}
         </LoadingButton>
-        {mode !== "contest-cover" ? (
+        {mode !== "contest-cover" && allowSourceSearch ? (
           <Button type="button" variant="outline" size="sm" className="w-full min-w-0 gap-1 px-1" disabled={disabled || isUploading}
             onClick={() => setSearchOpen(true)}>
             <Search className="size-4" />选择来源
           </Button>
         ) : null}
       </div>
-      {mode !== "contest-cover" && searchOpen ? <CharacterSearchDialog onClose={() => setSearchOpen(false)}
+      {mode !== "contest-cover" && allowSourceSearch && searchOpen ? <CharacterSearchDialog onClose={() => setSearchOpen(false)}
         initialQuery={characterSearchQuery} onSelect={handleCharacterSelect} /> : null}
 
       <Dialog

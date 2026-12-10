@@ -12,7 +12,8 @@ import { createRequiredServiceClient } from "@/lib/supabase/service";
 import { voteMediaBucket } from "@/lib/image/vote-media-binding";
 import { characterAvatarOwner, readMediaRef, refKey } from "@/lib/image/vote-media";
 import type { Nomination, Profile } from "@/lib/types";
-import { getNominationSourceError, nominationCharacterFields, parseNominationCharacter, readNominationCharacter } from "@/lib/validation/nomination-character";
+import { nominationCharacterFields, parseNominationCharacter, readNominationCharacter } from "@/lib/validation/nomination-character";
+import { getContestCharacterPolicy, validateContestCharacterSelection } from "@/lib/contest-character-policy";
 
 const nominationSchema = z.object({
   contestId: z.string().uuid(),
@@ -277,7 +278,7 @@ export async function createNominationAction(formData: FormData): Promise<
     }
   }
 
-  const sourceError = getNominationSourceError(selection.data);
+  const sourceError = await validateContestCharacterSelection(await getContestCharacterPolicy(contest.id), selection.data);
   if (sourceError) return { ok: false, error: sourceError };
 
   if (!isAdmin && contest.max_nominations_per_user !== null) {
@@ -449,8 +450,12 @@ export async function updateNominationImageAction(
 
   const shouldSubmitDraft =
     nomination.status === "draft" && contest.nomination_image_required === true;
+  let clearStandaloneProposal = false;
   if (shouldSubmitDraft) {
-    const sourceError = getNominationSourceError(readNominationCharacter(nomination));
+    const policy = await getContestCharacterPolicy(nomination.contest_id);
+    const selection = readNominationCharacter(nomination);
+    clearStandaloneProposal = policy !== "formal" && nomination.proposed_character != null;
+    const sourceError = await validateContestCharacterSelection(policy, clearStandaloneProposal ? null : selection);
     if (sourceError) return { ok: false, error: sourceError };
   }
   const statusUpdate = shouldSubmitDraft
@@ -458,6 +463,7 @@ export async function updateNominationImageAction(
         status: "pending" as const,
         rejection_reason: null,
         rejected_at: null,
+        ...(clearStandaloneProposal ? { proposed_character: null } : {}),
       }
     : {};
   const imageUpdate = {
@@ -694,7 +700,8 @@ export async function updateMyNomination(formData: FormData) {
       ? "draft"
       : "pending";
   if (nextStatus === "pending") {
-    const sourceError = getNominationSourceError(characterFields ? selection.data : readNominationCharacter(nomination));
+    const sourceError = await validateContestCharacterSelection(await getContestCharacterPolicy(nomination.contest_id),
+      characterFields ? selection.data : readNominationCharacter(nomination));
     if (sourceError) return { ok: false, error: sourceError };
   }
   const { data: updated, error } = await supabase

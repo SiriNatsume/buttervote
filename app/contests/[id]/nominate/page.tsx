@@ -9,6 +9,7 @@ import { fetchAllRows } from "@/lib/supabase-pagination";
 import { ExistingNominationsList } from "@/components/existing-nominations-list";
 import { GroupAccessDeniedPanel } from "@/components/group-access-denied-panel";
 import { NominationCreateForm } from "@/components/nomination-create-form";
+import { getContestCharacterPolicy } from "@/lib/contest-character-policy";
 import { NominationImageUploader } from "@/components/nomination-image-uploader";
 import { Button } from "@/components/ui/button";
 import {
@@ -70,7 +71,7 @@ export default async function NominatePage({
 
   const canViewExistingNominations =
     isAdmin || contest.show_existing_nominations === true;
-  const [{ data: existingNominations }, { data: ownNominations, error: ownNominationError }] = await Promise.all([
+  const [{ data: existingNominations }, { data: ownNominations, error: ownNominationError }, characterPolicy] = await Promise.all([
     canViewExistingNominations
       ? supabase
         .from("nominations")
@@ -85,6 +86,7 @@ export default async function NominatePage({
       .eq("contest_id", contest.id)
       .eq("submitter_id", user.id)
       .order("id")),
+    getContestCharacterPolicy(contest.id),
   ]);
   const ownNominationCount = (ownNominations ?? []).filter((item) => item.status !== "rejected").length;
 
@@ -142,6 +144,7 @@ export default async function NominatePage({
               contestId={contest.id}
               nominationId={nomination.id}
               showActions={false}
+              allowSourceSearch={characterPolicy === "formal"}
               value={{
                 imagePath: nomination.image_path,
                 imageWidth: nomination.image_width,
@@ -171,6 +174,7 @@ export default async function NominatePage({
               key={`${user.id}:${contest.id}`}
               contestId={contest.id}
               userId={user.id}
+              characterPolicy={characterPolicy}
               maxNominations={isAdmin ? null : contest.max_nominations_per_user}
               initialNominationCount={ownNominationCount ?? 0}
               submittedNominationIds={(ownNominations ?? []).filter((item) => item.status !== "draft").map((item) => item.id)}

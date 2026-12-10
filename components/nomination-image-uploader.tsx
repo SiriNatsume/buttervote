@@ -21,6 +21,7 @@ export function NominationImageUploader({
   value,
   showActions = true,
   disabled = false,
+  allowSourceSearch = true,
 }: {
   contestId: string;
   nominationId: string;
@@ -28,6 +29,7 @@ export function NominationImageUploader({
   value?: ImageValue;
   showActions?: boolean;
   disabled?: boolean;
+  allowSourceSearch?: boolean;
 }) {
   const router = useRouter();
   const [currentValue, setCurrentValue] = useState<ImageValue | undefined>(
@@ -40,6 +42,7 @@ export function NominationImageUploader({
       <ImageCropUpload
         mode="candidate-image"
         characterSearchQuery={candidateName}
+        allowSourceSearch={allowSourceSearch}
         storagePath={`nominations/${nominationId}/image.jpg`}
         value={currentValue}
         disabled={disabled}

@@ -1,4 +1,5 @@
 import { requireUser } from "@/lib/auth";
+import { loadContestCharacterPolicies } from "@/lib/contest-character-policy";
 import { createServerDataClient } from "@/lib/supabase/server-data";
 import {
   MyNominationsGroupedList,
@@ -22,6 +23,7 @@ export default async function MyNominationsPage({
     .eq("submitter_id", user.id)
     .order("created_at", { ascending: false });
 
+  const policies = await loadContestCharacterPolicies((nominations ?? []).map(item => item.contest_id));
   const nominationItems: MyNominationItem[] = (nominations ?? []).map(
     (nomination) => {
       const contest = nomination.contests as
@@ -59,6 +61,7 @@ export default async function MyNominationsPage({
               id: activeContest.id,
               title: activeContest.title,
               status: activeContest.status,
+              characterPolicy: policies.get(activeContest.id) ?? "optional",
               candidate_description_max_length:
                 activeContest.candidate_description_max_length,
               nomination_image_required:

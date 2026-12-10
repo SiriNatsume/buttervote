@@ -7,6 +7,7 @@ import {
 } from "@/components/admin-contests-grouped-list";
 import { ContestForm } from "@/components/contest-form";
 import { NominationReviewTable } from "@/components/nomination-review-table";
+import { loadContestCharacterPolicies } from "@/lib/contest-character-policy";
 import { TablePagination } from "@/components/table-pagination";
 import { Button } from "@/components/ui/button";
 import {
@@ -117,6 +118,7 @@ export default async function AdminPage({
   const profileById = new Map(
     (nominationProfiles ?? []).map((profile) => [profile.id, profile]),
   );
+  const characterPolicies = await loadContestCharacterPolicies(nominations.map(nomination => nomination.contest_id));
   const nominationsWithProfiles = (nominations ?? [])
     .filter((nomination) => {
       const contest = nomination.contests as { archived_at?: string | null } | null;
@@ -124,6 +126,7 @@ export default async function AdminPage({
     })
     .map((nomination) => ({
       ...nomination,
+      characterPolicy: characterPolicies.get(nomination.contest_id) ?? "optional",
       profiles: nomination.submitter_id
         ? profileById.get(nomination.submitter_id) ?? null
         : null,

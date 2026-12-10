@@ -10,6 +10,7 @@ import { formatDateTime } from "@/lib/time";
 import { getPublicImageUrl } from "@/lib/image/image-url";
 import { nominationImageVersion } from "@/lib/submitted-nomination";
 import type { ContestStatus, Json, NominationStatus } from "@/lib/types";
+import type { ContestCharacterPolicy } from "@/lib/validation/nomination-character";
 import { cn } from "@/lib/utils";
 import { ApprovedNominationImageUploader } from "@/components/approved-nomination-image-uploader";
 import { DescriptionTextarea } from "@/components/description-textarea";
@@ -53,6 +54,7 @@ export type MyNominationItem = {
     status: ContestStatus;
     candidate_description_max_length: number | null;
     nomination_image_required: boolean;
+    characterPolicy: ContestCharacterPolicy;
   } | null;
 };
 
@@ -274,7 +276,7 @@ function NominationCard({
               已通过审核的提名不可再由用户修改。
             </p>
             {canSupplementImage ? (
-              <ApprovedNominationImageUploader nominationId={nomination.id} />
+              <ApprovedNominationImageUploader nominationId={nomination.id} allowSourceSearch={nomination.contest?.characterPolicy === "formal"} />
             ) : null}
           </div>
         )}
@@ -287,7 +289,8 @@ function NominationCard({
               successMessage="已保存并重新提交"
             >
               <input type="hidden" name="nominationId" value={nomination.id} />
-              <NominationCharacterFormField initial={readNominationCharacter(nomination)} candidateName={nomination.name} />
+              <NominationCharacterFormField initial={readNominationCharacter(nomination)} candidateName={nomination.name}
+                policy={nomination.contest?.characterPolicy} />
               <div className="space-y-2">
                 <Label htmlFor={`name-${nomination.id}`}>候选项名称</Label>
                 <Input
@@ -332,6 +335,7 @@ function NominationCard({
             </TransitionActionForm>
             <div>
               <NominationImageUploader
+                allowSourceSearch={nomination.contest?.characterPolicy === "formal"}
                 contestId={nomination.contest_id}
                 nominationId={nomination.id}
                 candidateName={nomination.name}

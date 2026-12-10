@@ -3,9 +3,9 @@ import "server-only";
 import { createPublicClient } from "@/lib/supabase/public";
 import { createRequiredServiceClient } from "@/lib/supabase/service";
 
-export async function searchCharacterCatalog(query: string, page: number) {
+export async function searchCharacterCatalog(query: string, page: number, withSources = false) {
   const { data, error } = await createRequiredServiceClient()
-    .rpc("search_character_catalog", { p_query: query, p_page: page });
+    .rpc(withSources ? "search_sourced_characters" : "search_character_catalog", { p_query: query, p_page: page });
   if (error) throw new Error("读取本站角色失败。", { cause: error });
   return { items: data.slice(0, 20), hasMore: page < 1000 && data.length > 20 };
 }
