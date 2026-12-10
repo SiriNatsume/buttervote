@@ -359,6 +359,33 @@ export type TournamentDrawLog = {
   retract_reason: string | null;
 } & Record<string, unknown>;
 
+export type ResultStatus = "draft" | "published";
+
+export type CompetitionResult = {
+  id: string;
+  title: string;
+  event_date: string | null;
+  tournament_id: string | null;
+  page_id: string | null;
+  status: ResultStatus;
+  published_at: string | null;
+  revision: number;
+  rule_version: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type ResultPlacement = {
+  id: string;
+  result_id: string;
+  tournament_entry_id: string | null;
+  character_id: string | null;
+  rank_from: number;
+  rank_to: number;
+  finish_stage: string | null;
+  display_name: string | null;
+};
+
 export type TournamentMatch = {
   id: string;
   tournament_id: string;
@@ -969,6 +996,8 @@ type Tables = {
     },
     Partial<Omit<TournamentDrawLog, "id" | "created_at">>
   >;
+  results: Table<CompetitionResult, never, never>;
+  result_placements: Table<ResultPlacement, never, never>;
   tournament_matches: Table<
     TournamentMatch,
     {
@@ -1399,6 +1428,27 @@ export type Database = {
         };
         Returns: Json;
       };
+      create_historical_result: {
+        Args: { p_title: string };
+        Returns: string;
+      };
+      save_result: {
+        Args: {
+          p_result_id: string;
+          p_revision: number;
+          p_title: string;
+          p_event_date: string | null;
+          p_page_id: string | null;
+          p_placements: Json;
+        };
+        Returns: number;
+      };
+      set_result_publication: {
+        Args: { p_result_id: string; p_revision: number; p_publish: boolean };
+        Returns: number;
+      };
+      get_result_admin: { Args: { p_result_id: string }; Returns: Json };
+      get_published_result: { Args: { p_result_id: string }; Returns: Json };
     };
     Enums: Record<string, never>;
     CompositeTypes: Record<string, never>;

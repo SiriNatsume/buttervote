@@ -158,6 +158,9 @@ export default async function AdminPage({
             </Link>
           </Button>
           <Button asChild variant="outline">
+            <Link href="/admin/results">最终排名</Link>
+          </Button>
+          <Button asChild variant="outline">
             <Link href="/admin/characters">
               <ContactRound className="size-4" />
               角色档案
