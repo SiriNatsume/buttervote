@@ -1033,6 +1033,23 @@ export type Database = {
     Tables: Tables;
     Views: Record<string, never>;
     Functions: {
+      search_character_catalog: {
+        Args: { p_query: string; p_page?: number };
+        Returns: Array<Pick<Character, "id" | "name_zh" | "name_original" | "name_variants" | "avatar_path" | "metadata">>;
+      };
+      update_character_profile: {
+        Args: {
+          p_id: string;
+          p_expected_updated_at: string;
+          p_name_zh: string;
+          p_name_original: string | null;
+          p_name_variants: string[];
+          p_avatar_path: string | null;
+          p_metadata: CharacterMetadata;
+          p_external_refs: Json;
+        };
+        Returns: string;
+      };
       get_bracket_image_export_state: {
         Args: { p_group_id: string; p_tournament_id?: string | null; p_include_snapshot?: boolean; p_expected_revision?: string | null };
         Returns: Json;

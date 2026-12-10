@@ -31,7 +31,7 @@ const CharacterSearchDialog = dynamic(
   { ssr: false, loading: () => <p role="status" className="text-xs text-muted-foreground">正在打开角色搜索…</p> },
 );
 
-export type ImageCropMode = "contest-cover" | "candidate-image";
+export type ImageCropMode = "contest-cover" | "candidate-image" | "character-avatar";
 const MIN_CROP_ZOOM = 0.5;
 
 export type ImageCropUploadProps = {
@@ -82,6 +82,15 @@ const modeConfig: Record<
   "candidate-image": {
     label: "上传图片",
     title: "裁剪候选项图片",
+    aspect: 1,
+    outputWidth: 768,
+    outputHeight: 768,
+    maxSizeBytes: 800 * 1024,
+    previewClassName: "aspect-square",
+  },
+  "character-avatar": {
+    label: "上传头像",
+    title: "裁剪角色头像",
     aspect: 1,
     outputWidth: 768,
     outputHeight: 768,

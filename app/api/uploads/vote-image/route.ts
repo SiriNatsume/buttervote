@@ -3,7 +3,7 @@ import { getCurrentProfile } from "@/lib/auth";
 import { createRequiredServiceClient } from "@/lib/supabase/service";
 import { voteUploadParts } from "@/lib/image/vote-upload";
 import { voteMediaBucket } from "@/lib/image/vote-media-binding";
-import { immutableUrl, originalPart, writeVoteMedia } from "@/lib/image/vote-media";
+import { characterAvatarOwner, immutableUrl, originalPart, writeVoteMedia } from "@/lib/image/vote-media";
 
 export const runtime = "nodejs";
 
@@ -16,6 +16,14 @@ function jsonError(message: string, status: number) {
 }
 
 async function canUploadPath(storagePath: string, profileId: string, isAdmin: boolean) {
+  const characterId = characterAvatarOwner(storagePath);
+  if (characterId) {
+    if (!isAdmin) return false;
+    const { data } = await createRequiredServiceClient()
+      .from("characters").select("id").eq("id", characterId).maybeSingle();
+    return Boolean(data);
+  }
+
   if (storagePath === "homepage/hero.webp") {
     return isAdmin;
   }

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { FileText, FolderKanban, Home, Images, Paperclip, Trophy, UsersRound } from "lucide-react";
+import { ContactRound, FileText, FolderKanban, Home, Images, Paperclip, Trophy, UsersRound } from "lucide-react";
 import {
   AdminContestsGroupedList,
   type AdminContestItem,
@@ -155,6 +155,12 @@ export default async function AdminPage({
             <Link href="/admin/tournaments">
               <Trophy className="size-4" />
               赛制工具
+            </Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link href="/admin/characters">
+              <ContactRound className="size-4" />
+              角色档案
             </Link>
           </Button>
           <Button asChild variant="outline">
