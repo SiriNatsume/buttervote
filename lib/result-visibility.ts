@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { fetchRowsByIds } from "@/lib/supabase-pagination";
 import {
   contestResultVisibilityFromRow,
   hiddenContestResultVisibility,
@@ -33,12 +34,11 @@ export async function loadContestResultVisibilityByContest(
     return failClosed();
   }
 
-  const { data, error } = await supabase.rpc(
-    "get_contest_result_visibility",
-    {
-      p_contest_ids: contestIds,
+  const { data, error } = await fetchRowsByIds(contestIds, ids =>
+    supabase.rpc("get_contest_result_visibility", {
+      p_contest_ids: ids,
       p_include_admin_override: options.includeAdminOverride ?? false,
-    },
+    }, { count: "exact" }).order("contest_id"),
   );
 
   if (error) {
@@ -47,7 +47,7 @@ export async function loadContestResultVisibilityByContest(
   }
 
   const visibilityByContest = failClosed();
-  for (const row of data ?? []) {
+  for (const row of data) {
     visibilityByContest.set(
       row.contest_id,
       contestResultVisibilityFromRow(row),

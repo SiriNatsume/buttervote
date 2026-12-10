@@ -1449,6 +1449,21 @@ export type Database = {
       };
       get_result_admin: { Args: { p_result_id: string }; Returns: Json };
       get_published_result: { Args: { p_result_id: string }; Returns: Json };
+      get_public_character_placements: {
+        Args: { p_character_id: string };
+        Returns: {
+          result_id: string;
+          title: string;
+          event_date: string | null;
+          published_at: string;
+          rank_from: number;
+          rank_to: number;
+          finish_stage: string | null;
+          page_slug: string | null;
+          page_title: string | null;
+          bracket_group_id: string | null;
+        }[];
+      };
       get_tournament_result_input: { Args: { p_tournament_id: string }; Returns: Json };
       create_generated_result: {
         Args: { p_tournament_id: string; p_input_revision: string; p_placements: Json };
