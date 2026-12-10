@@ -107,10 +107,8 @@ export function ResultEditor({ result, pages }: {
                             type="number" min={1} step={1} defaultValue={row.to} required />
                         </td>
                         <td className="p-2">
-                          {historical
-                            ? <Input name={`stage:${row.identity}`} aria-label={`${row.name}的止步阶段`}
-                                defaultValue={row.stage ?? ""} maxLength={80} />
-                            : row.stage ?? "—"}
+                          <Input name={`stage:${row.identity}`} aria-label={`${row.name}的止步阶段`}
+                            defaultValue={row.stage ?? ""} maxLength={80} />
                         </td>
                         {historical && (
                           <>

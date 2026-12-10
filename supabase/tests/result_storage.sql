@@ -79,4 +79,37 @@ begin
 end;
 $$;
 
+do $$
+declare
+  event jsonb := public.create_tournament_and_screening('Editable stage fixture', null, 4, false, null);
+  character uuid := gen_random_uuid();
+  candidate uuid := gen_random_uuid();
+  entry uuid;
+  board uuid;
+  rank_row jsonb;
+begin
+  insert into public.characters(id, name_zh, metadata) values
+    (character, 'Editable stage character', '{"works":[{"name":"Fixture"}],"voice_actors":[]}');
+  perform public.admit_manual_candidate(jsonb_build_object('id', candidate,
+    'contest_id', event->>'contestId', 'name', 'Editable stage character'), character, null);
+  select tournament_entry_id into strict entry from public.candidates where id = candidate;
+  insert into public.results(title, tournament_id, status, published_at)
+    values ('Editable stage fixture', (event->>'tournamentId')::uuid, 'published', now()) returning id into board;
+  insert into public.result_placements(result_id, tournament_entry_id, rank_from, rank_to, finish_stage)
+    values (board, entry, 1, 1, '冠军赛');
+  rank_row := jsonb_build_object('tournament_entry_id', entry, 'rank_from', 1, 'rank_to', 1);
+  perform public.save_result(board, 1, 'Editable stage fixture', null, null,
+    jsonb_build_array(rank_row || '{"finish_stage":"  决赛  "}'));
+  perform public.save_result(board, 2, 'Editable stage fixture', null, null, jsonb_build_array(rank_row));
+  if not exists (select 1 from public.result_placements where result_id = board and tournament_entry_id = entry
+    and finish_stage = '决赛') or public.get_published_result(board) is null then
+    raise exception 'An edited finish stage should stay visible and survive a later ranks-only save';
+  end if;
+  perform public.save_result(board, 3, 'Editable stage fixture', null, null,
+    jsonb_build_array(rank_row || '{"finish_stage":"  "}'));
+  if not exists (select 1 from public.result_placements where result_id = board and tournament_entry_id = entry
+    and finish_stage is null) then raise exception 'A submitted blank should clear the finish stage'; end if;
+end;
+$$;
+
 rollback;

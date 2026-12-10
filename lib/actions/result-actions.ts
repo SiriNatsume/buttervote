@@ -16,7 +16,7 @@ const placement = z.object({
   tournament_entry_id: z.string().uuid().nullable(),
   rank_from: rank,
   rank_to: rank,
-  finish_stage: z.string().trim().max(80),
+  finish_stage: z.string().trim().max(80).optional(),
   display_name: z.string().trim().max(160),
 }).refine(row => row.rank_to >= row.rank_from, "名次终点不能小于起点。");
 
@@ -61,7 +61,7 @@ export async function saveResultAction(form: FormData) {
     tournament_entry_id: isHistorical ? null : identity,
     rank_from: form.get(`from:${identity}`),
     rank_to: form.get(`to:${identity}`),
-    finish_stage: form.get(`stage:${identity}`) ?? "",
+    finish_stage: form.get(`stage:${identity}`) ?? undefined,
     display_name: form.get(`name:${identity}`) ?? "",
   })));
   if (!rows.success) return { ok: false, error: "请检查名次区间和明细内容。名次须为正整数。" };
