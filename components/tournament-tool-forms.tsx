@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { RotateCcw, Shuffle, Trophy } from "lucide-react";
+import { generateTournamentResultAction } from "@/lib/actions/result-actions";
 import {
   createTournamentAction,
   generateKnockoutStageAction,
@@ -47,6 +48,15 @@ type TournamentFormAction = (
     }
   | void
 >;
+
+export function GenerateTournamentResultForm({ tournamentId }: { tournamentId: string }) {
+  return (
+    <TransitionActionForm action={generateTournamentResultAction}>
+      <input type="hidden" name="tournamentId" value={tournamentId} />
+      <FormSubmitButton size="sm" variant="outline">生成最终排名</FormSubmitButton>
+    </TransitionActionForm>
+  );
+}
 
 export function CreateTournamentForm({
   groups,

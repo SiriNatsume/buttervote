@@ -44,6 +44,11 @@ declare
   source_round text;
   target_round text;
   champion uuid;
+  board_id uuid;
+  ranking_inputs jsonb;
+  placements jsonb;
+  hidden_tiebreaker uuid;
+  corrected_ranks jsonb;
 begin
   insert into public.contest_groups(id, name, love_vote_weight) values (group_id, 'Decision fixture', 3);
   result := public.create_tournament_and_screening('Decision fixture', group_id, 4, false, null);
@@ -132,7 +137,9 @@ begin
   end if;
 
   result := public.apply_tournament_stage_decision(event_id, 'preliminary_draw', null, 'test-redraw',
-    '{}', '{}', payload, jsonb_build_array(pg_temp.tournament_tally(screening_id)), null);
+    jsonb_build_object('advancers', (select jsonb_agg(jsonb_build_object('candidateId', roots[n]))
+      from generate_series(1, 17) n)),
+    '{}', payload, jsonb_build_array(pg_temp.tournament_tally(screening_id)), null);
   if (result->>'drawLogId')::uuid = screening_log_id
     or (select tournament_entry_id from public.candidates where id = roots[18]) <> screening_loser then
     raise exception 'A redraw must preserve stable Entries and create a new active decision';
@@ -198,7 +205,8 @@ begin
     raise exception 'Knockout retraction did not restore preliminary losers and tiebreaker standings';
   end if;
   perform public.apply_tournament_stage_decision(event_id, 'knockout_draw', null, 'knockout-again',
-    '{}', '{}', payload, tally, null);
+    jsonb_build_object('finalists', prelim_entries), '{}', payload, tally, null);
+  hidden_tiebreaker := poll_ids[1];
 
   for source_round, target_round in select * from (values
     ('round_of_16','quarterfinal'), ('quarterfinal','semifinal'), ('semifinal','final')
@@ -271,6 +279,68 @@ begin
     or (select count(*) from public.tournament_draw_logs where tournament_id = event_id
       and kind = 'knockout_finalization') <> 1 then
     raise exception 'Finalization must settle both matches atomically without rewriting inactive or eliminated entries';
+  end if;
+
+  -- Complete the catalog linkage before generating the final standings.
+  insert into public.characters(id, name_zh, metadata)
+  select roots[n], 'Fixture character ' || n, '{"works":[{"name":"Fixture work"}],"voice_actors":[]}'
+  from generate_series(2, 18) n;
+  update public.tournament_entries set character_id = root_candidate_id
+  where tournament_id = event_id and character_id is null;
+
+  ranking_inputs := public.get_tournament_result_input(event_id);
+  if jsonb_array_length(ranking_inputs->'snapshot'->'roster') <> 18
+    or jsonb_array_length(ranking_inputs->'snapshot'->'decisions') <> 3
+    or ranking_inputs->'snapshot'->'roster' @> jsonb_build_array(jsonb_build_object('entry_id', inactive_entry)) then
+    raise exception 'Ranking snapshot includes inactive entrants or retracted decisions';
+  end if;
+  -- Use the confirmed active roster to test persistence. The ranking formula
+  -- itself is covered by the TypeScript tests.
+  select jsonb_agg(jsonb_build_object('tournament_entry_id', e->'entry_id',
+    'rank_from', position, 'rank_to', position, 'finish_stage', 'Fixture') order by position)
+  into placements
+  from jsonb_array_elements(ranking_inputs->'snapshot'->'roster') with ordinality roster(e, position);
+  begin
+    perform public.create_generated_result(event_id, ranking_inputs->>'revision', placements - 0);
+    raise exception 'Expected omitted participant to be rejected';
+  exception when raise_exception then
+    if sqlerrm not like '榜单选手必须与海选结算确认的有效参赛名单一致%' then raise; end if;
+  end;
+  update public.tournaments set name = 'Changed since preview' where id = event_id;
+  begin
+    perform public.create_generated_result(event_id, ranking_inputs->>'revision', placements);
+    raise exception 'Expected stale generation input to be rejected';
+  exception when raise_exception then
+    if sqlerrm not like '赛事结算依据已变更%' then raise; end if;
+  end;
+  ranking_inputs := public.get_tournament_result_input(event_id);
+  board_id := public.create_generated_result(event_id, ranking_inputs->>'revision', placements);
+  if public.create_generated_result(event_id, 'old revision', '[]') <> board_id
+    or public.get_published_result(board_id) is not null
+    or (select count(*) from public.result_placements where result_id = board_id) <> 18 then
+    raise exception 'Generation must be idempotent and create an entire private draft';
+  end if;
+  update public.contests set closed_result_visibility = 'public'
+  where id in (select s.contest_id from public.tournament_stages s where s.tournament_id = event_id)
+    and id <> hidden_tiebreaker;
+  begin
+    perform public.set_result_publication(board_id, 1, true);
+    raise exception 'Expected unpublished tiebreaker to block publication';
+  exception when raise_exception then
+    if sqlerrm not like '请先公开这些场次的完整结果%' then raise; end if;
+  end;
+  if public.get_published_result(board_id) is not null then raise exception 'Failed publication leaked the draft'; end if;
+  update public.contests set closed_result_visibility = 'public' where id = hidden_tiebreaker;
+  perform public.set_result_publication(board_id, 1, true);
+  update public.contests set closed_result_visibility = 'admin_only' where id = screening_id;
+  if public.get_published_result(board_id) is null then
+    raise exception 'Withdrawing a source poll hid an already published board';
+  end if;
+  corrected_ranks := jsonb_set(jsonb_set(jsonb_set(jsonb_set(placements,
+    '{0,rank_from}', '2'), '{0,rank_to}', '2'), '{1,rank_from}', '1'), '{1,rank_to}', '1');
+  perform public.save_result(board_id, 2, 'Corrected generated board', null, null, corrected_ranks);
+  if public.get_published_result(board_id)->>'title' <> 'Corrected generated board' then
+    raise exception 'Published positions cannot be corrected after a source is hidden';
   end if;
 end;
 $$;

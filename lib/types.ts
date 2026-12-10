@@ -1449,6 +1449,11 @@ export type Database = {
       };
       get_result_admin: { Args: { p_result_id: string }; Returns: Json };
       get_published_result: { Args: { p_result_id: string }; Returns: Json };
+      get_tournament_result_input: { Args: { p_tournament_id: string }; Returns: Json };
+      create_generated_result: {
+        Args: { p_tournament_id: string; p_input_revision: string; p_placements: Json };
+        Returns: string;
+      };
     };
     Enums: Record<string, never>;
     CompositeTypes: Record<string, never>;

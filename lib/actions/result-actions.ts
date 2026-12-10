@@ -5,6 +5,7 @@ import { z } from "zod";
 import { toUserFacingError } from "@/lib/action-error";
 import { getActionAdmin } from "@/lib/auth";
 import { createRequiredServiceClient } from "@/lib/supabase/service";
+import { calculateTournamentFinalStandings } from "@/lib/tournament-final-standings";
 
 const boardTitle = z.string().trim().min(1, "请输入榜单标题。").max(160);
 const boardVersion = z.object({ id: z.string().uuid(), revision: z.coerce.number().int().positive() });
@@ -92,4 +93,35 @@ export async function setResultPublicationAction(form: FormData) {
   if (error) return { ok: false, error: toUserFacingError(error.message) };
   refreshResult(id);
   return { ok: true, message: publish === "publish" ? "榜单已发布。" : "榜单已撤回为待发布。" };
+}
+
+export async function generateTournamentResultAction(form: FormData) {
+  const admin = await getActionAdmin();
+  if (!admin.ok) return admin;
+  const id = z.string().uuid().safeParse(form.get("tournamentId"));
+  if (!id.success) return { ok: false, error: "赛事 ID 无效。" };
+
+  const db = createRequiredServiceClient();
+  const { data, error } = await db.rpc("get_tournament_result_input", { p_tournament_id: id.data });
+  if (error) return { ok: false, error: toUserFacingError(error.message) };
+  const source = z.union([
+    z.object({ resultId: z.string().uuid() }),
+    z.object({ revision: z.string(), snapshot: z.unknown() }),
+  ]).safeParse(data);
+  if (!source.success) return { ok: false, error: "读取赛事结算依据失败。" };
+  if ("resultId" in source.data) {
+    return { ok: true, message: "已打开该赛事的榜单。", redirectTo: `/admin/results/${source.data.resultId}` };
+  }
+  try {
+    const placements = calculateTournamentFinalStandings(source.data.snapshot);
+    const generated = await db.rpc("create_generated_result", {
+      p_tournament_id: id.data, p_input_revision: source.data.revision, p_placements: placements,
+    });
+    if (generated.error || !generated.data) return { ok: false, error: toUserFacingError(generated.error?.message) };
+    refreshResult(generated.data);
+    revalidatePath("/admin/tournaments");
+    return { ok: true, message: "已打开该赛事的榜单。", redirectTo: `/admin/results/${generated.data}` };
+  } catch (error) {
+    return { ok: false, error: toUserFacingError(error instanceof Error ? error.message : null) };
+  }
 }

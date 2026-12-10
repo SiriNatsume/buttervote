@@ -12,6 +12,7 @@ import {
   GenerateNextKnockoutRoundForm,
   GeneratePreliminaryForm,
   GenerateTiebreakersForm,
+  GenerateTournamentResultForm,
   RetractTournamentDrawDialog,
 } from "@/components/tournament-tool-forms";
 import { StatusBadge, VoteTypeBadge } from "@/components/contest-badges";
@@ -162,6 +163,7 @@ export default async function AdminTournamentsPage() {
     { data: tournaments },
     { data: stages },
     { data: logs },
+    { data: results, error: resultsError },
   ] = await Promise.all([
     supabase
       .from("contests")
@@ -180,7 +182,11 @@ export default async function AdminTournamentsPage() {
       .from("tournament_draw_logs")
       .select("*")
       .order("created_at", { ascending: false }),
+    fetchAllRows(() => supabase.from("results").select("id,tournament_id")
+      .not("tournament_id", "is", null).order("id")),
   ]);
+  if (resultsError) throw new Error("读取赛事最终排名失败。", { cause: resultsError });
+  const resultByTournament = new Map(results.map(result => [result.tournament_id, result.id]));
   const contestById = new Map(
     ((contests ?? []) as ContestOption[]).map((contest) => [contest.id, contest]),
   );
@@ -310,6 +316,7 @@ export default async function AdminTournamentsPage() {
               stages: preview.stages,
               contestsById: contestById,
             });
+            const resultId = resultByTournament.get(preview.tournament.id);
 
             return (
               <Card key={preview.tournament.id} className="min-w-0 overflow-hidden">
@@ -351,6 +358,15 @@ export default async function AdminTournamentsPage() {
                     </div>
                   </summary>
                   <CardContent className="min-w-0 space-y-6 overflow-x-hidden border-t border-[#EED8AA]/70 p-4 sm:p-6">
+                    {(resultId || preview.tournament.status === "completed") && (
+                      <div className="flex justify-end">
+                        {resultId ? (
+                          <Button asChild variant="outline" size="sm">
+                            <Link href={`/admin/results/${resultId}`}>打开最终排名</Link>
+                          </Button>
+                        ) : <GenerateTournamentResultForm tournamentId={preview.tournament.id} />}
+                      </div>
+                    )}
                     {preview.screeningContest ? (
                       <div className="flex min-w-0 flex-wrap justify-end gap-2">
                         <Button asChild variant="outline" size="sm">
