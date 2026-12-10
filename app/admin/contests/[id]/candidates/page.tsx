@@ -110,6 +110,7 @@ export default async function AdminContestCandidatesPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ error?: string; saved?: string; deleted?: string }>;
 }) {
+  const requestId = randomUUID();
   await requireAdmin();
   const [{ id }, query] = await Promise.all([params, searchParams]);
   const supabase = await createServerDataClient();
@@ -190,6 +191,8 @@ export default async function AdminContestCandidatesPage({
             resetOnSuccess
           >
             <input type="hidden" name="contestId" value={contest.id} />
+            <input type="hidden" name="requestId" value={requestId} />
+            <NominationCharacterFormField key={requestId} uploadPath={`candidates/${requestId}/image.jpg`} />
             <div className="space-y-2">
               <Label htmlFor="name">名称</Label>
               <Input id="name" name="name" required />
@@ -280,3 +283,5 @@ export default async function AdminContestCandidatesPage({
     </div>
   );
 }
+import { randomUUID } from "node:crypto";
+import { NominationCharacterFormField } from "@/components/nomination-character-fields";

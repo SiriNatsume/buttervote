@@ -1033,6 +1033,22 @@ export type Database = {
     Tables: Tables;
     Views: Record<string, never>;
     Functions: {
+      create_tournament_and_screening: {
+        Args: { p_name: string; p_group_id: string | null; p_max_choices: number; p_image_required: boolean; p_created_by: string };
+        Returns: Json;
+      };
+      admit_nominations: {
+        Args: { p_requests: Json; p_action: "approve" | "reject" | "direct"; p_reason?: string | null };
+        Returns: string[];
+      };
+      admit_manual_candidate: {
+        Args: { p_candidate: Json; p_character_id: string | null; p_proposal: Json; p_avatar_path?: string | null };
+        Returns: string;
+      };
+      rebind_tournament_entry: {
+        Args: { p_event_id: string; p_entry_id: string; p_character_id: string };
+        Returns: undefined;
+      };
       search_character_catalog: {
         Args: { p_query: string; p_page?: number };
         Returns: Array<Pick<Character, "id" | "name_zh" | "name_original" | "name_variants" | "avatar_path" | "metadata">>;

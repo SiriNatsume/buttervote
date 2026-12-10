@@ -5,12 +5,14 @@ import { z } from "zod";
 import { getActionUser } from "@/lib/auth";
 import { getDescriptionLimitError } from "@/lib/description-limit";
 import { nominationDraftImagePath } from "@/lib/nomination-drafts";
+import { discardUnusedAdmissionAvatar, prepareAdmissionAvatar, submitAdmission } from "@/lib/nomination-admission";
 import { canParticipateContestGroup } from "@/lib/permissions/user-groups";
 import { createServerDataClient } from "@/lib/supabase/server-data";
 import { createRequiredServiceClient } from "@/lib/supabase/service";
 import { voteMediaBucket } from "@/lib/image/vote-media-binding";
-import { readMediaRef, refKey } from "@/lib/image/vote-media";
+import { characterAvatarOwner, readMediaRef, refKey } from "@/lib/image/vote-media";
 import type { Nomination, Profile } from "@/lib/types";
+import { nominationCharacterFields, parseNominationCharacter } from "@/lib/validation/nomination-character";
 
 const nominationSchema = z.object({
   contestId: z.string().uuid(),
@@ -193,6 +195,18 @@ export async function createNominationAction(formData: FormData): Promise<
     };
   }
 
+  const selection = parseNominationCharacter(formData.get("characterSelection"));
+  if (!selection.success) return { ok: false, error: "角色关联或外部条目无效。" };
+  const characterFields = nominationCharacterFields(selection.data);
+  const service = createRequiredServiceClient();
+  let defaultAvatar: string | null = null;
+  if (characterFields.selected_character_id) {
+    const { data, error } = await service.from("characters").select("avatar_path")
+      .eq("id", characterFields.selected_character_id).maybeSingle();
+    if (error || !data) return { ok: false, error: "找不到所选本站角色。" };
+    defaultAvatar = data.avatar_path;
+  }
+
   const supabase = await createServerDataClient();
   const { data: contest } = await supabase
     .from("contests")
@@ -231,27 +245,6 @@ export async function createNominationAction(formData: FormData): Promise<
   async function completeCreation(nomination: Nomination) {
     if (nomination.status === "draft") {
       return { ok: false as const, error: "这条提名尚未完成，请在我的提名中继续编辑。" };
-    }
-    if (nomination.status === "approved") {
-      const { data: candidate, error: lookupError } = await supabase
-        .from("candidates").select("id").eq("nomination_id", nomination.id).maybeSingle();
-      if (lookupError) return { ok: false as const, error: lookupError.message };
-      if (!candidate) {
-        const { error: candidateError } = await supabase.from("candidates").insert({
-          contest_id: nomination.contest_id,
-          nomination_id: nomination.id,
-          name: nomination.name,
-          description: nomination.description,
-          nominator_display_name: nomination.nominator_display_name,
-          image_path: nomination.image_path,
-          image_width: nomination.image_width,
-          image_height: nomination.image_height,
-          image_size: nomination.image_size,
-        });
-        if (candidateError && candidateError.code !== "23505") {
-          return { ok: false as const, error: candidateError.message };
-        }
-      }
     }
     revalidatePath(`/contests/${nomination.contest_id}`);
     revalidatePath(`/contests/${nomination.contest_id}/nominate`);
@@ -300,7 +293,7 @@ export async function createNominationAction(formData: FormData): Promise<
     }
   }
 
-  const requiresImage = contest.nomination_image_required === true;
+  const requiresImage = contest.nomination_image_required === true && !defaultAvatar;
   const hasImage = Boolean(formData.get("imagePath"));
   let attachedImage:
     | { imageMeta: ImageMeta; temporaryPath: string; finalPath: string }
@@ -335,36 +328,37 @@ export async function createNominationAction(formData: FormData): Promise<
     attachedImage = preparedImage;
   }
 
-  const nominationStatus = isAdminNomination ? "approved" : "pending";
-  const { data: nomination, error } = await supabase
-    .from("nominations")
-    .insert({
-      ...(parsed.data.nominationId
-        ? { id: parsed.data.nominationId }
-        : {}),
-      contest_id: parsed.data.contestId,
-      submitter_id: user.id,
-      name: parsed.data.name,
-      description: parsed.data.description ?? null,
-      nominator_display_name: parsed.data.nominator_display_name ?? null,
-      status: nominationStatus,
-      ...(attachedImage
-        ? {
-            image_path: attachedImage.imageMeta.imagePath,
-            image_width: attachedImage.imageMeta.imageWidth,
-            image_height: attachedImage.imageMeta.imageHeight,
-            image_size: attachedImage.imageMeta.imageSize,
-          }
-        : {}),
-    })
-    .select("*")
-    .single();
+  const nominationId = parsed.data.nominationId ?? crypto.randomUUID();
+  const initial = {
+    id: nominationId,
+    contest_id: parsed.data.contestId,
+    submitter_id: user.id,
+    name: parsed.data.name,
+    description: parsed.data.description ?? null,
+    nominator_display_name: parsed.data.nominator_display_name ?? null,
+    ...characterFields,
+    image_path: attachedImage?.imageMeta.imagePath ?? defaultAvatar,
+    image_width: attachedImage?.imageMeta.imageWidth ?? null,
+    image_height: attachedImage?.imageMeta.imageHeight ?? null,
+    image_size: attachedImage?.imageMeta.imageSize ?? null,
+  };
+  const avatarPath = isAdminNomination && !initial.selected_character_id && initial.proposed_character?.works.length
+    ? await prepareAdmissionAvatar(nominationId, initial.image_path)
+    : null;
+  const approval = isAdminNomination ? await submitAdmission({
+    p_requests: [{ id: nominationId, create: initial, avatar_path: avatarPath }],
+    p_action: "direct",
+  }) : null;
+  await discardUnusedAdmissionAvatar(nominationId, avatarPath);
+  const { data: nomination, error } = approval
+    ? approval.error ? { data: null, error: approval.error }
+      : await supabase.from("nominations").select("*").eq("id", nominationId).single()
+    : await supabase.from("nominations").insert({ ...initial, status: "pending" }).select("*").single();
 
   if (error || !nomination) {
     // A concurrent retry or a lost response may have already created the row.
-    const { data: existing, error: lookupError } = parsed.data.nominationId
-      ? await supabase.from("nominations").select("*").eq("id", parsed.data.nominationId).maybeSingle()
-      : { data: null, error: null };
+    const { data: existing, error: lookupError } = await supabase
+      .from("nominations").select("*").eq("id", nominationId).maybeSingle();
     if (existing?.submitter_id === user.id && existing.contest_id === contest.id) {
       return completeCreation(existing);
     }
@@ -372,7 +366,9 @@ export async function createNominationAction(formData: FormData): Promise<
       await removeStorageObjects([attachedImage.finalPath]);
     }
 
-    return { ok: false, error: error?.message ?? "提交提名失败，请稍后再试。" };
+    return { ok: false, error: error?.code === "23505"
+      ? "角色已在本届录取，或外部条目已绑定其他角色。"
+      : error?.message ?? "提交提名失败，请稍后再试。" };
   }
 
   const result = await completeCreation(nomination);
@@ -629,7 +625,7 @@ export async function updateMyNomination(formData: FormData) {
   const supabase = await createServerDataClient();
   const { data: nomination, error: nominationError } = await supabase
     .from("nominations")
-    .select("id,contest_id,submitter_id,status,image_path")
+    .select("id,contest_id,submitter_id,status,image_path,updated_at")
     .eq("id", parsed.data.nominationId)
     .maybeSingle();
 
@@ -668,11 +664,25 @@ export async function updateMyNomination(formData: FormData) {
     return { ok: false, error: descriptionLimitError };
   }
 
+  const selection = parseNominationCharacter(formData.get("characterSelection"));
+  if (!selection.success) return { ok: false, error: "角色关联或外部条目无效。" };
+  const characterFields = formData.has("characterSelection") ? nominationCharacterFields(selection.data) : null;
+  let imagePath = nomination.image_path;
+  if (characterFields && (!imagePath || characterAvatarOwner(imagePath))) {
+    imagePath = null;
+    if (characterFields.selected_character_id) {
+      const { data, error } = await createRequiredServiceClient()
+        .from("characters").select("avatar_path").eq("id", characterFields.selected_character_id).maybeSingle();
+      if (error || !data) return { ok: false, error: "找不到所选本站角色。" };
+      imagePath = data.avatar_path;
+    }
+  }
+
   const nextStatus =
-    contest.nomination_image_required === true && !nomination.image_path
+    contest.nomination_image_required === true && !imagePath
       ? "draft"
       : "pending";
-  const { error } = await supabase
+  const { data: updated, error } = await supabase
     .from("nominations")
     .update({
       name: parsed.data.name,
@@ -681,20 +691,27 @@ export async function updateMyNomination(formData: FormData) {
       status: nextStatus,
       rejection_reason: null,
       rejected_at: null,
+      ...characterFields,
+      ...(imagePath !== nomination.image_path ? { image_path: imagePath, image_width: null, image_height: null, image_size: null } : {}),
     })
     .eq("id", nomination.id)
     .eq("submitter_id", user.id)
-    .in("status", ["draft", "pending", "rejected"]);
+    .eq("updated_at", nomination.updated_at)
+    .in("status", ["draft", "pending", "rejected"])
+    .select("id")
+    .maybeSingle();
 
   if (error) {
     return { ok: false, error: error.message };
   }
+  if (!updated) return { ok: false, error: "提名已被修改或审核，请刷新后再试。" };
 
   revalidatePath("/me/nominations");
   revalidatePath(`/contests/${nomination.contest_id}`);
   revalidatePath(`/contests/${nomination.contest_id}/nominate`);
   revalidatePath(`/contests/${nomination.contest_id}/my-nominations`);
   revalidatePath("/admin");
+  revalidatePath("/admin/tournaments");
   return {
     ok: true,
     message:

@@ -10,7 +10,7 @@ import {
   generatePreliminaryTiebreakersAction,
   retractTournamentDrawAction,
 } from "@/lib/actions/tournament-actions";
-import type { Contest, ContestGroup } from "@/lib/types";
+import type { ContestGroup } from "@/lib/types";
 import { FormStatusFieldset } from "@/components/form-status-fieldset";
 import { FormSubmitButton } from "@/components/form-submit-button";
 import { TransitionActionForm } from "@/components/transition-action-form";
@@ -49,9 +49,9 @@ type TournamentFormAction = (
 >;
 
 export function CreateTournamentForm({
-  contests,
+  groups,
 }: {
-  contests: Array<Pick<Contest, "id" | "title" | "status">>;
+  groups: Array<Pick<ContestGroup, "id" | "name">>;
 }) {
   return (
     <TransitionActionForm
@@ -67,32 +67,39 @@ export function CreateTournamentForm({
             id="tournament-name"
             name="name"
             required
-            maxLength={160}
+            maxLength={157}
             placeholder="Butter Vote 年度赛"
           />
         </div>
         <div className="space-y-2">
-          <Label>海选活动</Label>
-          <Select name="screeningContestId" disabled={contests.length === 0}>
-            <SelectTrigger>
-              <SelectValue placeholder="选择一个多选海选活动" />
+          <Label htmlFor="screening-group">海选所属活动组</Label>
+          <Select name="groupId" defaultValue="none">
+            <SelectTrigger id="screening-group">
+              <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {contests.map((contest) => (
-                <SelectItem key={contest.id} value={contest.id}>
-                  {contest.title}（{contest.status}）
+              <SelectItem value="none">无</SelectItem>
+              {groups.map((group) => (
+                <SelectItem key={group.id} value={group.id}>
+                  {group.name}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
         </div>
+        <div className="space-y-2">
+          <Label htmlFor="screening-max-choices">每张海选选票的最多选择数</Label>
+          <Input id="screening-max-choices" name="maxChoices" type="number" min={1} defaultValue={4} required />
+        </div>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" name="imageRequired" /> 提名须附图片
+        </label>
         <FormSubmitButton
           className="w-full sm:w-auto"
-          disabled={contests.length === 0}
           loadingText="创建中..."
         >
           <Trophy className="size-4" />
-          创建赛事
+          创建赛事与海选
         </FormSubmitButton>
       </FormStatusFieldset>
     </TransitionActionForm>

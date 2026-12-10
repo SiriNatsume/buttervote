@@ -56,6 +56,8 @@ export type ImageCropUploadProps = {
   onBusyChange?: (busy: boolean) => void;
   characterSearchQuery?: string;
   onCharacterSelected?: (item: CharacterSearchItem) => void;
+  hideExternalSearch?: boolean;
+  externalCharacter?: CharacterSearchItem;
 };
 
 const modeConfig: Record<
@@ -109,6 +111,8 @@ export function ImageCropUpload({
   onBusyChange,
   characterSearchQuery,
   onCharacterSelected,
+  hideExternalSearch = false,
+  externalCharacter,
 }: ImageCropUploadProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const config = modeConfig[mode];
@@ -311,7 +315,12 @@ export function ImageCropUpload({
           <UploadCloud className="size-4" />
           {previewUrl ? "替换图片" : config.label}
         </LoadingButton>
-        {mode === "candidate-image" ? (
+        {externalCharacter ? (
+          <Button type="button" variant="outline" size="sm" disabled={disabled || isUploading}
+            onClick={() => void handleCharacterSelect(externalCharacter).catch(cause => {
+              setError(cause instanceof Error ? cause.message : "角色图片加载失败。");
+            })}>使用来源图片</Button>
+        ) : mode === "candidate-image" && !hideExternalSearch ? (
           <Button type="button" variant="outline" size="sm" className="w-full min-w-0 gap-1 px-1" disabled={disabled || isUploading}
             onClick={() => setSearchOpen(true)}>
             <Search className="size-4" />搜索角色

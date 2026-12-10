@@ -252,9 +252,6 @@ export default async function AdminTournamentsPage() {
       }
     }),
   );
-  const contestOptions = ((contests ?? []) as ContestOption[]).filter(
-    (contest) => contest.vote_type === "multiple",
-  );
   const groupOptions = (groups ?? []) as Array<Pick<ContestGroup, "id" | "name">>;
 
   return (
@@ -276,10 +273,10 @@ export default async function AdminTournamentsPage() {
 
       <Card className="mb-8">
         <CardHeader>
-          <CardTitle>创建赛事</CardTitle>
+          <CardTitle>创建赛事与海选</CardTitle>
         </CardHeader>
         <CardContent>
-          <CreateTournamentForm contests={contestOptions} />
+          <CreateTournamentForm groups={groupOptions} />
         </CardContent>
       </Card>
 
@@ -355,7 +352,13 @@ export default async function AdminTournamentsPage() {
                   </summary>
                   <CardContent className="min-w-0 space-y-6 overflow-x-hidden border-t border-[#EED8AA]/70 p-4 sm:p-6">
                     {preview.screeningContest ? (
-                      <div className="flex min-w-0 justify-end">
+                      <div className="flex min-w-0 flex-wrap justify-end gap-2">
+                        <Button asChild variant="outline" size="sm">
+                          <Link href={`/admin/tournaments/${preview.tournament.id}/entries`}>参赛名单</Link>
+                        </Button>
+                        <Button asChild variant="outline" size="sm">
+                          <Link href={`/admin/contests/${preview.screeningContest.id}/edit`}>海选设置</Link>
+                        </Button>
                         <Button asChild variant="outline" size="sm">
                           <Link
                             href={`/contests/${preview.screeningContest.id}/results`}

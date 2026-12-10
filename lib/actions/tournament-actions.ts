@@ -97,8 +97,9 @@ type KnockoutMatchResolutionPayload = {
 type TiebreakerTieKind = "group_first" | "advancement";
 
 const createTournamentSchema = z.object({
-  name: z.string().trim().min(1, "赛事名称不能为空").max(160),
-  screeningContestId: z.string().uuid("请选择海选活动"),
+  name: z.string().trim().min(1, "赛事名称不能为空").max(157, "赛事名称最多 157 字。"),
+  groupId: z.string().uuid().nullable(),
+  maxChoices: z.coerce.number().int().min(1, "海选至少允许选择一人。"),
 });
 
 const generatePreliminarySchema = z.object({
@@ -1016,7 +1017,8 @@ export async function createTournamentAction(
 
   const parsed = createTournamentSchema.safeParse({
     name: formData.get("name"),
-    screeningContestId: formData.get("screeningContestId"),
+    groupId: optionalUuidFromForm(formData.get("groupId")),
+    maxChoices: formData.get("maxChoices"),
   });
 
   if (!parsed.success) {
@@ -1026,19 +1028,12 @@ export async function createTournamentAction(
   try {
     const supabase = createRequiredServiceClient();
     const { data, error } = await supabase.rpc(
-      "create_tournament_with_screening_stage_atomic",
+      "create_tournament_and_screening",
       {
         p_name: parsed.data.name,
-        p_screening_contest_id: parsed.data.screeningContestId,
-        p_config: {
-          format: "butter_vote_tournament_v1",
-          stages: {
-            screening: { durationHours: 72, advancerLimit: 48 },
-            preliminary: { durationHours: 72, maxChoices: 4 },
-            tiebreaker: { durationHours: 24, maxChoices: 1 },
-            knockout: { durationHours: 48, maxChoices: 1 },
-          },
-        } satisfies Json,
+        p_group_id: parsed.data.groupId,
+        p_max_choices: parsed.data.maxChoices,
+        p_image_required: formData.get("imageRequired") === "on",
         p_created_by: adminResult.profile.id,
       },
     );
@@ -1050,9 +1045,9 @@ export async function createTournamentAction(
     const tournamentId = isRecord(data) ? data.tournamentId : null;
     revalidatePath("/admin");
     revalidatePath("/admin/tournaments");
-    revalidatePath(`/contests/${parsed.data.screeningContestId}/results`);
+    if (parsed.data.groupId) revalidatePath(`/groups/${parsed.data.groupId}`);
 
-    return actionSuccess("赛事已创建", {
+    return actionSuccess("赛事与海选已创建", {
       redirectTo:
         typeof tournamentId === "string"
           ? `/admin/tournaments?tournament=${tournamentId}`

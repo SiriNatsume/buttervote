@@ -18,11 +18,12 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 export function CharacterSearchDialog({
-  onClose, initialQuery = "", onSelect,
+  onClose, initialQuery = "", onSelect, forNomination = false,
 }: {
   onClose: () => void;
   initialQuery?: string;
   onSelect: (item: CharacterSearchItem) => Promise<void>;
+  forNomination?: boolean;
 }) {
   const inputId = useId();
   const [query, setQuery] = useState(initialQuery.slice(0, 100));
@@ -55,7 +56,19 @@ export function CharacterSearchDialog({
     setError(null);
     if (nextPage === 1) setResult(null);
     try {
-      const data = await searchCharacterImages(keyword, nextSource, nextPage, controller.signal);
+      let data = await searchCharacterImages(keyword, nextSource, nextPage, controller.signal);
+      if (forNomination && data.items.length) {
+        const response = await fetch("/api/characters/catalog/external-matches", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(data.items.map(item => ({ provider: item.source, external_id: item.id }))),
+          signal: controller.signal,
+        });
+        if (!response.ok) throw new Error("无法核对本站角色，请稍后重试。");
+        const refs: Array<{ provider: string; external_id: string }> = await response.json();
+        const linked = new Set(refs.map(ref => `${ref.provider}:${ref.external_id}`));
+        data = { ...data, items: data.items.filter(item => !linked.has(`${item.source}:${item.id}`)) };
+      }
       if (controller.signal.aborted) return;
       setResult((previous) => {
         if (nextPage === 1 || !previous) return data;
@@ -96,8 +109,8 @@ export function CharacterSearchDialog({
     <Dialog open onOpenChange={(nextOpen) => { if (!nextOpen && !selecting) onClose(); }}>
       <DialogContent className="max-w-3xl" onCloseAutoFocus={(event) => { if (selecting) event.preventDefault(); }}>
         <DialogHeader>
-          <DialogTitle>搜索角色图片</DialogTitle>
-          <DialogDescription>搜索角色名，选择图片后裁剪使用。</DialogDescription>
+          <DialogTitle>{forNomination ? "搜索外部角色" : "搜索角色图片"}</DialogTitle>
+          <DialogDescription>{forNomination ? "已收录的条目可在本站角色中选择。" : "搜索角色名，选择图片后裁剪使用。"}</DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
           <Label htmlFor={inputId}>角色名</Label>

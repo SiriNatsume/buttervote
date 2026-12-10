@@ -1,6 +1,7 @@
 "use client";
 
 import { VoteImage } from "@/components/vote-image";
+import Link from "next/link";
 import { useState, useTransition } from "react";
 import { Check, ImageIcon, X } from "lucide-react";
 import { toast } from "sonner";
@@ -10,7 +11,7 @@ import {
 } from "@/lib/actions/admin-actions";
 import { toUserFacingError } from "@/lib/action-error";
 import { getPublicImageUrl } from "@/lib/image/image-url";
-import type { Nomination } from "@/lib/types";
+import type { Json, Nomination } from "@/lib/types";
 import { getProfileDisplayName } from "@/lib/qq-profile-display";
 import { LoadingButton } from "@/components/loading-button";
 import { Badge } from "@/components/ui/badge";
@@ -24,6 +25,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
+import { SiteCharacterPicker } from "@/components/nomination-character-fields";
+import { readNominationCharacter, type NominationCharacterSelection } from "@/lib/validation/nomination-character";
 import {
   Table,
   TableBody,
@@ -34,6 +37,8 @@ import {
 } from "@/components/ui/table";
 
 type ReviewNomination = Nomination & {
+  selected_character_id: string | null;
+  proposed_character: Json;
   contests?: {
     title: string;
   } | null;
@@ -95,6 +100,12 @@ export function NominationReviewTable({
   const [singleRejectTarget, setSingleRejectTarget] =
     useState<ReviewNomination | null>(null);
   const [singleRejectReason, setSingleRejectReason] = useState("");
+  const [approveTarget, setApproveTarget] = useState<ReviewNomination | null>(null);
+  const [approveWorks, setApproveWorks] = useState("");
+  const [approveCharacter, setApproveCharacter] = useState<Extract<NominationCharacterSelection, { kind: "existing" }>>();
+  const [chooseCharacter, setChooseCharacter] = useState(false);
+  const [discardRefs, setDiscardRefs] = useState(false);
+  const activeProposal = approveTarget ? readNominationCharacter(approveTarget) : null;
   const [isBatchPending, setIsBatchPending] = useState(false);
   const [, startTransition] = useTransition();
 
@@ -126,8 +137,21 @@ export function NominationReviewTable({
     }
 
     const formData = new FormData();
+    const current = rows.find(row => row.id === nominationId);
+    const nomination = reviewAction === "approve" && approveTarget?.id === nominationId
+      ? approveTarget
+      : reviewAction === "reject" && singleRejectTarget?.id === nominationId
+        ? singleRejectTarget
+        : current;
+    if (!nomination) return;
     formData.set("nominationId", nominationId);
     formData.set("reviewAction", reviewAction);
+    formData.set("version", nomination.updated_at);
+    if (reviewAction === "approve" && approveTarget?.id === nominationId) {
+      formData.set("works", approveWorks);
+      if (approveCharacter) formData.set("characterId", approveCharacter.id);
+      if (discardRefs) formData.set("discardRefs", "on");
+    }
     if (reviewAction === "reject" && rejectionReason?.trim()) {
       formData.set("rejectionReason", rejectionReason.trim());
     }
@@ -142,9 +166,9 @@ export function NominationReviewTable({
           return;
         }
 
-        const reviewed = rows.find((row) => row.id === nominationId);
-        if (reviewed) setReviewedVersions((current) => ({ ...current, [reviewed.id]: reviewed.updated_at }));
+        setReviewedVersions((current) => ({ ...current, [nomination.id]: nomination.updated_at }));
         setSingleRejectTarget(null);
+        setApproveTarget(null);
         setSingleRejectReason("");
         toast.success(result.message ?? "审核已更新");
       } catch (error) {
@@ -157,6 +181,14 @@ export function NominationReviewTable({
         setPendingReview(null);
       }
     });
+  }
+
+  function openApproval(nomination: ReviewNomination) {
+    const selection = readNominationCharacter(nomination);
+    setApproveWorks(selection?.kind === "new" ? selection.works.map(work => work.name).join("\n") : "");
+    setApproveCharacter(undefined);
+    setDiscardRefs(false);
+    setApproveTarget(nomination);
   }
 
   function handleBatchReview(
@@ -176,7 +208,7 @@ export function NominationReviewTable({
     startTransition(async () => {
       try {
         const result = await batchReviewNominations({
-          nominationIds: selectedIds,
+          requests: selectedIds.map(id => ({ id, updated_at: selectedVersions[id] })),
           action: reviewAction,
           rejectionReason: reviewAction === "reject" ? rejectionReason?.trim() : undefined,
         });
@@ -325,7 +357,7 @@ export function NominationReviewTable({
                   disabled={isBatchPending || Boolean(pendingReview)}
                   loading={isApproving}
                   loadingText="保存中..."
-                  onClick={() => handleReview(nomination.id, "approve")}
+                  onClick={() => openApproval(nomination)}
                 >
                   <Check className="size-4" />
                   通过
@@ -431,7 +463,7 @@ export function NominationReviewTable({
                         disabled={isBatchPending || Boolean(pendingReview)}
                         loading={isApproving}
                         loadingText="保存中..."
-                        onClick={() => handleReview(nomination.id, "approve")}
+                        onClick={() => openApproval(nomination)}
                       >
                         <Check className="size-4" />
                         通过
@@ -456,6 +488,44 @@ export function NominationReviewTable({
           </TableBody>
         </Table>
       </div>
+      <Dialog open={approveTarget !== null && !chooseCharacter} onOpenChange={open => {
+        if (!open && !pendingReview && !chooseCharacter) setApproveTarget(null);
+      }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>通过提名</DialogTitle>
+            <DialogDescription>{approveTarget?.name}</DialogDescription>
+          </DialogHeader>
+          {approveTarget?.selected_character_id
+            ? <Link className="text-sm underline" href={`/admin/characters/${approveTarget.selected_character_id}`}>查看已选角色档案</Link>
+            : <p className="text-sm text-muted-foreground">以审核确认的来源复用已有角色，或为新角色建立档案。</p>}
+          {activeProposal?.kind === "new" && activeProposal.refs.length > 0 && (
+            <ul className="space-y-1 text-sm text-muted-foreground">
+              {activeProposal.refs.map(ref => <li key={`${ref.provider}:${ref.external_id}`}>
+                {ref.provider} · {ref.external_id}
+              </li>)}
+            </ul>
+          )}
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="button" variant="outline" onClick={() => setChooseCharacter(true)}>绑定已有角色</Button>
+            {approveCharacter && <span className="text-sm">{approveCharacter.name}</span>}
+          </div>
+          {approveCharacter && activeProposal?.kind === "new" && activeProposal.refs.length > 0 && (
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={discardRefs} onChange={event => setDiscardRefs(event.target.checked)} />
+              清除这次提名提供的外部引用
+            </label>
+          )}
+          <label className="space-y-1 text-sm">
+            <span>新角色所属作品（每行一个）</span>
+            <Textarea value={approveWorks} onChange={event => setApproveWorks(event.target.value)} />
+          </label>
+          <LoadingButton type="button" loading={pendingReview !== null}
+            onClick={() => approveTarget && handleReview(approveTarget.id, "approve")}>确认通过</LoadingButton>
+        </DialogContent>
+      </Dialog>
+      {chooseCharacter && approveTarget && <SiteCharacterPicker initialQuery={approveTarget.name}
+        onClose={() => setChooseCharacter(false)} onSelect={setApproveCharacter} />}
       <Dialog
         open={batchAction !== null}
         onOpenChange={(open) => {

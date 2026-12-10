@@ -37,7 +37,7 @@ export default async function AdminPage({
   let backwards = Boolean(cursor && query.reviewBefore);
   const loadReviewRows = (position: ReviewCursor | null, reverse: boolean) => {
     let request = supabase.from("nominations").select(
-      "id,contest_id,submitter_id,name,description,status,image_path,image_width,image_height,image_size,nominator_display_name,nominator_note,rejection_reason,rejected_at,created_at,updated_at,contests!inner(title,archived_at)",
+      "id,contest_id,submitter_id,name,description,status,image_path,image_width,image_height,image_size,nominator_display_name,nominator_note,rejection_reason,rejected_at,created_at,updated_at,selected_character_id,proposed_character,contests!inner(title,archived_at)",
     ).eq("status", "pending").is("contests.archived_at", null);
     if (position) {
       request = (reverse ? request.lte("created_at", position.created_at) : request.gte("created_at", position.created_at))

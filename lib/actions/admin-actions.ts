@@ -12,11 +12,13 @@ import {
   scheduledTransitionTargets,
 } from "@/lib/contest-rules";
 import { getDescriptionLimitError } from "@/lib/description-limit";
+import { discardUnusedAdmissionAvatar, prepareAdmissionAvatar, submitAdmission } from "@/lib/nomination-admission";
 import { createServerDataClient } from "@/lib/supabase/server-data";
 import { createRequiredServiceClient } from "@/lib/supabase/service";
 import { siteNavigationFormSchema } from "@/lib/validation/site-navigation";
 import { getSiteNavigationSettings } from "@/lib/site-navigation";
 import { updateNavigationTargets } from "@/lib/page-navigation";
+import { nominationCharacterFields, parseNominationCharacter } from "@/lib/validation/nomination-character";
 import type {
   ContestStatus,
   HomepageBracketValue,
@@ -50,12 +52,17 @@ const statusSchema = z.object({
 
 const reviewSchema = z.object({
   nominationId: z.string().uuid(),
+  version: z.string().datetime({ offset: true }),
+  characterId: z.string().uuid().optional(),
+  discardRefs: z.boolean().optional(),
+  works: z.array(z.string().max(300)).max(30).optional(),
   reviewAction: z.enum(["approve", "reject"]),
   rejectionReason: z.string().trim().max(500, "拒绝理由最多 500 字").optional(),
 });
 
 const batchReviewSchema = z.object({
-  nominationIds: z.array(z.string().uuid()).min(1, "请至少选择一条提名"),
+  requests: z.array(z.object({ id: z.string().uuid(), updated_at: z.string().datetime({ offset: true }) }))
+    .min(1, "请至少选择一条提名"),
   action: z.enum(["approve", "reject"]),
   rejectionReason: z.string().trim().max(500, "拒绝理由最多 500 字").optional(),
 });
@@ -880,13 +887,39 @@ export async function createCandidateByAdmin(formData: FormData) {
     return actionFailure(descriptionLimitError);
   }
 
-  const { error } = await supabase.from("candidates").insert({
-    contest_id: parsed.data.contestId,
-    name: parsed.data.name,
-    description: parsed.data.description ?? null,
-    nominator_display_name: parsed.data.nominator_display_name ?? null,
-    is_active: true,
+  const id = z.string().uuid().safeParse(formData.get("requestId"));
+  const identity = parseNominationCharacter(formData.get("characterSelection"));
+  if (!id.success || !identity.success) return actionFailure("候选项请求或角色关联无效。");
+  const selection = nominationCharacterFields(identity.data);
+  const image = formData.get("imagePath") ? imageMetaSchema.safeParse({
+    imagePath: formData.get("imagePath"),
+    imageWidth: Number(formData.get("imageWidth")),
+    imageHeight: Number(formData.get("imageHeight")),
+    imageSize: Number(formData.get("imageSize")),
+  }) : null;
+  if (image && (!image.success || !candidateImagePathPattern(id.data).test(image.data.imagePath))) {
+    return actionFailure("候选项图片无效。");
+  }
+  const imagePath = image?.data?.imagePath ?? null;
+  const avatarPath = !selection.selected_character_id && selection.proposed_character?.works.length
+    ? await prepareAdmissionAvatar(id.data, imagePath) : null;
+  const { error } = await createRequiredServiceClient().rpc("admit_manual_candidate", {
+    p_candidate: {
+      id: id.data,
+      contest_id: parsed.data.contestId,
+      name: parsed.data.name,
+      description: parsed.data.description ?? null,
+      nominator_display_name: parsed.data.nominator_display_name ?? null,
+      image_path: imagePath,
+      image_width: image?.data?.imageWidth,
+      image_height: image?.data?.imageHeight,
+      image_size: image?.data?.imageSize,
+    },
+    p_character_id: selection.selected_character_id,
+    p_proposal: selection.proposed_character,
+    p_avatar_path: avatarPath,
   });
+  await discardUnusedAdmissionAvatar(id.data, avatarPath);
 
   if (error) {
     return actionFailure(error.message);
@@ -894,6 +927,22 @@ export async function createCandidateByAdmin(formData: FormData) {
 
   revalidateContest(parsed.data.contestId);
   return actionSuccess("候选项已添加");
+}
+
+export async function rebindTournamentEntry(formData: FormData) {
+  const admin = await getActionAdmin();
+  if (!admin.ok) return actionFailure(admin.error);
+  const parsed = z.object({ event: z.string().uuid(), entry: z.string().uuid(), character: z.string().uuid() }).safeParse({
+    event: formData.get("event"), entry: formData.get("entry"), character: formData.get("character"),
+  });
+  if (!parsed.success) return actionFailure("请选择要绑定的本站角色。");
+  const { event, entry, character } = parsed.data;
+  const { error } = await createRequiredServiceClient().rpc("rebind_tournament_entry", {
+    p_event_id: event, p_entry_id: entry, p_character_id: character,
+  });
+  if (error) return actionFailure(error.code === "23505" ? "该角色已经在本届赛事录取。" : error.message);
+  revalidatePath(`/admin/tournaments/${event}/entries`);
+  return actionSuccess("参赛记录已更新。");
 }
 
 export async function updateCandidateByAdmin(formData: FormData) {
@@ -1357,237 +1406,73 @@ export async function batchUpdateGroupContestVotingSettings(input: unknown) {
   });
 }
 
-export async function reviewNominationAction(formData: FormData) {
-  const adminResult = await getActionAdmin();
-  if (!adminResult.ok) {
-    return actionFailure(adminResult.error);
+async function submitNominationReview(
+  requests: { id: string; updated_at: string; character_id?: string; proposal?: { works: { name: string }[]; refs?: [] } }[],
+  action: "approve" | "reject",
+  reason?: string,
+) {
+  const nominations = action === "approve"
+    ? await createRequiredServiceClient().from("nominations").select("id,image_path,selected_character_id")
+      .in("id", requests.map(request => request.id)) : null;
+  if (nominations?.error) return actionFailure("无法读取提名资料。");
+  const byId = new Map(nominations?.data?.map(row => [row.id, row]));
+  const approvals = await Promise.all(requests.map(async request => {
+    const nomination = byId.get(request.id);
+    const avatar_path = nomination && !nomination.selected_character_id && !request.character_id
+      ? await prepareAdmissionAvatar(request.id, nomination.image_path) : null;
+    return { ...request, avatar_path };
+  }));
+  const { data, error } = await submitAdmission({
+    p_requests: approvals,
+    p_action: action,
+    p_reason: reason ?? null,
+  });
+  await Promise.all(approvals.map(request => discardUnusedAdmissionAvatar(request.id, request.avatar_path)));
+  if (error) {
+    return actionFailure(error.code === "23505"
+      ? "角色已在本届录取，或外部条目已绑定其他角色。"
+      : friendlyReviewWriteError(error));
   }
+  revalidatePath("/admin");
+  revalidatePath("/admin/tournaments");
+  revalidatePath("/me/nominations");
+  for (const contestId of new Set(data)) revalidateContest(contestId);
+  const count = requests.length;
+  return actionSuccess(action === "approve" ? `已通过 ${count} 条提名` : `已拒绝 ${count} 条提名`, { count });
+}
+
+export async function reviewNominationAction(formData: FormData) {
+  const admin = await getActionAdmin();
+  if (!admin.ok) return actionFailure(admin.error);
   const parsed = reviewSchema.safeParse({
     nominationId: formData.get("nominationId"),
     reviewAction: formData.get("reviewAction"),
     rejectionReason: optionalTrimmedText(formData.get("rejectionReason")),
+    version: formData.get("version"),
+    characterId: formData.get("characterId") || undefined,
+    discardRefs: formData.get("discardRefs") === "on",
+    works: formData.has("works")
+      ? String(formData.get("works") ?? "").split(/\r?\n/).map(value => value.trim()).filter(Boolean)
+      : undefined,
   });
-
-  if (!parsed.success) {
-    return actionFailure("审核请求无效。");
-  }
-
-  const supabase = await createServerDataClient();
-  const { data: nomination, error: nominationError } = await supabase
-    .from("nominations")
-    .select("id,contest_id,submitter_id,name,description,status,image_path")
-    .eq("id", parsed.data.nominationId)
-    .maybeSingle();
-
-  if (nominationError || !nomination) {
-    return actionFailure(nominationError?.message ?? "提名不存在。");
-  }
-
-  if (nomination.status !== "pending") {
-    return actionFailure("该提名已经处理过。");
-  }
-
-  if (parsed.data.reviewAction === "approve") {
-    const { data: contestForReview } = await supabase
-      .from("contests")
-      .select("candidate_description_max_length,nomination_image_required,archived_at")
-      .eq("id", nomination.contest_id)
-      .maybeSingle();
-
-    if (!contestForReview || contestForReview.archived_at) {
-      return actionFailure("活动不存在或已归档。");
-    }
-
-    if (contestForReview?.nomination_image_required === true && !nomination.image_path) {
-      return actionFailure("该活动要求提名图片，请先补充图片后再通过。");
-    }
-
-    const descriptionLimitError = getDescriptionLimitError(
-      nomination.description ?? undefined,
-      contestForReview?.candidate_description_max_length ?? null,
-    );
-
-    if (descriptionLimitError) {
-      return actionFailure(descriptionLimitError);
-    }
-
-    const { error: reviewError } = await supabase.rpc(
-      "review_nominations_atomic",
-      {
-        p_nomination_ids: [nomination.id],
-        p_action: "approve",
-      },
-    );
-
-    if (reviewError) {
-      return actionFailure(friendlyReviewWriteError(reviewError));
-    }
-
-    await supabase
-      .from("nominations")
-      .update({ rejection_reason: null, rejected_at: null })
-      .eq("id", nomination.id);
-  } else {
-    const { data: rejectedNomination, error: reviewError } = await supabase
-      .from("nominations")
-      .update({
-        status: "rejected",
-        rejection_reason: parsed.data.rejectionReason ?? null,
-        rejected_at: new Date().toISOString(),
-      })
-      .eq("id", nomination.id)
-      .eq("status", "pending")
-      .select("id")
-      .maybeSingle();
-
-    if (reviewError || !rejectedNomination) {
-      return actionFailure(
-        reviewError ? friendlyReviewWriteError(reviewError) : "该提名已经处理过。",
-      );
-    }
-  }
-
-  revalidatePath("/admin");
-  revalidatePath("/me/nominations");
-  revalidateContest(nomination.contest_id);
-  return actionSuccess(
-    parsed.data.reviewAction === "approve" ? "提名已通过" : "提名已拒绝",
-  );
+  if (!parsed.success) return actionFailure("审核请求无效。");
+  const { nominationId, version, reviewAction, rejectionReason, characterId, works, discardRefs } = parsed.data;
+  return submitNominationReview([{
+    id: nominationId,
+    updated_at: version,
+    character_id: characterId,
+    proposal: works ? { works: works.map(name => ({ name })), ...(discardRefs ? { refs: [] as [] } : {}) }
+      : discardRefs ? { works: [], refs: [] } : undefined,
+  }], reviewAction, rejectionReason);
 }
 
 export async function batchReviewNominations(input: unknown) {
-  const adminResult = await getActionAdmin();
-  if (!adminResult.ok) {
-    return actionFailure(adminResult.error);
-  }
+  const admin = await getActionAdmin();
+  if (!admin.ok) return actionFailure(admin.error);
   const parsed = batchReviewSchema.safeParse(input);
-
-  if (!parsed.success) {
-    return actionFailure(parsed.error.issues[0]?.message ?? "批量审核请求无效。");
-  }
-
-  const nominationIds = [...new Set(parsed.data.nominationIds)];
-  const supabase = await createServerDataClient();
-  const { data: nominations, error: nominationError } = await supabase
-    .from("nominations")
-    .select("id,contest_id,name,description,status,image_path")
-    .in("id", nominationIds);
-
-  if (nominationError) {
-    return actionFailure(nominationError.message);
-  }
-
-  if ((nominations ?? []).length !== nominationIds.length) {
-    return actionFailure("部分提名不存在，无法批量审核。");
-  }
-
-  if ((nominations ?? []).some((nomination) => nomination.status !== "pending")) {
-    return actionFailure("只能批量审核待审核提名。");
-  }
-
-  const contestIds = [
-    ...new Set((nominations ?? []).map((nomination) => nomination.contest_id)),
-  ];
-
-  if (parsed.data.action === "approve") {
-    const { data: contests, error: contestsError } = await supabase
-      .from("contests")
-      .select("id,candidate_description_max_length,nomination_image_required,archived_at")
-      .in("id", contestIds);
-
-    if (contestsError) {
-      return actionFailure(contestsError.message);
-    }
-
-    if (
-      (contests ?? []).length !== contestIds.length ||
-      (contests ?? []).some((contest) => contest.archived_at)
-    ) {
-      return actionFailure("部分活动不存在或已归档，无法批量通过提名。");
-    }
-
-    const descriptionLimitByContest = new Map(
-      (contests ?? []).map((contest) => [
-        contest.id,
-        contest.candidate_description_max_length,
-      ]),
-    );
-    const imageRequiredByContest = new Map(
-      (contests ?? []).map((contest) => [
-        contest.id,
-        contest.nomination_image_required === true,
-      ]),
-    );
-
-    for (const nomination of nominations ?? []) {
-      if (
-        imageRequiredByContest.get(nomination.contest_id) === true &&
-        !nomination.image_path
-      ) {
-        return actionFailure(
-          `${nomination.name}：该活动要求提名图片，请先补充图片后再通过。`,
-        );
-      }
-
-      const descriptionLimitError = getDescriptionLimitError(
-        nomination.description ?? undefined,
-        descriptionLimitByContest.get(nomination.contest_id) ?? null,
-      );
-
-      if (descriptionLimitError) {
-        return actionFailure(`${nomination.name}：${descriptionLimitError}`);
-      }
-    }
-
-    const { error: reviewError } = await supabase.rpc(
-      "review_nominations_atomic",
-      {
-        p_nomination_ids: nominationIds,
-        p_action: "approve",
-      },
-    );
-
-    if (reviewError) {
-      return actionFailure(friendlyReviewWriteError(reviewError));
-    }
-
-    await supabase
-      .from("nominations")
-      .update({ rejection_reason: null, rejected_at: null })
-      .in("id", nominationIds);
-  } else {
-    const { data: rejectedNominations, error: reviewError } = await supabase
-      .from("nominations")
-      .update({
-        status: "rejected",
-        rejection_reason: parsed.data.rejectionReason ?? null,
-        rejected_at: new Date().toISOString(),
-      })
-      .in("id", nominationIds)
-      .eq("status", "pending")
-      .select("id");
-
-    if (reviewError) {
-      return actionFailure(friendlyReviewWriteError(reviewError));
-    }
-
-    if ((rejectedNominations ?? []).length !== nominationIds.length) {
-      return actionFailure("部分提名已经处理过，请刷新后再试。");
-    }
-  }
-
-  revalidatePath("/admin");
-  revalidatePath("/me/nominations");
-  for (const contestId of contestIds) {
-    revalidateContest(contestId);
-  }
-
-  return actionSuccess(
-    parsed.data.action === "approve"
-      ? `已通过 ${nominationIds.length} 条提名`
-      : `已拒绝 ${nominationIds.length} 条提名`,
-    { count: nominationIds.length },
-  );
+  if (!parsed.success) return actionFailure(parsed.error.issues[0]?.message ?? "批量审核请求无效。");
+  const { requests, action, rejectionReason } = parsed.data;
+  return submitNominationReview(requests, action, rejectionReason);
 }
 
 export async function createGroupAction(formData: FormData) {
