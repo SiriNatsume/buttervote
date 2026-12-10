@@ -1325,6 +1325,24 @@ export type Database = {
         };
         Returns: Json;
       };
+      get_tournament_tally_source: {
+        Args: { p_contest_id: string };
+        Returns: Json;
+      };
+      apply_tournament_stage_decision: {
+        Args: {
+          p_tournament_id: string;
+          p_kind: string;
+          p_target_group_id: string | null;
+          p_seed: string;
+          p_input: Json;
+          p_output: Json;
+          p_payload: Json;
+          p_tallies: Json;
+          p_created_by: string;
+        };
+        Returns: Json;
+      };
       create_tournament_with_screening_stage_atomic: {
         Args: {
           p_name: string;

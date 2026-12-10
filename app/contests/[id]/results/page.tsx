@@ -26,7 +26,7 @@ import { applyDueScheduledTransitionsForContest } from "@/lib/scheduled-transiti
 import { createClient } from "@/lib/supabase/server";
 import { createServerDataClient } from "@/lib/supabase/server-data";
 import { createRequiredServiceClient } from "@/lib/supabase/service";
-import { fetchPageRows } from "@/lib/supabase-pagination";
+import { fetchAllRows, fetchPageRows } from "@/lib/supabase-pagination";
 import {
   normalizeContestCallingEvent,
   withContestCallingPhaseProgress,
@@ -64,6 +64,11 @@ type TournamentDrawLogInfo = {
   retracted_at: string | null;
   retract_reason: string | null;
 };
+
+type ResultTournamentEntry = Pick<TournamentEntry,
+  "id" | "root_candidate_id" | "current_candidate_id" | "source_candidate_id" |
+  "screening_rank" | "preliminary_group" | "preliminary_rank"
+>;
 
 function voterDisplayName(profile?: VoteProfile | null) {
   return getProfileDisplayName(profile, "未知用户");
@@ -218,12 +223,13 @@ export default async function ResultsPage({
     : { data: [] };
   const { data: tournamentEntries } =
     isAdmin && tournamentStage
-      ? await dataClient
+      ? await fetchAllRows(() => dataClient
           .from("tournament_entries")
           .select(
-            "id,tournament_id,root_candidate_id,current_candidate_id,source_candidate_id,screening_rank,preliminary_group,preliminary_rank,is_group_winner,status,created_at,updated_at",
+            "id,root_candidate_id,current_candidate_id,source_candidate_id,screening_rank,preliminary_group,preliminary_rank",
           )
           .eq("tournament_id", tournamentStage.tournament_id)
+          .order("id"))
       : { data: [] };
 
   const [scoreData, loveCountResult, auditResult] = await Promise.all([
@@ -265,9 +271,11 @@ export default async function ResultsPage({
     resultVisibility.showWeightedLoveScore &&
     contest.status !== "voting";
   const totalLoveVotes = loveCountResult.count ?? 0;
-  const entryByCandidateId = new Map<string, TournamentEntry>();
+  const entryByCandidateId = new Map<string, ResultTournamentEntry>();
+  const entryById = new Map<string, ResultTournamentEntry>();
 
-  for (const entry of (tournamentEntries ?? []) as TournamentEntry[]) {
+  for (const entry of tournamentEntries ?? []) {
+    entryById.set(entry.id, entry);
     for (const candidateId of [
       entry.current_candidate_id,
       entry.source_candidate_id,
@@ -275,6 +283,15 @@ export default async function ResultsPage({
     ]) {
       if (candidateId) {
         entryByCandidateId.set(candidateId, entry);
+      }
+    }
+  }
+
+  for (const candidate of visibleCandidates) {
+    if ("tournament_entry_id" in candidate && typeof candidate.tournament_entry_id === "string") {
+      const entry = entryById.get(candidate.tournament_entry_id);
+      if (entry) {
+        entryByCandidateId.set(candidate.id, entry);
       }
     }
   }

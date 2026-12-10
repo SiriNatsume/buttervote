@@ -40,13 +40,12 @@ type ResultCandidate = {
   nominator_display_name: string | null;
   is_active: boolean;
   inherited_from_candidate_id: string | null;
-  created_at: string;
+  tournament_entry_id: string | null;
 };
 
 type ContestResultBundle = {
   contest: {
     id: string;
-    title: string;
     status: string;
     vote_type: "single" | "multiple" | "ranked";
     group_id: string | null;
@@ -54,14 +53,30 @@ type ContestResultBundle = {
   };
   candidates: ResultCandidate[];
   results: TallyResult[];
+  tally: TournamentTally;
 };
 
-type PreliminaryResolutionBundle = {
-  group: PreliminaryGroupKey;
-  stage: TournamentStage;
+type TournamentTally = {
+  contestId: string;
+  revision: string;
+  voteType: ContestResultBundle["contest"]["vote_type"];
+  loveVoteWeight: number | null;
+  loveVoteScoreMode: "weighted";
+  scores: Array<Omit<ReturnType<typeof toCandidatePayload>, "name">>;
+};
+
+type ContestTallySource = {
   contest: ContestResultBundle["contest"];
   candidates: ResultCandidate[];
-  results: TallyResult[];
+  votes: Vote[];
+  loveVoteWeight: number | null;
+  loveAllocations: Array<Pick<LoveVoteAllocation, "vote_id" | "candidate_id">>;
+  revision: string;
+};
+
+type PreliminaryResolutionBundle = ContestResultBundle & {
+  group: PreliminaryGroupKey;
+  stage: TournamentStage;
   resolution: PreliminaryGroupResolution<TallyResult>;
 };
 
@@ -90,8 +105,8 @@ type KnockoutMatchResolutionPayload = {
   slot: number;
   winnerEntryId: string;
   loserEntryId: string;
-  winnerCandidateId: string;
-  loserCandidateId: string;
+  winnerCandidateId: string | null;
+  loserCandidateId: string | null;
 };
 
 type TiebreakerTieKind = "group_first" | "advancement";
@@ -161,19 +176,19 @@ function extractStringArray(value: unknown, key: string) {
 
 async function getContestResults(contestId: string) {
   const supabase = createRequiredServiceClient();
-  const { data: contest, error: contestError } = await supabase
-    .from("contests")
-    .select("id,title,status,vote_type,group_id,archived_at")
-    .eq("id", contestId)
-    .maybeSingle();
+  const { data, error } = await supabase.rpc("get_tournament_tally_source", {
+    p_contest_id: contestId,
+  });
 
-  if (contestError || !contest) {
+  if (error || !data) {
     return {
       ok: false as const,
-      error: contestError?.message ?? "活动不存在。",
+      error: error?.message ?? "活动不存在。",
     };
   }
 
+  const { contest, candidates, votes, loveVoteWeight, loveAllocations, revision } =
+    data as unknown as ContestTallySource;
   if (contest.archived_at) {
     return {
       ok: false as const,
@@ -181,71 +196,31 @@ async function getContestResults(contestId: string) {
     };
   }
 
-  const [
-    { data: candidates, error: candidatesError },
-    { data: votes, error: votesError },
-    { data: group },
-    { data: loveRows, error: loveRowsError },
-  ] = await Promise.all([
-    supabase
-      .from("candidates")
-      .select(
-        "id,name,description,image_path,nominator_display_name,is_active,inherited_from_candidate_id,created_at",
-      )
-      .eq("contest_id", contestId)
-      .eq("is_active", true)
-      .order("created_at", { ascending: true }),
-    fetchAllRows<Vote>(() =>
-      supabase
-        .from("votes")
-        .select("id,contest_id,voter_id,payload,created_at")
-        .eq("contest_id", contestId)
-        .order("created_at", { ascending: true }),
-    ),
-    contest.group_id
-      ? supabase
-          .from("contest_groups")
-          .select("id,love_vote_weight")
-          .eq("id", contest.group_id)
-          .maybeSingle()
-      : Promise.resolve({ data: null, error: null }),
-    contest.group_id
-      ? fetchAllRows<Pick<LoveVoteAllocation, "vote_id" | "candidate_id">>(() =>
-          supabase
-            .from("love_vote_allocations")
-            .select("vote_id,candidate_id")
-            .eq("contest_id", contestId),
-        )
-      : Promise.resolve({ data: [], error: null }),
-  ]);
-
-  if (candidatesError || votesError || loveRowsError) {
-    return {
-      ok: false as const,
-      error:
-        candidatesError?.message ??
-        votesError?.message ??
-        loveRowsError?.message ??
-        "读取海选结果失败。",
-    };
-  }
-
   const results = tallyVotes({
     voteType: contest.vote_type,
-    candidates: candidates ?? [],
-    votes: votes ?? [],
-    loveVoteWeight: group ? Number(group.love_vote_weight) : null,
-    loveAllocations:
-      (loveRows ?? []) as Array<
-        Pick<LoveVoteAllocation, "vote_id" | "candidate_id">
-      >,
+    candidates,
+    votes,
+    loveVoteWeight,
+    loveAllocations,
   });
+
+  const tally: TournamentTally = {
+    contestId,
+    revision,
+    voteType: contest.vote_type,
+    loveVoteWeight,
+    loveVoteScoreMode: "weighted",
+    scores: results.map(({ candidateId, score, lastVoteAt, rank, position }) => ({
+      candidateId, score, lastVoteAt, rank, position,
+    })),
+  };
 
   return {
     ok: true as const,
     contest,
-    candidates: (candidates ?? []) as ResultCandidate[],
+    candidates,
     results,
+    tally,
   };
 }
 
@@ -395,8 +370,9 @@ async function filterActiveMatches(matches: TournamentMatch[]) {
   );
 }
 
-function entryMapByCandidateId(entries: TournamentEntry[]) {
-  const map = new Map<string, TournamentEntry>();
+function entryMapByCandidateId(entries: TournamentEntry[], candidates: ResultCandidate[]) {
+  const byId = new Map(entries.map((entry) => [entry.id, entry]));
+  const byLegacyCandidateId = new Map<string, TournamentEntry>();
 
   for (const entry of entries) {
     for (const candidateId of [
@@ -405,50 +381,39 @@ function entryMapByCandidateId(entries: TournamentEntry[]) {
       entry.root_candidate_id,
     ]) {
       if (candidateId) {
-        map.set(candidateId, entry);
+        byLegacyCandidateId.set(candidateId, entry);
       }
     }
   }
 
-  return map;
-}
-
-function preliminaryRankByCandidate(entries: TournamentEntry[]) {
-  const ranks = new Map<string, number>();
-
-  for (const entry of entries) {
-    if (typeof entry.screening_rank !== "number") {
-      continue;
-    }
-
-    for (const candidateId of [
-      entry.current_candidate_id,
-      entry.source_candidate_id,
-      entry.root_candidate_id,
-    ]) {
-      if (candidateId) {
-        ranks.set(candidateId, entry.screening_rank);
-      }
+  const byCandidateId = new Map<string, TournamentEntry>();
+  for (const candidate of candidates) {
+    const entry = candidate.tournament_entry_id
+      ? byId.get(candidate.tournament_entry_id)
+      : byLegacyCandidateId.get(candidate.id) ??
+        byLegacyCandidateId.get(candidate.inherited_from_candidate_id ?? "");
+    if (entry) {
+      byCandidateId.set(candidate.id, entry);
     }
   }
-
-  return ranks;
+  return byCandidateId;
 }
 
 async function getTournamentEntries(tournamentId: string) {
   const supabase = createRequiredServiceClient();
-  const { data, error } = await supabase
+  const { data, error } = await fetchAllRows(() => supabase
     .from("tournament_entries")
     .select(
-      "id,tournament_id,root_candidate_id,current_candidate_id,source_candidate_id,screening_rank,preliminary_group,preliminary_rank,is_group_winner,status,created_at,updated_at",
+      "id,tournament_id,character_id,root_candidate_id,current_candidate_id,source_candidate_id,screening_rank,preliminary_group,preliminary_rank,is_group_winner,status,created_at,updated_at",
     )
-    .eq("tournament_id", tournamentId);
+    .eq("tournament_id", tournamentId)
+    .order("id"));
 
   if (error) {
     return { ok: false as const, error: error.message };
   }
 
-  return { ok: true as const, entries: (data ?? []) as TournamentEntry[] };
+  return { ok: true as const, entries: data };
 }
 
 async function getPreliminaryResolutionBundles(
@@ -482,7 +447,6 @@ async function getPreliminaryResolutionBundles(
     return { ok: false, error: "请先生成预赛。" };
   }
 
-  const rankLookup = preliminaryRankByCandidate(entriesResult.entries);
   const bundles: PreliminaryResolutionBundle[] = [];
 
   for (const stage of preliminaryStages) {
@@ -496,12 +460,19 @@ async function getPreliminaryResolutionBundles(
       return { ok: false, error: contestResults.error };
     }
 
+    const rankLookup = new Map<string, number>();
+    for (const [candidateId, entry] of entryMapByCandidateId(
+      entriesResult.entries,
+      contestResults.candidates,
+    )) {
+      if (entry.screening_rank !== null) {
+        rankLookup.set(candidateId, entry.screening_rank);
+      }
+    }
     bundles.push({
+      ...contestResults,
       group,
       stage,
-      contest: contestResults.contest,
-      candidates: contestResults.candidates,
-      results: contestResults.results,
       resolution: resolvePreliminaryGroup(contestResults.results, rankLookup),
     });
   }
@@ -511,11 +482,18 @@ async function getPreliminaryResolutionBundles(
 
 function toSourceTiebreakerResults(
   bundle: ContestResultBundle,
+  preliminary: PreliminaryResolutionBundle,
 ): Array<TallyResult & { tiebreakerCandidateId: string }> {
+  const preliminaryCandidateByEntry = new Map(
+    preliminary.candidates.flatMap((candidate) =>
+      candidate.tournament_entry_id ? [[candidate.tournament_entry_id, candidate.id] as const] : [],
+    ),
+  );
   const sourceByCandidateId = new Map(
     bundle.candidates.map((candidate) => [
       candidate.id,
-      candidate.inherited_from_candidate_id ?? candidate.id,
+      preliminaryCandidateByEntry.get(candidate.tournament_entry_id ?? "") ??
+        candidate.inherited_from_candidate_id ?? candidate.id,
     ]),
   );
 
@@ -699,6 +677,7 @@ async function resolveKnockoutSourceMatches(
       ok: true;
       matches: TournamentMatch[];
       resolutions: KnockoutMatchResolutionPayload[];
+      tallies: TournamentTally[];
     }
   | { ok: false; error: string }
 > {
@@ -733,6 +712,7 @@ async function resolveKnockoutSourceMatches(
 
   const entryById = new Map(entriesResult.entries.map((entry) => [entry.id, entry]));
   const resolutions: KnockoutMatchResolutionPayload[] = [];
+  const tallies: TournamentTally[] = [];
 
   for (const match of sourceMatches) {
     if (match.winner_entry_id && match.loser_entry_id) {
@@ -741,8 +721,8 @@ async function resolveKnockoutSourceMatches(
         slot: match.slot,
         winnerEntryId: match.winner_entry_id,
         loserEntryId: match.loser_entry_id,
-        winnerCandidateId: match.winner_entry_id,
-        loserCandidateId: match.loser_entry_id,
+        winnerCandidateId: null,
+        loserCandidateId: null,
       });
       continue;
     }
@@ -756,10 +736,7 @@ async function resolveKnockoutSourceMatches(
 
     const leftEntry = entryById.get(match.left_entry_id);
     const rightEntry = entryById.get(match.right_entry_id);
-    if (
-      !leftEntry?.current_candidate_id ||
-      !rightEntry?.current_candidate_id
-    ) {
+    if (!leftEntry || !rightEntry) {
       return {
         ok: false,
         error: `${knockoutRoundLabel(sourceRound)} 第 ${match.slot} 场选手数据不完整。`,
@@ -777,31 +754,18 @@ async function resolveKnockoutSourceMatches(
       };
     }
 
-    const entryIdByCandidateId = new Map<string, string>();
-    for (const candidate of contestResults.candidates) {
-      if (
-        candidate.id === leftEntry.current_candidate_id ||
-        candidate.inherited_from_candidate_id === leftEntry.current_candidate_id
-      ) {
-        entryIdByCandidateId.set(candidate.id, leftEntry.id);
-      }
-      if (
-        candidate.id === rightEntry.current_candidate_id ||
-        candidate.inherited_from_candidate_id === rightEntry.current_candidate_id
-      ) {
-        entryIdByCandidateId.set(candidate.id, rightEntry.id);
-      }
-    }
+    tallies.push(contestResults.tally);
+    const matchEntries = entryMapByCandidateId(
+      [leftEntry, rightEntry],
+      contestResults.candidates,
+    );
 
     const candidateIdByEntryId = new Map(
-      Array.from(entryIdByCandidateId.entries()).map(([candidateId, entryId]) => [
-        entryId,
-        candidateId,
-      ]),
+      Array.from(matchEntries, ([candidateId, entry]) => [entry.id, candidateId]),
     );
     const matchResults = contestResults.results
       .map((result) => {
-        const entryId = entryIdByCandidateId.get(result.candidateId);
+        const entryId = matchEntries.get(result.candidateId)?.id;
         return entryId ? { ...result, entryId } : null;
       })
       .filter(
@@ -809,7 +773,7 @@ async function resolveKnockoutSourceMatches(
           result !== null,
       );
 
-    if (matchResults.length !== 2) {
+    if (matchResults.length !== 2 || candidateIdByEntryId.size !== 2) {
       return {
         ok: false,
         error: `${knockoutRoundLabel(sourceRound)} 第 ${match.slot} 场候选映射不完整。`,
@@ -852,7 +816,7 @@ async function resolveKnockoutSourceMatches(
     });
   }
 
-  return { ok: true, matches: sourceMatches, resolutions };
+  return { ok: true, matches: sourceMatches, resolutions, tallies };
 }
 
 async function finalizeTerminalKnockoutResults(
@@ -889,11 +853,8 @@ async function finalizeTerminalKnockoutResults(
   }
 
   const supabase = createRequiredServiceClient();
-  const finalized: Array<{
-    round: TerminalKnockoutRound;
-    match: TournamentMatch;
-    resolution: KnockoutMatchResolutionPayload;
-  }> = [];
+  const tallies: TournamentTally[] = [];
+  const resolutions: KnockoutMatchResolutionPayload[] = [];
 
   for (const round of terminalRounds) {
     const source = await resolveKnockoutSourceMatches(
@@ -907,103 +868,36 @@ async function finalizeTerminalKnockoutResults(
     }
 
     const resolution = source.resolutions[0];
-    const match = source.matches.find((item) => item.id === resolution?.matchId);
-    if (!resolution || !match) {
+    if (!resolution) {
       return actionFailure(`${knockoutRoundLabel(round)} 结果不足。`);
     }
 
-    finalized.push({ round, match, resolution });
+    resolutions.push(resolution);
+    tallies.push(...source.tallies);
   }
 
-  const finalResolution = finalized.find((item) => item.round === "final");
-  if (!finalResolution) {
-    return actionFailure("冠军赛结果不足。");
-  }
-
-  for (const item of finalized) {
-    const { error } = await supabase
-      .from("tournament_matches")
-      .update({
-        winner_entry_id: item.resolution.winnerEntryId,
-        loser_entry_id: item.resolution.loserEntryId,
-      })
-      .eq("id", item.resolution.matchId)
-      .eq("tournament_id", tournamentId);
-
-    if (error) {
-      return actionFailure(error.message);
-    }
-  }
-
-  const championEntryId = finalResolution.resolution.winnerEntryId;
-  const { error: championError } = await supabase
-    .from("tournament_entries")
-    .update({ status: "champion" })
-    .eq("tournament_id", tournamentId)
-    .eq("id", championEntryId);
-  if (championError) {
-    return actionFailure(championError.message);
-  }
-
-  const { error: eliminatedError } = await supabase
-    .from("tournament_entries")
-    .update({ status: "eliminated" })
-    .eq("tournament_id", tournamentId)
-    .neq("id", championEntryId)
-    .neq("status", "withdrawn");
-  if (eliminatedError) {
-    return actionFailure(eliminatedError.message);
-  }
-
-  const { error: tournamentError } = await supabase
-    .from("tournaments")
-    .update({ status: "completed" })
-    .eq("id", tournamentId);
-  if (tournamentError) {
-    return actionFailure(tournamentError.message);
-  }
-
-  const contestIds = finalized
-    .map((item) => item.match.contest_id)
-    .filter((contestId): contestId is string => Boolean(contestId));
-  const input = {
-    tournamentId,
-    rounds: terminalRounds,
-    matches: finalized.map((item) => ({
-      matchId: item.match.id,
-      round: item.round,
-      slot: item.match.slot,
-      contestId: item.match.contest_id,
-    })),
-  };
-  const output = {
-    finalizedMatches: finalized.map((item) => ({
-      round: item.round,
-      matchId: item.resolution.matchId,
-      slot: item.resolution.slot,
-      winnerEntryId: item.resolution.winnerEntryId,
-      loserEntryId: item.resolution.loserEntryId,
-    })),
-    championEntryId,
-  };
-  const { error: logError } = await supabase.from("tournament_draw_logs").insert({
-    tournament_id: tournamentId,
-    stage_id: finalResolution.match.stage_id,
-    kind: "knockout_finalization",
-    seed,
-    input: input as Json,
-    output: output as Json,
-    created_by: createdBy,
+  const { data, error } = await supabase.rpc("apply_tournament_stage_decision", {
+    p_tournament_id: tournamentId,
+    p_kind: "knockout_finalization",
+    p_target_group_id: null,
+    p_seed: seed,
+    p_input: {},
+    p_output: {},
+    p_payload: { sourceResults: resolutions },
+    p_tallies: tallies,
+    p_created_by: createdBy,
   });
-  if (logError) {
-    return actionFailure(logError.message);
+  if (error) {
+    return actionFailure(error.message);
   }
 
   return actionSuccess("正赛最终结果已结算。", {
     refresh: true,
     seed,
-    finalizedMatches: finalized.length,
-    contestIds,
+    finalizedMatches: isRecord(data) && typeof data.finalizedMatches === "number"
+      ? data.finalizedMatches
+      : 0,
+    contestIds: extractStringArray(data, "contestIds"),
   });
 }
 
@@ -1166,14 +1060,15 @@ export async function generatePreliminaryStageAction(
       ),
     };
 
-    const { data, error } = await supabase.rpc("create_preliminary_stage_atomic", {
+    const { data, error } = await supabase.rpc("apply_tournament_stage_decision", {
       p_tournament_id: parsed.data.tournamentId,
-      p_screening_stage_id: screeningStage.id,
+      p_kind: "preliminary_draw",
       p_target_group_id: parsed.data.targetGroupId,
       p_seed: seed,
       p_input: input as Json,
       p_output: output as Json,
-      p_groups: groupPayload as Json,
+      p_payload: { screeningStageId: screeningStage.id, groups: groupPayload },
+      p_tallies: [screening.tally],
       p_created_by: adminResult.profile.id,
     });
 
@@ -1384,14 +1279,16 @@ export async function generatePreliminaryTiebreakersAction(
     };
 
     const { data, error } = await supabase.rpc(
-      "create_preliminary_tiebreakers_atomic",
+      "apply_tournament_stage_decision",
       {
         p_tournament_id: parsed.data.tournamentId,
+        p_kind: "preliminary_tiebreaker_generation",
         p_target_group_id: parsed.data.targetGroupId,
         p_seed: seed,
         p_input: input as Json,
         p_output: output as Json,
-        p_tiebreakers: tiebreakers as Json,
+        p_payload: { tiebreakers } as Json,
+        p_tallies: preliminary.bundles.map((bundle) => bundle.tally),
         p_created_by: adminResult.profile.id,
       },
     );
@@ -1401,30 +1298,6 @@ export async function generatePreliminaryTiebreakersAction(
     }
 
     const contestIds = extractStringArray(data, "contestIds");
-    const titleUpdates = await Promise.all(
-      contestIds.map((contestId, index) => {
-        const tiebreaker = tiebreakers[index];
-        if (!tiebreaker) {
-          return Promise.resolve({ error: null });
-        }
-
-        const suffix =
-          tiebreaker.tieKind === "group_first"
-            ? "小组第一加赛"
-            : "晋级名额加赛";
-        return supabase
-          .from("contests")
-          .update({
-            title: `${tournament.name} 预赛加赛 ${tiebreaker.preliminaryGroup} 组 ${suffix}`,
-          })
-          .eq("id", contestId);
-      }),
-    );
-    const titleUpdateError = titleUpdates.find((result) => result.error)?.error;
-    if (titleUpdateError) {
-      return actionFailure(titleUpdateError.message);
-    }
-
     revalidatePath("/admin/tournaments");
     for (const contestId of contestIds) {
       revalidatePath(`/admin/contests/${contestId}/edit`);
@@ -1518,10 +1391,11 @@ export async function generateKnockoutStageAction(
             Boolean(item[0]),
         ),
     );
-    const entryByCandidate = entryMapByCandidateId(preliminary.entries);
+    const tallies = new Map(preliminary.bundles.map((bundle) => [bundle.contest.id, bundle.tally]));
     const selectedEntries: KnockoutEntrySeed[] = [];
 
     for (const bundle of preliminary.bundles) {
+      const entryByCandidate = entryMapByCandidateId(preliminary.entries, bundle.candidates);
       const preliminaryResultById = resultByCandidateId(bundle.results);
       let advancerSourceIds = bundle.resolution.advancers.map(
         (candidate) => candidate.candidateId,
@@ -1555,9 +1429,8 @@ export async function generateKnockoutStageAction(
             (candidate) => candidate.candidateId,
           ),
         );
-        const advancementResults = toSourceTiebreakerResults(
-          advancementTiebreaker,
-        );
+        tallies.set(advancementTiebreaker.contest.id, advancementTiebreaker.tally);
+        const advancementResults = toSourceTiebreakerResults(advancementTiebreaker, bundle);
         const advancementResolution = resolveExpectedTiebreakerCandidates({
           results: advancementResults,
           expectedCandidateIds: [...advancementCandidateIds],
@@ -1601,9 +1474,8 @@ export async function generateKnockoutStageAction(
             (candidate) => candidate.candidateId,
           ),
         );
-        const groupFirstResults = toSourceTiebreakerResults(
-          groupFirstTiebreaker,
-        );
+        tallies.set(groupFirstTiebreaker.contest.id, groupFirstTiebreaker.tally);
+        const groupFirstResults = toSourceTiebreakerResults(groupFirstTiebreaker, bundle);
         const groupFirstResolution = resolveExpectedTiebreakerCandidates({
           results: groupFirstResults,
           expectedCandidateIds: [...groupFirstCandidateIds],
@@ -1632,7 +1504,8 @@ export async function generateKnockoutStageAction(
           return actionFailure(`${bundle.group} 组加赛尚未结束。`);
         }
 
-        const sourceResults = toSourceTiebreakerResults(tiebreaker);
+        tallies.set(tiebreaker.contest.id, tiebreaker.tally);
+        const sourceResults = toSourceTiebreakerResults(tiebreaker, bundle);
 
         if (bundle.resolution.advancementTie) {
           const advancementCandidateIds = new Set(
@@ -1775,14 +1648,15 @@ export async function generateKnockoutStageAction(
       matches: matchesPayload,
     };
 
-    const { data, error } = await supabase.rpc("create_knockout_stage_atomic", {
+    const { data, error } = await supabase.rpc("apply_tournament_stage_decision", {
       p_tournament_id: parsed.data.tournamentId,
+      p_kind: "knockout_draw",
       p_target_group_id: parsed.data.targetGroupId,
       p_seed: seed,
       p_input: input as Json,
       p_output: output as Json,
-      p_entries: entriesPayload as Json,
-      p_matches: matchesPayload as Json,
+      p_payload: { entries: entriesPayload, matches: matchesPayload },
+      p_tallies: Array.from(tallies.values()),
       p_created_by: adminResult.profile.id,
     });
 
@@ -1973,15 +1847,16 @@ export async function generateNextKnockoutRoundAction(
     const output = { matches: targetMatches };
 
     const { data, error } = await supabase.rpc(
-      "create_knockout_followup_matches_atomic",
+      "apply_tournament_stage_decision",
       {
         p_tournament_id: parsed.data.tournamentId,
+        p_kind: "knockout_round_generation",
         p_target_group_id: parsed.data.targetGroupId,
         p_seed: seed,
         p_input: input as Json,
         p_output: output as Json,
-        p_source_results: source.resolutions as Json,
-        p_matches: targetMatches as Json,
+        p_payload: { sourceResults: source.resolutions, matches: targetMatches },
+        p_tallies: source.tallies,
         p_created_by: adminResult.profile.id,
       },
     );
