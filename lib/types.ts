@@ -175,6 +175,40 @@ export type Contest = {
   updated_at: string;
 } & Record<string, unknown>;
 
+export type CharacterMetadata = {
+  description?: string;
+  works: { name: string; vndb_id?: string }[];
+  voice_actors: { name: string; vndb_id?: string }[];
+};
+
+export type Character = {
+  id: string;
+  name_zh: string;
+  name_original: string | null;
+  name_variants: string[];
+  avatar_path: string | null;
+  metadata: CharacterMetadata;
+  search_text: string;
+  created_at: string;
+  updated_at: string;
+};
+
+export type CharacterExternalRef = {
+  character_id: string;
+  provider: "bangumi" | "anilist" | "vndb";
+  external_id: string;
+};
+
+type NominationCharacterSelection = {
+  selected_character_id: string | null;
+  proposed_character: Json | null;
+};
+
+type CandidateCharacterBinding = {
+  tournament_entry_id: string | null;
+  direct_character_id: string | null;
+};
+
 export type Nomination = {
   id: string;
   contest_id: string;
@@ -297,6 +331,7 @@ export type TournamentStage = {
 export type TournamentEntry = {
   id: string;
   tournament_id: string;
+  character_id: string | null;
   root_candidate_id: string;
   current_candidate_id: string | null;
   source_candidate_id: string | null;
@@ -471,6 +506,29 @@ export type QQGroupSyncJob = {
 };
 
 type Tables = {
+  characters: Table<
+    Character,
+    {
+      id?: string;
+      name_zh: string;
+      name_original?: string | null;
+      name_variants?: string[];
+      avatar_path?: string | null;
+      metadata: CharacterMetadata;
+    },
+    Partial<Pick<Character, "name_zh" | "name_original" | "name_variants" | "avatar_path" | "metadata">>
+  >;
+  character_external_refs: Table<
+    CharacterExternalRef,
+    CharacterExternalRef,
+    Partial<CharacterExternalRef>,
+    [{
+      foreignKeyName: "character_external_refs_character_id_fkey";
+      columns: ["character_id"];
+      referencedRelation: "characters";
+      referencedColumns: ["id"];
+    }]
+  >;
   qq_group_sync_configs: Table<QQGroupSyncConfig, QQGroupSyncConfig, Partial<QQGroupSyncConfig>>;
   qq_group_roster: Table<QQGroupRosterMember, QQGroupRosterMember, Partial<QQGroupRosterMember>>;
   qq_group_sync_jobs: Table<QQGroupSyncJob, Partial<QQGroupSyncJob>, Partial<QQGroupSyncJob>>;
@@ -716,7 +774,7 @@ type Tables = {
     Partial<Omit<ContestGroupAllowedUserGroup, "id">>
   >;
   nominations: Table<
-    Nomination,
+    Nomination & NominationCharacterSelection,
     {
       id?: string;
       contest_id: string;
@@ -734,8 +792,8 @@ type Tables = {
       rejected_at?: string | null;
       created_at?: string;
       updated_at?: string;
-    },
-    Partial<Omit<Nomination, "id" | "created_at">>,
+    } & Partial<NominationCharacterSelection>,
+    Partial<Omit<Nomination, "id" | "created_at"> & NominationCharacterSelection>,
     [
       {
         foreignKeyName: "nominations_contest_id_fkey";
@@ -744,10 +802,16 @@ type Tables = {
         referencedRelation: "contests";
         referencedColumns: ["id"];
       },
+      {
+        foreignKeyName: "nominations_selected_character_id_fkey";
+        columns: ["selected_character_id"];
+        referencedRelation: "characters";
+        referencedColumns: ["id"];
+      },
     ]
   >;
   candidates: Table<
-    Candidate,
+    Candidate & CandidateCharacterBinding,
     {
       id?: string;
       contest_id: string;
@@ -764,8 +828,22 @@ type Tables = {
       is_active?: boolean;
       deleted_at?: string | null;
       created_at?: string;
-    },
-    Partial<Omit<Candidate, "id" | "created_at">>
+    } & Partial<CandidateCharacterBinding>,
+    Partial<Omit<Candidate, "id" | "created_at"> & CandidateCharacterBinding>,
+    [
+      {
+        foreignKeyName: "candidates_tournament_entry_id_fkey";
+        columns: ["tournament_entry_id"];
+        referencedRelation: "tournament_entries";
+        referencedColumns: ["id"];
+      },
+      {
+        foreignKeyName: "candidates_direct_character_id_fkey";
+        columns: ["direct_character_id"];
+        referencedRelation: "characters";
+        referencedColumns: ["id"];
+      },
+    ]
   >;
   votes: Table<
     Vote,
@@ -853,6 +931,7 @@ type Tables = {
     {
       id?: string;
       tournament_id: string;
+      character_id?: string | null;
       root_candidate_id: string;
       current_candidate_id?: string | null;
       source_candidate_id?: string | null;
@@ -864,7 +943,13 @@ type Tables = {
       created_at?: string;
       updated_at?: string;
     },
-    Partial<Omit<TournamentEntry, "id" | "created_at">>
+    Partial<Omit<TournamentEntry, "id" | "created_at">>,
+    [{
+      foreignKeyName: "tournament_entries_character_id_fkey";
+      columns: ["character_id"];
+      referencedRelation: "characters";
+      referencedColumns: ["id"];
+    }]
   >;
   tournament_draw_logs: Table<
     TournamentDrawLog,
