@@ -1,6 +1,7 @@
 "use client";
 
 import { VoteImage } from "@/components/vote-image";
+import { CharacterName } from "@/components/character-name";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { ImageIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -97,16 +98,14 @@ function Score({
   );
 }
 
-function HeadToHead({ participants }: { participants: GroupHomepageParticipant[] }) {
+function HeadToHead({ participants, linkNames }: { participants: GroupHomepageParticipant[]; linkNames: boolean }) {
   const [left, right] = participants;
   if (!left || !right) return null;
   const scoresVisible = left.score !== null && right.score !== null;
   return (
     <div className="grid min-h-16 grid-cols-1 gap-1 px-2.5 py-1.5 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:items-center sm:gap-1.5">
       <div className="flex min-w-0 items-center gap-1.5 sm:justify-end sm:text-right">
-        <span className="min-w-0 flex-1 break-words text-xs font-semibold sm:flex-initial">
-          {left.name}
-        </span>
+        <CharacterName name={left.name} characterId={linkNames ? left.characterId : null} className="min-w-0 flex-1 break-words text-xs font-semibold sm:flex-initial" />
         <ParticipantImage participant={left} className="order-first sm:order-none" />
         {scoresVisible ? (
           <span className="shrink-0 sm:hidden">
@@ -124,9 +123,7 @@ function HeadToHead({ participants }: { participants: GroupHomepageParticipant[]
       )}
       <div className="flex min-w-0 items-center gap-1.5">
         <ParticipantImage participant={right} />
-        <span className="min-w-0 flex-1 break-words text-xs font-semibold sm:flex-initial">
-          {right.name}
-        </span>
+        <CharacterName name={right.name} characterId={linkNames ? right.characterId : null} className="min-w-0 flex-1 break-words text-xs font-semibold sm:flex-initial" />
         {scoresVisible ? (
           <span className="shrink-0 sm:hidden">
             <Score participant={right} />
@@ -154,17 +151,19 @@ function ParticipantRankBadge({ rank }: { rank: number }) {
 function MarqueeParticipant({
   participant,
   rank,
+  linkNames,
+  duplicate,
 }: {
   participant: GroupHomepageParticipant;
   rank: number;
+  linkNames: boolean;
+  duplicate: boolean;
 }) {
   return (
     <div className="flex shrink-0 items-center gap-1.5 rounded-xl border border-[#E8DCC3] bg-white/75 px-1.5 py-0.5">
       <ParticipantImage participant={participant} compact />
       {participant.score !== null ? <ParticipantRankBadge rank={rank} /> : null}
-      <span className="whitespace-nowrap text-[11px] font-semibold sm:text-xs">
-        {participant.name}
-      </span>
+      <CharacterName name={participant.name} characterId={linkNames ? participant.characterId : null} tabIndex={duplicate ? -1 : undefined} className="whitespace-nowrap text-[11px] font-semibold sm:text-xs" />
       {participant.score !== null ? (
         <Score participant={participant} highlightWinner={false} />
       ) : null}
@@ -174,8 +173,10 @@ function MarqueeParticipant({
 
 function StaticMultiParticipantList({
   participants,
+  linkNames,
 }: {
   participants: GroupHomepageParticipant[];
+  linkNames: boolean;
 }) {
   return (
     <div className="grid min-h-16 grid-cols-1 gap-1 p-1.5 sm:grid-flow-col sm:grid-cols-2 sm:grid-rows-2">
@@ -188,9 +189,7 @@ function StaticMultiParticipantList({
           {participant.score !== null ? (
             <ParticipantRankBadge rank={index + 1} />
           ) : null}
-          <span className="min-w-0 flex-1 break-words text-[11px] font-semibold leading-4 sm:text-xs">
-            {participant.name}
-          </span>
+          <CharacterName name={participant.name} characterId={linkNames ? participant.characterId : null} className="min-w-0 flex-1 break-words text-[11px] font-semibold leading-4 sm:text-xs" />
           {participant.score !== null ? (
             <Score participant={participant} highlightWinner={false} />
           ) : null}
@@ -202,8 +201,10 @@ function StaticMultiParticipantList({
 
 function MultiParticipantMarquee({
   participants,
+  linkNames,
 }: {
   participants: GroupHomepageParticipant[];
+  linkNames: boolean;
 }) {
   const firstCopyRef = useRef<HTMLDivElement>(null);
   const resumeTimerRef = useRef<number | null>(null);
@@ -244,7 +245,7 @@ function MultiParticipantMarquee({
 
   return (
     <div
-      className="group-homepage-marquee min-h-16 overflow-hidden px-1.5 py-1"
+      className="group-homepage-marquee pointer-events-auto min-h-16 overflow-hidden px-1.5 py-1"
       onTouchStart={pauseForTouch}
       onTouchEnd={resumeAfterTouch}
       onTouchCancel={resumeAfterTouch}
@@ -271,6 +272,8 @@ function MultiParticipantMarquee({
                 key={`${copy}-${participant.id}`}
                 participant={participant}
                 rank={index + 1}
+                linkNames={linkNames}
+                duplicate={copy > 0}
               />
             ))}
           </div>
@@ -300,6 +303,7 @@ export function GroupContestControl({
     participant
       ? {
           name: participant.name,
+          characterId: participant.characterId,
           imageUrl: participant.imageUrl,
           score: participant.score,
           normalScore: participant.normalScore,
@@ -341,11 +345,11 @@ export function GroupContestControl({
               <Badge className="px-2.5 py-0.5 text-[11px]">提名中</Badge>
             </div>
           ) : displayedParticipants.length === 2 ? (
-            <HeadToHead participants={displayedParticipants} />
+            <HeadToHead participants={displayedParticipants} linkNames={contest.resultVisible} />
           ) : displayedParticipants.length > 0 && displayedParticipants.length <= 4 ? (
-            <StaticMultiParticipantList participants={displayedParticipants} />
+            <StaticMultiParticipantList participants={displayedParticipants} linkNames={contest.resultVisible} />
           ) : displayedParticipants.length > 0 ? (
-            <MultiParticipantMarquee participants={displayedParticipants} />
+            <MultiParticipantMarquee participants={displayedParticipants} linkNames={contest.resultVisible} />
           ) : (
             <div className="flex min-h-16 items-center justify-center p-2 text-[11px] text-muted-foreground">
               选项尚未公布

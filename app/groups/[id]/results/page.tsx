@@ -22,6 +22,7 @@ import { createServerDataClient } from "@/lib/supabase/server-data";
 import { tallyResultsFromAggregates } from "@/lib/aggregate-tallies";
 import { loadVisibleContestTallies, type VisibleContestTallyRow } from "@/lib/visible-result-tallies";
 import { loadResultCandidates } from "@/lib/result-candidates";
+import { loadCandidateCharacterIds } from "@/lib/character-links";
 import type { Candidate, ContestCallingSession } from "@/lib/types";
 
 type ResultCandidate = Pick<
@@ -170,7 +171,7 @@ export default async function GroupResultsPage({
   }
 
   const talliesByContest = new Map<string, VisibleContestTallyRow[]>();
-  const resultData = await talliesPromise;
+  const [resultData, characterIds] = await Promise.all([talliesPromise, loadCandidateCharacterIds(candidates.map(candidate => candidate.id))]);
   if (resultData.error) throw new Error("无法读取活动组结果，请稍后重试。");
   for (const tally of resultData.tallies) {
     const current = talliesByContest.get(tally.contest_id) ?? [];
@@ -206,7 +207,7 @@ export default async function GroupResultsPage({
           vote_type: contest.vote_type,
           resultPublishedAt,
         },
-        topResults: callingInProgress ? [] : results.slice(0, 4),
+        topResults: callingInProgress ? [] : results.slice(0, 4).map(result => ({ ...result, characterId: characterIds.get(result.candidateId) ?? null })),
         calling: callingSession
           ? {
               status: callingSession.status,

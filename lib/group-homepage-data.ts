@@ -9,6 +9,7 @@ import {
 import { loadContestResultVisibilityByContest } from "@/lib/result-visibility";
 import { loadPublicResultSnapshots } from "@/lib/public-result-snapshots";
 import { loadResultCandidates } from "@/lib/result-candidates";
+import { loadCandidateCharacterIds } from "@/lib/character-links";
 import { contestVoteHref } from "@/lib/vote-entry";
 import type { Candidate, Contest, Database } from "@/lib/types";
 import {
@@ -105,11 +106,11 @@ export async function loadGroupHomepageContests(params: {
         visibilityByContest.get(contest.id)?.fullResultsVisible === true,
     )
     .map((contest) => contest.id);
-  const resultData = await loadVisibleContestTallies(
+  const [resultData, characterIds] = await Promise.all([loadVisibleContestTallies(
     publicClient,
     scoreVisibleContestIds.filter((id) => !snapshots.has(id)),
     { includeAdminOverride: false },
-  );
+  ), loadCandidateCharacterIds(candidates.map(candidate => candidate.id))]);
   if (resultData.error) {
     console.error(
       `[group-homepage] result query failed: ${resultData.error.message}`,
@@ -156,6 +157,7 @@ export async function loadGroupHomepageContests(params: {
       const result = tallyByCandidate.get(candidate.id);
       return {
         id: candidate.id,
+        characterId: characterIds.get(candidate.id) ?? null,
         name: candidate.name,
         imageUrl: getPublicImageUrl(candidate.image_path),
         score: scoresVisible ? (result?.score ?? 0) : null,

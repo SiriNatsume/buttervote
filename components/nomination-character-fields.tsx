@@ -3,6 +3,7 @@
 import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
 import { CharacterSearchDialog } from "@/components/character-search-dialog";
 import { CharacterNamedReferencePicker } from "@/components/character-named-reference-picker";
+import { CharacterName } from "@/components/character-name";
 import { ImageCropUpload } from "@/components/image-crop-upload";
 import { CatalogCharacterDetails, NominationCharacterAutocomplete, readCharacterCatalog, type CatalogItem } from "@/components/nomination-character-autocomplete";
 import { NominationSourcePicker } from "@/components/nomination-source-picker";
@@ -174,7 +175,7 @@ export function NominationCharacterFields({ value, onChange, candidateName = "",
       />
       {value?.kind === "existing" ? (
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-sm text-muted-foreground">已选择本站角色 {value.name}</p>
+          <p className="text-sm text-muted-foreground">已选择本站角色 <CharacterName name={value.name} characterId={value.id} /></p>
           <Button type="button" variant="ghost" size="sm" disabled={disabled} onClick={() => {
             setSearchText(null);
             setVariantsInput(null);
@@ -269,7 +270,7 @@ export function StandaloneCharacterField({ value, onChange, required, disabled }
   const [text, setText] = useState("");
   if (value?.kind === "existing") return (
     <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-      <p>已关联本站角色 {value.name}</p>
+      <p>已关联本站角色 <CharacterName name={value.name} characterId={value.id} /></p>
       <Button type="button" variant="ghost" size="sm" disabled={disabled} onClick={() => {
         setText("");
         onChange(null);

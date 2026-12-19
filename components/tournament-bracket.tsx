@@ -1,4 +1,5 @@
 import { VoteImage } from "@/components/vote-image";
+import { CharacterName } from "@/components/character-name";
 import { Flag, Trophy, UserRound } from "lucide-react";
 import { getPublicImageUrl } from "@/lib/image/image-url";
 import type {
@@ -154,6 +155,7 @@ function MatchNode({ match }: { match: TournamentBracketMatch | null }) {
     left: match.left
       ? {
           name: match.left.name,
+          characterId: match.left.characterId,
           imageUrl: getPublicImageUrl(match.left.imagePath),
           score: match.left.score,
           normalScore: match.left.normalScore,
@@ -165,6 +167,7 @@ function MatchNode({ match }: { match: TournamentBracketMatch | null }) {
     right: match.right
       ? {
           name: match.right.name,
+          characterId: match.right.characterId,
           imageUrl: getPublicImageUrl(match.right.imagePath),
           score: match.right.score,
           normalScore: match.right.normalScore,
@@ -300,7 +303,7 @@ function ChampionCard({ champion }: { champion: TournamentBracketParticipant }) 
           )}
         </div>
         <span className="min-w-0 truncate text-sm font-bold text-[#3F2418]" title={champion.name}>
-          {champion.name}
+          <CharacterName name={champion.name} characterId={champion.characterId} />
         </span>
       </div>
     </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { CharacterName } from "@/components/character-name";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { formatDateTime } from "@/lib/time";
@@ -22,7 +23,7 @@ export type ExistingNomination = Pick<
   | "status"
   | "nominator_display_name"
   | "created_at"
->;
+> & { characterId?: string | null };
 
 export function ExistingNominationsList({
   nominations,
@@ -93,7 +94,7 @@ export function ExistingNominationsList({
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0">
                       <div className="break-words font-medium">
-                        {nomination.name}
+                        <CharacterName name={nomination.name} characterId={nomination.characterId} />
                       </div>
                       <p className="mt-2 break-words text-sm leading-6 text-muted-foreground">
                         {nomination.description || "暂无简介。"}

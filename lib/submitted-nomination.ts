@@ -2,7 +2,7 @@ import type { NominationDraft } from "./nomination-drafts";
 import type { Nomination, NominationStatus } from "./types";
 
 export type SubmittedNomination = Pick<Nomination,
-  "id" | "name" | "description" | "status" | "image_path" | "updated_at">;
+  "id" | "name" | "description" | "status" | "image_path" | "updated_at"> & { characterId?: string | null };
 
 type Entry = NominationDraft & { state: string; submittedStatus?: NominationStatus };
 

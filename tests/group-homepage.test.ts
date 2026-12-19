@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { GroupContestControl } from "../components/group-contest-control";
 import { formatRelativeContestTime } from "../components/relative-contest-time";
 import { formatContestOrdinal } from "../lib/contest-rank-styles";
 import {
@@ -34,6 +37,20 @@ function contest(
     ...overrides,
   };
 }
+
+test("group result cards link only associated characters, independently of the match trigger", () => {
+  const participant = { id: "candidate", name: "Linked character", characterId: "character-id",
+    imageUrl: null, score: 5, normalScore: 5, loveScore: 0, loveVoteCount: 0, isWinner: true };
+  const participants = [participant, { ...participant, id: "other", name: "Unlinked option", characterId: null }];
+  const render = (resultVisible: boolean) => renderToStaticMarkup(createElement(GroupContestControl, {
+    contest: contest("Fixture match", "published", { resultVisible, participants }), referenceNow: 0,
+  }));
+  const html = render(true);
+  assert.match(html, /<a[^>]*href="\/characters\/character-id"[^>]*>Linked character<\/a>/);
+  assert.doesNotMatch(html, /<button[^>]*>[\s\S]*?<a[^>]*>[\s\S]*?<\/button>/);
+  assert.doesNotMatch(html, /<a[^>]*>Unlinked option<\/a>/);
+  assert.doesNotMatch(render(false), /href="\/characters\//);
+});
 
 test("group homepage partitions statuses and uses natural Chinese title order", () => {
   const result = partitionGroupHomepageContests([

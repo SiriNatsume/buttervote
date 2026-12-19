@@ -7,6 +7,7 @@ import {
   ExistingNominationsList,
   type ExistingNomination,
 } from "@/components/existing-nominations-list";
+import { withNominationCharacterIds } from "@/lib/character-links";
 import {
   MyNominationsGroupedList,
   type MyNominationItem,
@@ -99,7 +100,10 @@ export default async function ContestMyNominationsPage({
   }
 
   const characterPolicy = await getContestCharacterPolicy(contest.id);
-  const nominationItems: MyNominationItem[] = (nominations ?? []).map((item) => ({
+  const [linkedOwnNominations, linkedExistingNominations] = await Promise.all([
+    withNominationCharacterIds(nominations ?? []), withNominationCharacterIds(existingNominations ?? []),
+  ]);
+  const nominationItems: MyNominationItem[] = linkedOwnNominations.map((item) => ({
     ...item,
     status: item.status as NominationStatus,
     contest: {
@@ -210,7 +214,7 @@ export default async function ContestMyNominationsPage({
             </p>
           ) : (
             <ExistingNominationsList
-              nominations={existingNominations ?? []}
+              nominations={linkedExistingNominations}
               showNominatorInfo={contest.show_nominator_info !== false}
               defaultOpen={false}
             />

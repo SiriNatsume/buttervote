@@ -1,6 +1,7 @@
 "use client";
 
 import { VoteImage } from "@/components/vote-image";
+import { CharacterName } from "@/components/character-name";
 import { useCurrentTime } from "@/components/use-current-time";
 import Link from "next/link";
 import {
@@ -28,6 +29,7 @@ import { actionStyles } from "@/lib/action-styles";
 
 export type TournamentMatchTooltipParticipant = {
   name: string;
+  characterId?: string | null;
   imageUrl: string | null;
   score: number | null;
   normalScore: number | null;
@@ -104,14 +106,12 @@ function ParticipantSummary({
   return (
     <div className="flex min-w-0 flex-1 flex-col items-center gap-1 text-center">
       <ParticipantAvatar participant={participant} />
-      <span
+      <CharacterName name={participant?.name ?? "待定"} characterId={participant?.characterId}
         className={cn(
           "min-w-0 break-words text-xs leading-4 text-[#3F2418]",
           participant?.isWinner ? "font-bold" : "font-medium",
         )}
-      >
-        {participant?.name ?? "待定"}
-      </span>
+      />
     </div>
   );
 }
@@ -243,14 +243,12 @@ function MultiParticipantSummary({
               {formatContestOrdinal(index + 1)}
             </span>
           ) : null}
-          <span
+          <CharacterName name={participant.name} characterId={participant.characterId}
             className={cn(
               "min-w-0 flex-1 break-words text-[11px] leading-4 text-[#3F2418]",
               showResults && index < 4 ? "font-bold" : "font-medium",
             )}
-          >
-            {participant.name}
-          </span>
+          />
           {showResults ? (
             <span
               className={cn(
@@ -513,7 +511,7 @@ export function TournamentMatchTooltip({
     function closeOnOutsidePointer(event: PointerEvent) {
       const target = event.target as Node;
       if (
-        triggerRef.current?.contains(target) ||
+        triggerRef.current?.parentElement?.contains(target) ||
         panelRef.current?.contains(target)
       ) {
         return;
@@ -564,23 +562,27 @@ export function TournamentMatchTooltip({
 
   return (
     <>
-      <button
-        ref={triggerRef}
-        type="button"
-        className={cn(
-          "block w-full min-w-0 max-w-full overflow-hidden text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B9854C] focus-visible:ring-offset-2",
-          inBracket ? "rounded-[3px]" : "rounded-2xl",
-        )}
-        aria-expanded={open}
-        aria-controls={open ? tooltipId : undefined}
+      <div className="group relative isolate w-full min-w-0 max-w-full"
         onMouseEnter={handleMouseEnter}
         onMouseLeave={scheduleHoverClose}
-        onFocus={() => setFocused(true)}
-        onBlur={handleBlur}
-        onClick={handleClick}
+        onClick={(event) => {
+          if (!(event.target as Element).closest("a,button")) setPinned(current => !current);
+        }}
       >
-        {children}
-      </button>
+        <button
+          ref={triggerRef}
+          type="button"
+          aria-label={data.contestTitle}
+          className={cn("absolute inset-0 z-10 block w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B9854C] focus-visible:ring-offset-2",
+            inBracket ? "rounded-[3px]" : "rounded-2xl")}
+          aria-expanded={open}
+          aria-controls={open ? tooltipId : undefined}
+          onFocus={() => setFocused(true)}
+          onBlur={handleBlur}
+          onClick={handleClick}
+        />
+        <div className="relative z-20 pointer-events-none text-left">{children}</div>
+      </div>
 
       {open && position
         ? createPortal(

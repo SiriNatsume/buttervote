@@ -12,6 +12,7 @@ import {
   Trophy,
 } from "lucide-react";
 import { CandidateCard } from "@/components/candidate-card";
+import { loadCandidateCharacterIds, withNominationCharacterIds } from "@/lib/character-links";
 import { Countdown } from "@/components/countdown";
 import {
   ExistingNominationsList,
@@ -62,6 +63,7 @@ export default async function ContestDetailPage({
   if (!contest || contest.archived_at) {
     notFound();
   }
+  const candidateCharacterIdsPromise = loadCandidateCharacterIds((candidates ?? []).map(candidate => candidate.id));
 
   const group = contest.group;
   const imageUrl = getPublicImageUrl(contest.image_path);
@@ -256,6 +258,9 @@ export default async function ContestDetailPage({
             : null;
 
   const CtaIcon = cta?.icon;
+  const [candidateCharacterIds, linkedNominations] = await Promise.all([
+    candidateCharacterIdsPromise, withNominationCharacterIds(existingNominations),
+  ]);
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-12 sm:px-6">
@@ -397,7 +402,7 @@ export default async function ContestDetailPage({
       {canShowExistingNominations ? (
         <div className="mb-8">
           <ExistingNominationsList
-            nominations={existingNominations}
+            nominations={linkedNominations}
             showNominatorInfo={contest.show_nominator_info !== false}
             defaultOpen={false}
           />
@@ -416,7 +421,7 @@ export default async function ContestDetailPage({
           {candidates.map((candidate) => (
             <CandidateCard
               key={candidate.id}
-              candidate={candidate}
+              candidate={{ ...candidate, characterId: candidateCharacterIds.get(candidate.id) ?? null }}
               showImage={contest.show_candidate_image}
               showDescription={contest.show_candidate_description}
               showNominatorInfo={contest.show_nominator_info}

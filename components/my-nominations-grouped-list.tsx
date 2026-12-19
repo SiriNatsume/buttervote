@@ -1,6 +1,7 @@
 "use client";
 
 import { VoteImage } from "@/components/vote-image";
+import { CharacterName } from "@/components/character-name";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useGroupExpansion } from "@/components/use-group-expansion";
@@ -35,6 +36,7 @@ export type MyNominationItem = {
   id: string;
   contest_id: string;
   name: string;
+  characterId?: string | null;
   description: string | null;
   status: NominationStatus;
   rejection_reason?: string | null;
@@ -217,7 +219,7 @@ function NominationCard({
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <CardTitle className="break-words text-lg leading-snug">
-                {nomination.name}
+                <CharacterName name={nomination.name} characterId={nomination.characterId} />
               </CardTitle>
               <NominationStatusBadge status={nomination.status} />
             </div>

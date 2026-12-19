@@ -19,6 +19,7 @@ import { statusLabel, voteTypeLabel } from "@/lib/contest-rules";
 import { getPublicImageUrl } from "@/lib/image/image-url";
 import { formatDateTime } from "@/lib/time";
 import type { TallyResult } from "@/lib/tally";
+import { CharacterName } from "@/components/character-name";
 import type {
   Contest,
   ContestCallingPhase,
@@ -198,7 +199,7 @@ export function GroupResultSummaryList({ summaries }: GroupResultSummaryListProp
                               </span>
                             </div>
                             <div className="truncate font-medium">
-                              {result.name}
+                              <CharacterName name={result.name} characterId={result.characterId} />
                             </div>
                           </div>
                         </div>

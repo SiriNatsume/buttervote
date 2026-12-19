@@ -1,4 +1,5 @@
 import { ChevronDown } from "lucide-react";
+import { CharacterName } from "@/components/character-name";
 import { ResultCandidateFinder } from "@/components/result-candidate-finder";
 import { VoteCandidateThumb } from "@/components/vote-candidate-thumb";
 import { buildResultScoreProgressModel } from "@/lib/result-score-progress";
@@ -108,7 +109,7 @@ export function ResultList({
                   </span>
                   <VoteCandidateThumb candidate={item} show={showImage} compact />
                   <span className="min-w-0 flex-1 break-words font-medium">
-                    {result.name}
+                    <CharacterName name={result.name} characterId={result.characterId} />
                     {result.isActive === false && <Badge variant="outline" className="ml-1.5">已删除</Badge>}
                     <span className="ml-1.5 hidden text-xs text-[#894824] group-aria-[current=true]/item:inline">已定位</span>
                   </span>
