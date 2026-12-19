@@ -6,7 +6,6 @@ import { createServerDataClient } from "@/lib/supabase/server-data";
 import { SiteAccountMenu } from "@/components/mobile-site-menu";
 import { BackToTop } from "@/components/back-to-top";
 import { AsyncSiteNavigation } from "@/components/async-site-navigation";
-import { MobileCharacterDirectoryLink } from "@/components/site-navigation";
 import type { SiteNavigationData } from "@/lib/page-navigation";
 import { getProfileAvatarUrl, getProfileDisplayName } from "@/lib/qq-profile-display";
 import logo from "@/img/网站logo.png";
@@ -52,7 +51,6 @@ export function SiteHeader({ navigation }: { navigation: Promise<SiteNavigationD
           <AsyncSiteNavigation navigation={navigation} />
         </Suspense>
         <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
-          <MobileCharacterDirectoryLink />
           <BackToTop />
           <Suspense fallback={null}>
             <SiteAccount />
