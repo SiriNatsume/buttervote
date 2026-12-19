@@ -39,3 +39,13 @@ export async function getCharacterProfile(id: string) {
   if (error) throw new Error("读取角色档案失败。", { cause: error });
   return data;
 }
+
+export async function getPublicCharacterTournamentAvatar(id: string) {
+  const { data, error } = await createPublicClient()
+    .rpc("get_public_character_tournament_avatar", { p_character_id: id });
+  if (error) {
+    console.error("读取角色参赛头像失败。", error);
+    return null;
+  }
+  return data;
+}
