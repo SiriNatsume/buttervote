@@ -149,4 +149,80 @@ begin
 end;
 $$;
 
+do $$
+declare
+  character_id uuid := gen_random_uuid();
+  historic_only uuid := gen_random_uuid();
+  old_event uuid := gen_random_uuid();
+  new_event uuid := gen_random_uuid();
+  old_poll uuid := gen_random_uuid();
+  new_poll uuid := gen_random_uuid();
+  match_poll uuid := gen_random_uuid();
+  old_root uuid := gen_random_uuid();
+  new_root uuid := gen_random_uuid();
+  match_candidate uuid := gen_random_uuid();
+  old_entry uuid := gen_random_uuid();
+  new_entry uuid := gen_random_uuid();
+  old_board uuid := gen_random_uuid();
+  historical_board uuid := gen_random_uuid();
+begin
+  insert into public.characters(id, name_zh, metadata, avatar_path) values
+    (character_id, 'Avatar fixture', '{"works":[{"name":"Fixture"}],"voice_actors":[]}', 'profile.jpg'),
+    (historic_only, 'Historical avatar fixture', '{"works":[{"name":"Fixture"}],"voice_actors":[]}', null);
+  insert into public.tournaments(id, name, status, created_at) values
+    (old_event, 'Older season', 'completed', '2025-01-01'),
+    (new_event, 'Newer season', 'active', '2026-01-01');
+  insert into public.contests(id, title, status, closed_result_visibility) values
+    (old_poll, 'Older screening', 'published', 'public'),
+    (new_poll, 'Newer screening', 'voting', 'public'),
+    (match_poll, 'Older match', 'published', 'public');
+  insert into public.tournament_stages(tournament_id, kind, contest_id, sequence) values
+    (old_event, 'screening', old_poll, 1), (old_event, 'knockout', match_poll, 2),
+    (new_event, 'screening', new_poll, 1);
+  insert into public.candidates(id, contest_id, name, image_path) values
+    (old_root, old_poll, 'Avatar fixture', 'older-root.jpg'),
+    (new_root, new_poll, 'Avatar fixture', 'newer-root.jpg'),
+    (match_candidate, match_poll, 'Avatar fixture', 'match.jpg');
+  insert into public.tournament_entries(id, tournament_id, root_candidate_id, current_candidate_id, character_id) values
+    (old_entry, old_event, old_root, match_candidate, character_id),
+    (new_entry, new_event, new_root, new_root, character_id);
+  insert into public.results(id, title, tournament_id, status, published_at) values
+    (old_board, 'Earlier standings', old_event, 'published', now()),
+    (historical_board, 'Historical standings', null, 'published', now());
+  insert into public.result_placements(result_id, tournament_entry_id, character_id, rank_from, rank_to) values
+    (old_board, old_entry, null, 1, 1),
+    (historical_board, null, character_id, 1, 1),
+    (historical_board, null, historic_only, 2, 2);
+
+  execute 'set local role anon';
+  if public.get_published_result(old_board)->'placements'->0->>'avatar_path' is distinct from 'older-root.jpg'
+    or public.get_published_result(historical_board)->'placements'->0->>'avatar_path' is distinct from 'profile.jpg'
+    or public.get_published_result(historical_board)->'placements'->1->>'avatar_path' is not null
+    or public.get_public_character_tournament_avatar(character_id) is distinct from 'newer-root.jpg'
+    or public.get_public_character_tournament_avatar(historic_only) is not null then
+    raise exception 'Expected season-specific root avatars, historical profile avatars and the latest visible season fallback';
+  end if;
+  execute 'reset role';
+
+  update public.candidates set image_path = null where id = new_root;
+  if public.get_public_character_tournament_avatar(character_id) is distinct from 'older-root.jpg' then
+    raise exception 'Expected the latest season with a nonempty root avatar';
+  end if;
+  update public.candidates set image_path = 'newer-root.jpg' where id = new_root;
+  update public.contests set status = 'draft' where id = new_poll;
+  if public.get_public_character_tournament_avatar(character_id) is distinct from 'older-root.jpg' then
+    raise exception 'A draft candidate avatar must not be visible in public history';
+  end if;
+  update public.candidates set is_active = false where id = old_root;
+  if public.get_published_result(old_board)->'placements'->0->>'avatar_path' is distinct from 'profile.jpg'
+    or public.get_public_character_tournament_avatar(character_id) is not null then
+    raise exception 'An inactive root must fall back to the profile avatar without using a later match';
+  end if;
+  update public.candidates set is_active = true, image_path = null where id = old_root;
+  if public.get_published_result(old_board)->'placements'->0->>'avatar_path' is distinct from 'profile.jpg' then
+    raise exception 'A missing root avatar must fall back to the profile avatar';
+  end if;
+end;
+$$;
+
 rollback;

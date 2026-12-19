@@ -8,7 +8,7 @@ import { TablePagination } from "@/components/table-pagination";
 import { VoteImage } from "@/components/vote-image";
 import { loadPublicCharacterContestHistory, loadPublicCharacterPlacements } from "@/lib/character-history";
 import { CHARACTER_SOURCE_LABELS, CHARACTER_SOURCE_URLS as refBase } from "@/lib/character-search/types";
-import { getCharacterProfile } from "@/lib/characters";
+import { getCharacterProfile, getPublicCharacterTournamentAvatar } from "@/lib/characters";
 import { formatResultRank, resultDestinationHref } from "@/lib/competition-results";
 import { getPublicImageUrl } from "@/lib/image/image-url";
 import { resultImageHref } from "@/lib/result-image";
@@ -54,11 +54,12 @@ export default async function CharacterProfilePage({ params, searchParams }: Pag
   if (!profile) return notFound();
 
   const pageNumber = z.coerce.number().int().positive().safeParse(query.pollPage);
-  const [placements, history] = await Promise.all([
+  const [placements, history, avatarPath] = await Promise.all([
     loadPublicCharacterPlacements(profile.id),
     loadPublicCharacterContestHistory(profile.id, pageNumber.success ? pageNumber.data : 1),
+    profile.avatar_path || getPublicCharacterTournamentAvatar(profile.id),
   ]);
-  const avatar = getPublicImageUrl(profile.avatar_path);
+  const avatar = getPublicImageUrl(avatarPath);
   const pollPageHref = (page: number) => `/characters/${profile.id}${page > 1 ? `?pollPage=${page}` : ""}#poll-history`;
   const refs = [...profile.character_external_refs].sort((a, b) =>
     a.provider.localeCompare(b.provider) || a.external_id.localeCompare(b.external_id),
