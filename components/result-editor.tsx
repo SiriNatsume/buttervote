@@ -1,15 +1,21 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { toast } from "sonner";
 import { FormSubmitButton } from "@/components/form-submit-button";
+import { ImageCropUpload } from "@/components/image-crop-upload";
+import { ResultDisplayGroupsEditor } from "@/components/result-display-groups-editor";
+import { ResultStandings } from "@/components/result-standings";
 import { SiteCharacterPicker } from "@/components/nomination-character-fields";
 import { TransitionActionForm } from "@/components/transition-action-form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { saveResultAction, setResultPublicationAction } from "@/lib/actions/result-actions";
-import { formatResultRank, type AdminResultDetail } from "@/lib/competition-results";
+import { resultDestinationHref, type AdminResultDetail } from "@/lib/competition-results";
+import { resultImageHref } from "@/lib/result-image";
 
 type EditorRow = {
   identity: string;
@@ -25,6 +31,7 @@ export function ResultEditor({ result, pages }: {
   result: AdminResultDetail;
   pages: Array<{ id: string; title: string; visibility: string }>;
 }) {
+  const router = useRouter();
   const historical = result.tournament_id === null;
   const [rows, setRows] = useState<EditorRow[]>(result.placements.map(row => ({
     identity: (historical ? row.character_id : row.tournament_entry_id)!,
@@ -38,15 +45,72 @@ export function ResultEditor({ result, pages }: {
   const [dirty, setDirty] = useState(false);
   const [picking, setPicking] = useState(false);
   const [pickerError, setPickerError] = useState("");
+  const [cropBusy, setCropBusy] = useState(false);
+  const [removingImage, setRemovingImage] = useState(false);
+  const imageBusy = cropBusy || removingImage;
   const published = result.status === "published";
+  const imageUrl = resultImageHref(result.id, result.revision);
+  const publicHref = resultDestinationHref(result.page?.visibility === "public" ? result.page.slug : null, result.homepage_group_id);
+
+  async function changeImage(image?: Blob) {
+    const body = new FormData();
+    body.set("revision", String(result.revision));
+    if (image) body.set("file", image, "result.jpg");
+    const response = await fetch(imageUrl, { method: image ? "POST" : "DELETE", body });
+    const data = await response.json().catch(() => null) as { url?: string; error?: string } | null;
+    if (!response.ok || (image && !data?.url)) {
+      throw new Error(data?.error ?? "保存赛事图片失败，请稍后重试。");
+    }
+    router.refresh();
+    return data?.url ?? "";
+  }
+
+  async function removeImage() {
+    setRemovingImage(true);
+    try {
+      await changeImage();
+      toast.success("赛事图片已移除。");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "移除赛事图片失败，请稍后重试。");
+    } finally {
+      setRemovingImage(false);
+    }
+  }
+
+  async function copyResultReference() {
+    try {
+      await navigator.clipboard.writeText("```result\n" + result.id + "\n```");
+      toast.success("Markdown 引用已复制。");
+    } catch {
+      toast.error("复制失败，请稍后重试。");
+    }
+  }
 
   return (
     <div className="space-y-5">
+      <section className="space-y-3 rounded-xl border bg-card p-4" aria-labelledby="result-image-title">
+        <h2 id="result-image-title" className="text-lg font-semibold">赛事图片</h2>
+        <div className="w-full max-w-48 space-y-2">
+          <ImageCropUpload
+            mode="result-poster"
+            currentUrl={result.has_image ? imageUrl : null}
+            saveImage={changeImage}
+            onBusyChange={setCropBusy}
+            disabled={dirty || removingImage}
+          />
+          {result.has_image && (
+            <Button type="button" size="sm" variant="ghost" disabled={dirty || imageBusy} onClick={removeImage}>
+              移除图片
+            </Button>
+          )}
+        </div>
+      </section>
+
       <TransitionActionForm action={saveResultAction} className="space-y-4">
         <input type="hidden" name="id" value={result.id} />
         <input type="hidden" name="revision" value={result.revision} />
         <input type="hidden" name="kind" value={historical ? "historical" : "tournament"} />
-        <div className="space-y-4" onChange={() => setDirty(true)}>
+        <fieldset className="min-w-0 space-y-4" disabled={imageBusy} onChange={() => setDirty(true)}>
           <div className="grid gap-4 rounded-xl border bg-card p-4 sm:grid-cols-[2fr_1fr]">
             <div className="space-y-2">
               <Label htmlFor="result-title">标题</Label>
@@ -71,6 +135,8 @@ export function ResultEditor({ result, pages }: {
               </div>
             )}
           </div>
+
+          <ResultDisplayGroupsEditor initialGroups={result.display_groups} onChange={() => setDirty(true)} />
 
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -133,8 +199,8 @@ export function ResultEditor({ result, pages }: {
               </div>
             )}
           </div>
-        </div>
-        <FormSubmitButton>{published ? "保存更正" : "保存草稿"}</FormSubmitButton>
+        </fieldset>
+        <FormSubmitButton disabled={imageBusy}>{published ? "保存更正" : "保存草稿"}</FormSubmitButton>
       </TransitionActionForm>
 
       <div className="flex flex-wrap items-center gap-3">
@@ -142,25 +208,19 @@ export function ResultEditor({ result, pages }: {
           <input type="hidden" name="id" value={result.id} />
           <input type="hidden" name="revision" value={result.revision} />
           <input type="hidden" name="publication" value={published ? "withdraw" : "publish"} />
-          <FormSubmitButton variant={published ? "outline" : "default"} disabled={dirty || rows.length === 0}>
+          <FormSubmitButton variant={published ? "outline" : "default"} disabled={dirty || imageBusy || rows.length === 0}>
             {published ? "撤回公开" : "发布榜单"}
           </FormSubmitButton>
         </TransitionActionForm>
         {dirty && <span className="text-sm text-muted-foreground">请先保存编辑。</span>}
-        {published && <Button asChild variant="outline"><Link href={`/results/${result.id}`}>打开公开榜单</Link></Button>}
+        {published && publicHref && <Button asChild variant="outline"><Link href={publicHref}>打开公开结果</Link></Button>}
+        <Button type="button" variant="outline" onClick={copyResultReference}>复制 Markdown 引用</Button>
       </div>
 
       {result.placements.length > 0 && (
         <details className="rounded-xl border bg-card p-4 text-sm">
           <summary className="cursor-pointer font-medium">预览已保存的名次</summary>
-          <ol className="mt-3 grid gap-2 sm:grid-cols-2">
-            {result.placements.map(row => (
-              <li key={row.id}>
-                <span className="mr-2 font-medium tabular-nums">{formatResultRank(row.rank_from, row.rank_to)}</span>
-                {row.name}
-              </li>
-            ))}
-          </ol>
+          <div className="mt-3"><ResultStandings result={result} /></div>
         </details>
       )}
       {picking && (

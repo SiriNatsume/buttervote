@@ -112,4 +112,44 @@ begin
 end;
 $$;
 
+do $$
+declare
+  board uuid := public.create_historical_result('Display group fixture');
+  character uuid := gen_random_uuid();
+  placements jsonb;
+  groups jsonb := '[{"from":3,"to":null,"label":"Later"},{"from":1,"to":2,"label":"First"}]';
+begin
+  insert into public.characters(id, name_zh, metadata) values
+    (character, 'Grouped fixture', '{"works":[{"name":"Fixture"}],"voice_actors":[]}');
+  placements := jsonb_build_array(jsonb_build_object('character_id', character, 'rank_from', 1, 'rank_to', 1));
+  perform public.save_result(board, 1, 'Display group fixture', null, null, placements, groups);
+  if public.get_result_admin(board)->'placements'->0->'work_names' is distinct from '["Fixture"]'::jsonb then
+    raise exception 'Rankings should return the character work names';
+  end if;
+  perform public.save_result(board, 2, 'Display group fixture', null, null, placements);
+  if (public.get_result_admin(board)->'display_groups') is distinct from groups then
+    raise exception 'A legacy save lost display groups';
+  end if;
+  begin
+    perform public.save_result(board, 3, 'Invalid display group fixture', null, null, placements,
+      '[{"from":1,"to":null,"label":"Overlap"},{"from":2,"to":3,"label":"A"}]');
+    raise exception 'Expected overlapping groups to be rejected';
+  exception when raise_exception then
+    if sqlerrm <> '分组名次区间无效或重叠。' then raise; end if;
+  end;
+  perform public.set_result_publication(board, 3, true);
+  if (public.get_published_result(board)->'display_groups') is distinct from groups
+    or (public.get_published_result(board)->>'title') is distinct from 'Display group fixture'
+    or has_function_privilege('anon', 'public.save_result(uuid, integer, text, date, uuid, jsonb, jsonb)', 'EXECUTE') then
+    raise exception 'Unexpected group configuration or permissions';
+  end if;
+  perform public.save_result(board, 4, 'Display group fixture', null, null, placements, '[]');
+  if public.get_published_result(board)->'display_groups' is distinct from '[]'::jsonb then
+    raise exception 'Clearing the configuration must restore the ungrouped result';
+  end if;
+  perform public.set_result_publication(board, 5, false);
+  if public.get_published_result(board) is not null then raise exception 'Withdrawn groups remain visible'; end if;
+end;
+$$;
+
 rollback;

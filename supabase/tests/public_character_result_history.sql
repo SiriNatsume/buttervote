@@ -66,7 +66,7 @@ begin
     or not exists (select 1 from public.get_public_character_placements(character_a)
       where result_id = historic_board and page_slug = 'history-' || page_id and rank_from = 2 and rank_to = 3)
     or not exists (select 1 from public.get_public_character_placements(character_a)
-      where result_id = station_board and bracket_group_id = group_id) then
+      where result_id = station_board and bracket_group_id = group_id and homepage_group_id = group_id) then
     raise exception 'Public placement history must combine both identities and expose only published destinations';
   end if;
   if (select count(*) from public.candidates c where c.direct_character_id = character_a
@@ -84,6 +84,22 @@ begin
     raise exception 'The public vote history must track both identities without exposing calling scores';
   end if;
   execute 'reset role';
+
+  -- Event dates take precedence over the considerably later publication dates
+  -- of reconstructed historical results. Missing dates stay at the end.
+  update public.results set event_date = '2025-01-01', published_at = '2026-12-01' where id = station_board;
+  update public.results set event_date = '2025-06-01', published_at = '2026-11-01' where id = historic_board;
+  if (select array_agg(h.result_id order by h.ordinality)
+      from public.get_public_character_placements(character_a) with ordinality h)
+     is distinct from array[historic_board, station_board] then
+    raise exception 'Character placement history must sort by event date';
+  end if;
+  update public.results set event_date = null where id = historic_board;
+  if (select array_agg(h.result_id order by h.ordinality)
+      from public.get_public_character_placements(character_a) with ordinality h)
+     is distinct from array[station_board, historic_board] then
+    raise exception 'Undated historical results must follow dated events';
+  end if;
 
   update public.characters set name_zh = 'Renamed original' where id = character_a;
   update public.site_pages set slug = 'moved-' || page_id where id = page_id;
@@ -103,6 +119,16 @@ begin
     raise exception 'Hidden source links and inherited polls must disappear while the published final standings remain';
   end if;
   execute 'reset role';
+
+  update public.contest_group_homepage_settings set show_final_result = true where contest_group_id = group_id;
+  execute 'set local role anon';
+  if not exists (select from public.get_public_character_placements(character_a)
+    where result_id = station_board and homepage_group_id = group_id and bracket_group_id is null)
+    or public.get_published_result(station_board)->>'homepage_group_id' is distinct from group_id::text then
+    raise exception 'An enabled final ranking must provide a homepage destination even when the bracket is hidden';
+  end if;
+  execute 'reset role';
+  update public.contest_group_homepage_settings set show_final_result = false where contest_group_id = group_id;
 
   delete from public.site_pages where id = page_id;
   perform public.rebind_tournament_entry(event_id, entry_id, character_b);

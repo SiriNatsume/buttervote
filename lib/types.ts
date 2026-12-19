@@ -266,7 +266,7 @@ export type LoveVoteAllocation = {
 } & Record<string, unknown>;
 
 export type HomepageHeroValue = {
-  featuredType?: "group" | "contest" | "tournament";
+  featuredType?: "group" | "contest" | "tournament" | "result";
   featuredId?: string;
   title?: string;
   description?: string;
@@ -366,6 +366,8 @@ export type CompetitionResult = {
   id: string;
   title: string;
   event_date: string | null;
+  image_path: string | null;
+  display_groups: Json;
   tournament_id: string | null;
   page_id: string | null;
   status: ResultStatus;
@@ -458,6 +460,7 @@ export type HallOfFameEntry = {
 export type ContestGroupHomepageSettings = {
   contest_group_id: string;
   show_bracket: boolean;
+  show_final_result: boolean;
   featured_tournament_id: string | null;
   created_at: string;
   updated_at: string;
@@ -750,6 +753,7 @@ type Tables = {
     {
       contest_group_id: string;
       show_bracket?: boolean;
+      show_final_result?: boolean;
       featured_tournament_id?: string | null;
       created_at?: string;
       updated_at?: string;
@@ -998,7 +1002,7 @@ type Tables = {
     },
     Partial<Omit<TournamentDrawLog, "id" | "created_at">>
   >;
-  results: Table<CompetitionResult, never, never>;
+  results: Table<CompetitionResult, never, Pick<CompetitionResult, "image_path" | "revision">>;
   result_placements: Table<ResultPlacement, never, never>;
   tournament_matches: Table<
     TournamentMatch,
@@ -1476,6 +1480,7 @@ export type Database = {
           p_event_date: string | null;
           p_page_id: string | null;
           p_placements: Json;
+          p_display_groups?: Json;
         };
         Returns: number;
       };
@@ -1498,6 +1503,9 @@ export type Database = {
           page_slug: string | null;
           page_title: string | null;
           bracket_group_id: string | null;
+          homepage_group_id: string | null;
+          has_image: boolean;
+          revision: number;
         }[];
       };
       get_tournament_result_input: { Args: { p_tournament_id: string }; Returns: Json };

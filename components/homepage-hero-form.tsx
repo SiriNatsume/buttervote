@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { updateHomepageHeroAction } from "@/lib/actions/admin-actions";
 import type { HomepageHeroValue } from "@/lib/types";
 import { FormStatusFieldset } from "@/components/form-status-fieldset";
@@ -22,37 +22,29 @@ type Option = {
   id: string;
   label: string;
 };
+type HeroFeaturedType = NonNullable<HomepageHeroValue["featuredType"]>;
 
 export function HomepageHeroForm({
   groups,
   contests,
   tournaments,
+  results,
   value,
 }: {
   groups: Option[];
   contests: Option[];
   tournaments: Option[];
+  results: Option[];
   value?: HomepageHeroValue | null;
 }) {
-  const initialType =
-    value?.featuredType ??
-    (groups.length > 0
-      ? "group"
-      : contests.length > 0
-        ? "contest"
-        : "tournament");
-  const [featuredType, setFeaturedType] = useState<
-    "group" | "contest" | "tournament"
-  >(initialType);
-  const options = useMemo(
-    () =>
-      featuredType === "group"
-        ? groups
-        : featuredType === "contest"
-          ? contests
-          : tournaments,
-    [contests, featuredType, groups, tournaments],
-  );
+  const optionsByType: Record<HeroFeaturedType, Option[]> = { group: groups, contest: contests, tournament: tournaments, result: results };
+  const fallbackType: HeroFeaturedType = groups.length > 0 ? "group"
+    : contests.length > 0 ? "contest"
+    : tournaments.length > 0 || results.length === 0 ? "tournament" : "result";
+  const initialType = value?.featuredType && Object.hasOwn(optionsByType, value.featuredType)
+    ? value.featuredType : fallbackType;
+  const [featuredType, setFeaturedType] = useState<HeroFeaturedType>(initialType);
+  const options = optionsByType[featuredType];
   const preferredId =
     value?.featuredType === initialType ? value?.featuredId : undefined;
   const initialId =
@@ -61,15 +53,9 @@ export function HomepageHeroForm({
       : options[0]?.id ?? "";
   const [featuredId, setFeaturedId] = useState(initialId);
 
-  function handleTypeChange(nextType: "group" | "contest" | "tournament") {
+  function handleTypeChange(nextType: HeroFeaturedType) {
     setFeaturedType(nextType);
-    const nextOptions =
-      nextType === "group"
-        ? groups
-        : nextType === "contest"
-          ? contests
-          : tournaments;
-    setFeaturedId(nextOptions[0]?.id ?? "");
+    setFeaturedId(optionsByType[nextType][0]?.id ?? "");
   }
 
   return (
@@ -85,7 +71,7 @@ export function HomepageHeroForm({
               name="featuredType"
               value={featuredType}
               onValueChange={(nextValue) =>
-                handleTypeChange(nextValue as "group" | "contest" | "tournament")
+                handleTypeChange(nextValue as HeroFeaturedType)
               }
             >
               <SelectTrigger>
@@ -95,6 +81,7 @@ export function HomepageHeroForm({
                 <SelectItem value="group">活动组</SelectItem>
                 <SelectItem value="contest">活动</SelectItem>
                 <SelectItem value="tournament">赛事对阵图</SelectItem>
+                <SelectItem value="result">最终排名</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -144,7 +131,7 @@ export function HomepageHeroForm({
           <span>
             在首页 Hero 展示简介
             <span className="block text-xs leading-5 text-muted-foreground">
-              关闭后首页入口只显示标题和按钮，更适合宣传海报。
+              关闭后隐藏 Hero 简介。
             </span>
           </span>
         </Label>

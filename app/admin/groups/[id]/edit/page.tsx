@@ -59,7 +59,7 @@ export default async function EditGroupPage({
         .eq("contest_group_id", id).order("id")),
       supabase
         .from("contest_group_homepage_settings")
-        .select("show_bracket,featured_tournament_id")
+        .select("show_bracket,show_final_result,featured_tournament_id")
         .eq("contest_group_id", id)
         .maybeSingle(),
       supabase
@@ -243,6 +243,7 @@ export default async function EditGroupPage({
           <GroupHomepageAdminSettings
             groupId={group.id}
             showBracket={homepageSettings?.show_bracket ?? false}
+            showFinalResult={homepageSettings?.show_final_result ?? false}
             featuredTournamentId={
               homepageSettings?.featured_tournament_id ?? null
             }

@@ -13,6 +13,7 @@ import {
 import { toUserFacingError } from "@/lib/action-error";
 import { getPublicImageUrl } from "@/lib/image/image-url";
 import { voteUploadForm } from "@/lib/image/vote-upload-form";
+import { RESULT_IMAGE_HEIGHT, RESULT_IMAGE_MAX_BYTES, RESULT_IMAGE_WIDTH } from "@/lib/result-image";
 import { cn } from "@/lib/utils";
 import type { CharacterSearchItem } from "@/lib/character-search/types";
 import { LoadingButton } from "@/components/loading-button";
@@ -31,11 +32,21 @@ const CharacterSearchDialog = dynamic(
   { ssr: false, loading: () => <p role="status" className="text-xs text-muted-foreground">正在打开角色搜索…</p> },
 );
 
-export type ImageCropMode = "contest-cover" | "candidate-image" | "character-avatar";
+export type ImageCropMode = "contest-cover" | "candidate-image" | "character-avatar" | "result-poster";
 const MIN_CROP_ZOOM = 0.5;
 
 export type ImageCropUploadProps = {
-  mode: ImageCropMode;
+  disabled?: boolean;
+  onBusyChange?: (busy: boolean) => void;
+} & ({
+  mode: "result-poster";
+  currentUrl: string | null;
+  saveImage: (image: Blob) => Promise<string>;
+  allowSourceSearch?: never;
+  characterSearchQuery?: never;
+  onCharacterSelected?: never;
+} | {
+  mode: Exclude<ImageCropMode, "result-poster">;
   bucket?: string;
   storagePath: string;
   value?: {
@@ -52,12 +63,10 @@ export type ImageCropUploadProps = {
     imageSize: number;
     publicUrl: string;
   }) => void | Promise<void>;
-  disabled?: boolean;
-  onBusyChange?: (busy: boolean) => void;
   characterSearchQuery?: string;
   allowSourceSearch?: boolean;
   onCharacterSelected?: (item: CharacterSearchItem) => void;
-};
+});
 
 const modeConfig: Record<
   ImageCropMode,
@@ -98,23 +107,26 @@ const modeConfig: Record<
     maxSizeBytes: 800 * 1024,
     previewClassName: "aspect-square",
   },
+  "result-poster": {
+    label: "上传图片",
+    title: "裁剪赛事图片",
+    aspect: RESULT_IMAGE_WIDTH / RESULT_IMAGE_HEIGHT,
+    outputWidth: RESULT_IMAGE_WIDTH,
+    outputHeight: RESULT_IMAGE_HEIGHT,
+    maxSizeBytes: RESULT_IMAGE_MAX_BYTES,
+    previewClassName: "aspect-[3/4]",
+  },
 };
 
-export function ImageCropUpload({
-  mode,
-  bucket = "vote-images",
-  storagePath,
-  value,
-  onUploaded,
-  disabled = false,
-  onBusyChange,
-  characterSearchQuery,
-  allowSourceSearch = true,
-  onCharacterSelected,
-}: ImageCropUploadProps) {
+export function ImageCropUpload(props: ImageCropUploadProps) {
+  const { mode, disabled = false, onBusyChange, characterSearchQuery, allowSourceSearch = true,
+    onCharacterSelected } = props;
+  const sourceSearch = mode !== "contest-cover" && mode !== "result-poster" && allowSourceSearch;
+  const value = props.mode === "result-poster" ? undefined : props.value;
   const inputRef = useRef<HTMLInputElement>(null);
   const config = modeConfig[mode];
   const [previewUrl, setPreviewUrl] = useState<string | null>(() => {
+    if (props.mode === "result-poster") return props.currentUrl;
     const url = getPublicImageUrl(value?.imagePath);
     return url && value?.imageVersion ? `${url}?v=${value.imageVersion}` : url;
   });
@@ -134,7 +146,7 @@ export function ImageCropUpload({
     return () => busyCallbackRef.current?.(false);
   }, [searchOpen, dialogOpen, isUploading]);
 
-  const outputMimeType = /\.jpe?g$/i.test(storagePath)
+  const outputMimeType = props.mode === "result-poster" || /\.jpe?g$/i.test(props.storagePath)
     ? "image/jpeg"
     : "image/webp";
   const outputFileName =
@@ -219,32 +231,33 @@ export function ImageCropUpload({
         maxSizeBytes: config.maxSizeBytes,
       });
 
-      const formData = await voteUploadForm(bucket, storagePath, result.blob, outputFileName);
-
-      const uploadResponse = await fetch("/api/uploads/vote-image", {
-        method: "POST",
-        body: formData,
-      });
-      const uploadResult = (await uploadResponse.json().catch(() => null)) as
-        | { publicUrl?: string; error?: string }
-        | null;
-
-      if (!uploadResponse.ok || !uploadResult?.publicUrl) {
-        throw new Error(uploadResult?.error ?? "上传失败，请稍后重试。");
+      let imageUrl: string;
+      if (props.mode === "result-poster") {
+        imageUrl = await props.saveImage(result.blob);
+      } else {
+        const { bucket = "vote-images", storagePath, onUploaded } = props;
+        const formData = await voteUploadForm(bucket, storagePath, result.blob, outputFileName);
+        const uploadResponse = await fetch("/api/uploads/vote-image", { method: "POST", body: formData });
+        const uploadResult = (await uploadResponse.json().catch(() => null)) as
+          | { publicUrl?: string; error?: string }
+          | null;
+        if (!uploadResponse.ok || !uploadResult?.publicUrl) {
+          throw new Error(uploadResult?.error ?? "上传失败，请稍后重试。");
+        }
+        imageUrl = uploadResult.publicUrl;
+        await onUploaded({
+          imagePath: storagePath,
+          imageWidth: result.width,
+          imageHeight: result.height,
+          imageSize: result.size,
+          publicUrl: imageUrl,
+        });
       }
-
-      await onUploaded({
-        imagePath: storagePath,
-        imageWidth: result.width,
-        imageHeight: result.height,
-        imageSize: result.size,
-        publicUrl: uploadResult.publicUrl,
-      });
 
       if (selectedCharacterRef.current) onCharacterSelected?.(selectedCharacterRef.current);
       selectedCharacterRef.current = null;
 
-      setPreviewUrl(uploadResult.publicUrl);
+      setPreviewUrl(imageUrl);
       setDialogOpen(false);
       setImageSrc(null);
       toast.success("上传成功");
@@ -299,7 +312,7 @@ export function ImageCropUpload({
         disabled={disabled || isUploading}
         onChange={handleFileChange}
       />
-      <div className={mode === "candidate-image" && allowSourceSearch ? "grid grid-cols-2 gap-2" : "flex flex-wrap gap-2"}>
+      <div className={mode === "candidate-image" && sourceSearch ? "grid grid-cols-2 gap-2" : "flex flex-wrap gap-2"}>
         <LoadingButton
           type="button"
           variant="outline"
@@ -313,14 +326,14 @@ export function ImageCropUpload({
           <UploadCloud className="size-4" />
           {previewUrl ? "替换图片" : config.label}
         </LoadingButton>
-        {mode !== "contest-cover" && allowSourceSearch ? (
+        {sourceSearch ? (
           <Button type="button" variant="outline" size="sm" className="w-full min-w-0 gap-1 px-1" disabled={disabled || isUploading}
             onClick={() => setSearchOpen(true)}>
             <Search className="size-4" />选择来源
           </Button>
         ) : null}
       </div>
-      {mode !== "contest-cover" && allowSourceSearch && searchOpen ? <CharacterSearchDialog onClose={() => setSearchOpen(false)}
+      {sourceSearch && searchOpen ? <CharacterSearchDialog onClose={() => setSearchOpen(false)}
         initialQuery={characterSearchQuery} onSelect={handleCharacterSelect} /> : null}
 
       <Dialog

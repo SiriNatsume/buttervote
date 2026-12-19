@@ -7,6 +7,7 @@ import { BarChart3, FileText, ImageIcon, Send, Settings, Trophy } from "lucide-r
 import { GroupContestControl } from "@/components/group-contest-control";
 import { GroupHomepageSection } from "@/components/group-homepage-section";
 import { GroupRecentResults } from "@/components/group-recent-results";
+import { ResultStandings } from "@/components/result-standings";
 import { GroupShareButton } from "@/components/group-share-button";
 import { SiteFooter } from "@/components/site-footer";
 import { TournamentBracket } from "@/components/tournament-bracket";
@@ -21,6 +22,7 @@ import {
 } from "@/lib/group-homepage";
 import { getPublicImageUrl } from "@/lib/image/image-url";
 import { canParticipateContestGroup } from "@/lib/permissions/user-groups";
+import { getPublishedTournamentResult } from "@/lib/published-results";
 import { applyScheduledTransitions } from "@/lib/scheduled-transitions";
 import { createClient } from "@/lib/supabase/server";
 import { createServerDataClient } from "@/lib/supabase/server-data";
@@ -87,7 +89,7 @@ export default async function GroupDetailPage({
       }),
       supabase
         .from("contest_group_homepage_settings")
-        .select("show_bracket,featured_tournament_id")
+        .select("show_bracket,show_final_result,featured_tournament_id")
         .eq("contest_group_id", id)
         .maybeSingle(),
       getCurrentProfile(),
@@ -106,7 +108,7 @@ export default async function GroupDetailPage({
   );
   const showBracket = settings?.show_bracket === true;
   const isRestricted = group.access_mode === "restricted";
-  const [homepageContests, relatedPages, bracket, canParticipate] = await Promise.all([
+  const [homepageContests, relatedPages, bracket, finalResult, canParticipate] = await Promise.all([
     loadGroupHomepageContests({
       publicClient: supabase,
       contests: publicHomepageContests,
@@ -115,6 +117,9 @@ export default async function GroupDetailPage({
     loadRelatedPages(supabase, id),
     showBracket && settings?.featured_tournament_id
       ? getTournamentBracket(supabase, settings.featured_tournament_id)
+      : null,
+    settings?.show_final_result && settings.featured_tournament_id
+      ? getPublishedTournamentResult(settings.featured_tournament_id)
       : null,
     isRestricted
       ? canParticipateContestGroup({ contestGroupId: group.id, profile, group })
@@ -257,6 +262,12 @@ export default async function GroupDetailPage({
         tabIndex={0}
       >
         <div className="shrink-0 space-y-8 lg:grow">
+          {finalResult && (
+            <GroupHomepageSection title="最终排名">
+              <ResultStandings result={finalResult} />
+            </GroupHomepageSection>
+          )}
+
           {showBracket ? (
             <GroupHomepageSection title="对阵图">
               {bracket && bracket.rounds.length > 0 ? (

@@ -9,9 +9,9 @@ import { VoteImage } from "@/components/vote-image";
 import { loadPublicCharacterContestHistory, loadPublicCharacterPlacements } from "@/lib/character-history";
 import { CHARACTER_SOURCE_LABELS, CHARACTER_SOURCE_URLS as refBase } from "@/lib/character-search/types";
 import { getCharacterProfile } from "@/lib/characters";
-import { formatResultRank } from "@/lib/competition-results";
+import { formatResultRank, resultDestinationHref } from "@/lib/competition-results";
 import { getPublicImageUrl } from "@/lib/image/image-url";
-import { sitePageHref } from "@/lib/site-pages";
+import { resultImageHref } from "@/lib/result-image";
 import { formatDate } from "@/lib/time";
 
 type PageProps = {
@@ -125,33 +125,35 @@ export default async function CharacterProfilePage({ params, searchParams }: Pag
           <p className="rounded-xl border bg-card p-4 text-sm text-muted-foreground">暂无已发布的最终排名。</p>
         ) : (
           <ul className="divide-y rounded-xl border bg-card">
-            {placements.map(placement => (
-              <li key={placement.result_id} className="flex items-start gap-4 p-4">
-                <div className="min-w-14 shrink-0 tabular-nums text-primary">
-                  <span className="text-xl font-semibold">{formatResultRank(placement.rank_from, placement.rank_to)}</span>
-                  <span className="ml-1 text-xs">名</span>
-                </div>
-                <div className="min-w-0 space-y-1.5">
-                  <Link href={`/results/${placement.result_id}`} className="break-words font-medium hover:underline">
-                    {placement.title}
-                  </Link>
-                  <div className="flex flex-wrap gap-x-3 gap-y-1 text-sm text-muted-foreground">
-                    {placement.event_date && (
-                      <time dateTime={placement.event_date}>{formatDate(placement.event_date)}</time>
-                    )}
-                    {placement.finish_stage && <span>{placement.finish_stage}</span>}
-                    {placement.page_slug && (
-                      <Link href={sitePageHref(placement.page_slug)} className="underline underline-offset-2">
-                        {placement.page_title ?? "历史结果页"}
+            {placements.map(placement => {
+              const href = resultDestinationHref(placement.page_slug, placement.homepage_group_id);
+              return (
+                <li key={placement.result_id} className="flex items-center gap-3 p-3 sm:gap-4 sm:p-4">
+                  {placement.has_image && (
+                    // eslint-disable-next-line @next/next/no-img-element -- This image endpoint checks the board's publication status.
+                    <img src={resultImageHref(placement.result_id, placement.revision)} alt={placement.title + "海报"}
+                      width={48} height={64} loading="lazy" className="aspect-[3/4] w-12 shrink-0 rounded-md object-cover" />
+                  )}
+                  <div className="min-w-0 flex-1 space-y-1">
+                    {href ? (
+                      <Link href={href} className="break-words font-semibold text-primary underline-offset-2 hover:underline">
+                        {placement.title}
                       </Link>
-                    )}
-                    {placement.bracket_group_id && (
-                      <Link href={`/groups/${placement.bracket_group_id}`} className="underline underline-offset-2">对阵图</Link>
-                    )}
+                    ) : <p className="break-words font-semibold">{placement.title}</p>}
+                    <div className="flex flex-wrap gap-x-3 gap-y-1 text-sm text-muted-foreground">
+                      {placement.event_date && (
+                        <time dateTime={placement.event_date}>{formatDate(placement.event_date)}</time>
+                      )}
+                      {placement.finish_stage && <span>{placement.finish_stage}</span>}
+                    </div>
                   </div>
-                </div>
-              </li>
-            ))}
+                  <div className="shrink-0 whitespace-nowrap text-right font-semibold tabular-nums text-primary">
+                    <span className="text-lg">{formatResultRank(placement.rank_from, placement.rank_to)}</span>
+                    <span className="ml-1 text-xs">名</span>
+                  </div>
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>

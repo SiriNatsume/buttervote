@@ -44,7 +44,8 @@ export async function loadPublicCharacterPlacements(characterId: string) {
   const db = createPublicClient();
   const { data, error } = await fetchAllRows(() => db.rpc("get_public_character_placements", {
     p_character_id: characterId,
-  }, { count: "exact" }));
+  }, { count: "exact" }).order("event_date", { ascending: false, nullsFirst: false })
+    .order("title", { ascending: false }).order("result_id"));
   if (error) throw new Error("读取角色最终排名失败。", { cause: error });
   return data;
 }

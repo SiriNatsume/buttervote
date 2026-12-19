@@ -6,7 +6,7 @@ import { Eye, Save } from "lucide-react";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { MarkdownEditor } from "@/components/markdown-editor";
-import { MarkdownRenderer } from "@/components/markdown-renderer";
+import { MarkdownPreview } from "@/components/markdown-preview";
 import { LoadingButton } from "@/components/loading-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -243,7 +243,7 @@ export function SitePageForm({ initialValue }: { initialValue: SitePageFormValue
           )}
         >
           {value.contentMarkdown ? (
-            <MarkdownRenderer source={value.contentMarkdown} />
+            <MarkdownPreview source={value.contentMarkdown} />
           ) : (
             <p className="text-sm text-muted-foreground">预览将在这里显示。</p>
           )}

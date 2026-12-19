@@ -102,7 +102,7 @@ const inheritSchema = z.object({
 });
 
 const homepageHeroSchema = z.object({
-  featuredType: z.enum(["group", "contest", "tournament"]),
+  featuredType: z.enum(["group", "contest", "tournament", "result"]),
   featuredId: z.string().uuid(),
   title: z.string().trim().max(160).optional(),
   description: z.string().trim().max(1000).optional(),
@@ -1803,29 +1803,26 @@ export async function updateHomepageHeroAction(formData: FormData) {
   }
 
   const supabase = await createServerDataClient();
-  const { data: featured } =
-    parsed.data.featuredType === "group"
-      ? await supabase
-          .from("contest_groups")
-          .select("id")
-          .eq("id", parsed.data.featuredId)
-          .maybeSingle()
-      : parsed.data.featuredType === "contest"
-        ? await supabase
-            .from("contests")
-            .select("id")
-            .eq("id", parsed.data.featuredId)
-            .is("archived_at", null)
-            .maybeSingle()
-        : await supabase
-            .from("tournaments")
-            .select("id")
-            .eq("id", parsed.data.featuredId)
-            .neq("status", "archived")
-            .maybeSingle();
+  const { featuredType, featuredId } = parsed.data;
+  let featuredQuery;
+  switch (featuredType) {
+    case "group":
+      featuredQuery = supabase.from("contest_groups").select("id").eq("id", featuredId);
+      break;
+    case "contest":
+      featuredQuery = supabase.from("contests").select("id").eq("id", featuredId).is("archived_at", null);
+      break;
+    case "tournament":
+      featuredQuery = supabase.from("tournaments").select("id").eq("id", featuredId).neq("status", "archived");
+      break;
+    case "result":
+      featuredQuery = supabase.from("results").select("id").eq("id", featuredId).eq("status", "published");
+      break;
+  }
+  const { data: featured } = await featuredQuery.maybeSingle();
 
   if (!featured) {
-    return actionFailure("推荐对象不存在。");
+    return actionFailure(featuredType === "result" ? "请选择已发布的最终排名。" : "推荐对象不存在。");
   }
 
   const { data: existing } = await supabase

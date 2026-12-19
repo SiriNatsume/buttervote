@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { toUserFacingError } from "@/lib/action-error";
 import { getActionAdmin } from "@/lib/auth";
+import { resultDisplayGroupsSchema, type ResultDisplayGroup } from "@/lib/result-display-groups";
 import { createRequiredServiceClient } from "@/lib/supabase/service";
 import { calculateTournamentFinalStandings } from "@/lib/tournament-final-standings";
 
@@ -21,7 +22,11 @@ const placement = z.object({
 }).refine(row => row.rank_to >= row.rank_from, "名次终点不能小于起点。");
 
 function refreshResult(id: string) {
+  revalidatePath("/");
   revalidatePath("/admin/results");
+  revalidatePath("/characters/[id]", "page");
+  revalidatePath("/groups/[id]", "page");
+  revalidatePath("/pages/[slug]", "page");
   revalidatePath(`/admin/results/${id}`);
   revalidatePath(`/results/${id}`);
 }
@@ -66,11 +71,26 @@ export async function saveResultAction(form: FormData) {
   })));
   if (!rows.success) return { ok: false, error: "请检查名次区间和明细内容。名次须为正整数。" };
 
+  let displayGroups: ResultDisplayGroup[] | undefined;
+  const groupInput = form.get("displayGroups");
+  if (groupInput !== null) {
+    let value: unknown;
+    try {
+      value = JSON.parse(String(groupInput));
+    } catch {
+      return { ok: false, error: "排名分组格式无效。" };
+    }
+    const parsedGroups = resultDisplayGroupsSchema.safeParse(value);
+    if (!parsedGroups.success) return { ok: false, error: "请检查分组名称和名次区间，区间不能重叠。" };
+    displayGroups = parsedGroups.data;
+  }
+
   const { id, revision, title, eventDate, pageId } = board.data;
   const db = createRequiredServiceClient();
   const { error } = await db.rpc("save_result", {
     p_result_id: id, p_revision: revision, p_title: title,
     p_event_date: eventDate, p_page_id: pageId, p_placements: rows.data,
+    ...(displayGroups !== undefined ? { p_display_groups: displayGroups } : {}),
   });
   if (error) return { ok: false, error: toUserFacingError(error.message) };
   refreshResult(id);

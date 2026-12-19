@@ -13,6 +13,7 @@ import {
 import { requireAdmin } from "@/lib/auth";
 import { getSiteNavigationSettings } from "@/lib/site-navigation";
 import { createServerDataClient } from "@/lib/supabase/server-data";
+import { fetchAllRows } from "@/lib/supabase-pagination";
 import type { HomepageBracketValue, HomepageHeroValue } from "@/lib/types";
 
 export default async function AdminHomepagePage({
@@ -27,6 +28,7 @@ export default async function AdminHomepagePage({
     { data: groups },
     { data: contests },
     { data: tournaments },
+    { data: results, error: resultsError },
     { data: heroSetting },
     { data: bracketSetting },
     navigation,
@@ -47,6 +49,8 @@ export default async function AdminHomepagePage({
         .select("id,name")
         .neq("status", "archived")
         .order("created_at", { ascending: false }),
+      fetchAllRows(() => supabase.from("results").select("id,title").eq("status", "published")
+        .order("event_date", { ascending: false, nullsFirst: false }).order("title").order("id")),
       supabase
         .from("site_settings")
         .select("value")
@@ -59,6 +63,7 @@ export default async function AdminHomepagePage({
         .maybeSingle(),
       getSiteNavigationSettings(),
     ]);
+  if (resultsError) throw new Error("读取首页可推荐的最终排名失败。", { cause: resultsError });
   const heroValue = (heroSetting?.value ?? null) as HomepageHeroValue | null;
   const bracketValue = (bracketSetting?.value ?? null) as HomepageBracketValue | null;
   const groupOptions = (groups ?? []).map((group) => ({
@@ -124,6 +129,7 @@ export default async function AdminHomepagePage({
                 label: contest.title,
               }))}
               tournaments={tournamentOptions}
+              results={(results ?? []).map(result => ({ id: result.id, label: result.title }))}
               value={heroValue}
             />
           </CardContent>
@@ -134,6 +140,9 @@ export default async function AdminHomepagePage({
             <CardTitle>Hero 图片</CardTitle>
           </CardHeader>
           <CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
+            {heroValue?.featuredType === "result" && (
+              <p className="mb-3 text-sm text-muted-foreground">当前 Hero 展示排名控件，图片配置用于图片型推荐。</p>
+            )}
             <HomepageHeroUploader
               value={{
                 imagePath: heroValue?.imagePath ?? null,

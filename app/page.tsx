@@ -6,6 +6,7 @@ import {
   type ContestGroupCardGroup,
 } from "@/components/contest-group-card";
 import { HomepageHeroPanel } from "@/components/homepage-hero-panel";
+import { ResultStandings } from "@/components/result-standings";
 import { VoteImage } from "@/components/vote-image";
 import { HomepageSidebar, HomepageSidebarSkeleton } from "@/components/homepage-sidebar";
 import { MascotEmptyState, MascotFigure } from "@/components/mascot";
@@ -16,6 +17,8 @@ import { applyScheduledTransitions } from "@/lib/scheduled-transitions";
 import { createClient } from "@/lib/supabase/server";
 import { createServerDataClient } from "@/lib/supabase/server-data";
 import { getPublicSiteSettings } from "@/lib/site-settings";
+import { getPublishedResult } from "@/lib/published-results";
+import { resultDestinationHref } from "@/lib/competition-results";
 import { getTournamentBracket } from "@/lib/tournament-bracket";
 import type { TournamentBracketData } from "@/lib/tournament-bracket";
 import type { HomepageBracketValue, HomepageHeroValue } from "@/lib/types";
@@ -70,6 +73,12 @@ export default async function HomePage() {
   }
   const heroValue = (settings.get("homepage_hero") ?? null) as HomepageHeroValue | null;
   const bracketValue = (settings.get("homepage_bracket") ?? null) as HomepageBracketValue | null;
+  const heroResultPromise = heroValue?.featuredType === "result" && heroValue.featuredId
+    ? getPublishedResult(heroValue.featuredId).catch(error => {
+      console.error("[homepage-hero] final result lookup failed", error);
+      return null;
+    })
+    : Promise.resolve(null);
   const bracketTournamentId = settings.has("homepage_bracket")
     ? bracketValue?.tournamentId ?? null
     : heroValue?.featuredType === "tournament"
@@ -201,6 +210,8 @@ export default async function HomePage() {
     }
   }
 
+  const heroResult = await heroResultPromise;
+  const heroResultHref = heroResult && resultDestinationHref(heroResult.page?.slug, heroResult.homepage_group_id);
   const originalHeroImageUrl = getPublicImageUrl(hero?.imagePath);
   const heroImageUrl = originalHeroImageUrl && heroValue?.imagePath && heroValue.imageVersion
     ? `${originalHeroImageUrl}?v=${heroValue.imageVersion}`
@@ -226,6 +237,23 @@ export default async function HomePage() {
           data-homepage-hero
           className="mb-8 overflow-hidden rounded-3xl border border-[#EED8AA]/80 bg-[#FFF8E8] shadow-sm lg:mb-10"
         >
+          {heroResult ? (
+            <div className="space-y-4 p-2 min-[360px]:p-4 sm:p-6">
+              <header className="min-w-0">
+                <h1 className="break-words text-xl font-bold leading-tight sm:text-2xl">
+                  {heroResultHref ? (
+                    <Link href={heroResultHref} className="hover:underline underline-offset-4">
+                      {heroValue?.title || heroResult.title}
+                    </Link>
+                  ) : heroValue?.title || heroResult.title}
+                </h1>
+                {heroValue?.showDescription !== false && heroValue?.description && (
+                  <p className="mt-2 break-words text-sm leading-relaxed text-muted-foreground">{heroValue.description}</p>
+                )}
+              </header>
+              <ResultStandings key={heroResult.id} result={heroResult} />
+            </div>
+          ) : (
           <div className="relative bg-[#FFF3D0]">
             <Link
               href={activeHero.href}
@@ -264,6 +292,7 @@ export default async function HomePage() {
               imageUrl={heroImageUrl}
             />
           </div>
+          )}
         </section>
 
         <aside className="homepage-aside mb-8 min-w-0 lg:mb-0" aria-label="投票与提名概览" tabIndex={0}>
