@@ -39,8 +39,8 @@ export type TournamentMatchTooltipParticipant = {
 };
 
 export type TournamentMatchTooltipData = {
-  contestId: string;
-  voteHref: string;
+  contestId?: string;
+  voteHref?: string;
   detailsHref?: string;
   contestTitle: string;
   status: ContestStatus;
@@ -196,8 +196,8 @@ export function resolveTournamentMatchPresentation(
     showBreakdown,
     timeIsEnd: displayState === "closed" || displayState === "results",
     scoreQualifier:
-      showResults && !data.breakdownVisible ? "（不含真爱票权重）" : null,
-    tiebreakExplanation: showBreakdown ? data.tiebreakExplanation : null,
+      showResults && data.contestId && !data.breakdownVisible ? "（不含真爱票权重）" : null,
+    tiebreakExplanation: showBreakdown || (!data.contestId && showResults) ? data.tiebreakExplanation : null,
   };
 }
 
@@ -291,7 +291,7 @@ function TooltipPanel({
       aria-label={`${data.contestTitle}比赛信息`}
       className="max-h-[calc(100dvh-24px)] overflow-x-hidden overflow-y-auto rounded-2xl border border-[#D8BF8B] bg-[#FFFCF4] shadow-[0_12px_35px_rgba(74,43,27,0.22)]"
     >
-      <div className="border-b border-[#E8DCC3] px-4 py-3 text-center">
+      {data.contestId ? <div className="border-b border-[#E8DCC3] px-4 py-3 text-center">
         <div className="text-[11px] font-medium text-[#8A6A45]">
           {timeIsCountdown ? "剩余时间" : timeIsEnd ? "结束时间" : "开始时间"}
         </div>
@@ -302,7 +302,7 @@ function TooltipPanel({
             formatDateTime(timeIsEnd ? data.scheduledEndsAt : data.scheduledStartsAt)
           )}
         </div>
-      </div>
+      </div> : <div className="border-b border-[#E8DCC3] px-4 py-2 text-center text-sm font-semibold text-[#4A2B1B]">{data.contestTitle}</div>}
 
       {multiParticipantMode ? (
         <MultiParticipantSummary
@@ -339,7 +339,7 @@ function TooltipPanel({
       </div>
       )}
 
-      {displayState === "voting" ? (
+      {displayState === "voting" && data.voteHref ? (
         <Link
           href={data.voteHref}
           className={cn(actionStyles.participation, tooltipActionClassName, detailRadius)}
@@ -348,7 +348,7 @@ function TooltipPanel({
         </Link>
       ) : null}
 
-      {showResults ? (
+      {showResults && data.contestId ? (
         <Link
           href={`/contests/${data.contestId}/results`}
           className={cn(actionStyles.view, tooltipActionClassName, detailRadius)}
@@ -366,51 +366,53 @@ function TooltipPanel({
       {showBreakdown ? (
         <>
           <div className={cn("mx-4 mb-3 grid grid-cols-[minmax(0,1fr)_92px_minmax(0,1fr)] items-center gap-y-1.5 bg-[#FFF8E8] py-2 text-xs", detailRadius)}>
-            <BreakdownValue value={totalVoteCount(data.left)} />
-            <span className="text-center text-[#7A6040]">总票数</span>
-            <BreakdownValue value={totalVoteCount(data.right)} />
-            <BreakdownValue value={data.left?.loveVoteCount} />
-            <span className="flex items-center justify-center whitespace-nowrap text-[#7A6040]">
-              <span className="relative inline-flex items-center justify-center">
-                <Heart
-                  className="absolute right-full mr-1 size-3 -translate-y-1/2 fill-[#E9969F] text-[#E9969F]"
-                  style={{ top: "50%" }}
-                  aria-hidden="true"
-                />
-                真爱票
-                {data.loveVoteWeight !== null ? (
-                  <span className={cn(
-                    "absolute left-full top-1/2 ml-1 -translate-y-1/2 bg-[#F8D7DE] px-1 py-0.5 text-[9px] font-semibold leading-none text-[#B34A62]",
-                    inBracket ? "rounded-[3px]" : "rounded-full",
-                  )}>
-                    x{data.loveVoteWeight}
-                  </span>
-                ) : null}
+            {data.contestId || data.left?.normalScore != null || data.right?.normalScore != null ? <>
+              <BreakdownValue value={data.contestId ? totalVoteCount(data.left) : data.left?.normalScore} />
+              <span className="text-center text-[#7A6040]">{data.contestId ? "总票数" : "普通票"}</span>
+              <BreakdownValue value={data.contestId ? totalVoteCount(data.right) : data.right?.normalScore} />
+            </> : null}
+            {data.contestId || data.left?.loveVoteCount != null || data.right?.loveVoteCount != null ? <>
+              <BreakdownValue value={data.left?.loveVoteCount} />
+              <span className="flex items-center justify-center whitespace-nowrap text-[#7A6040]">
+                <span className="relative inline-flex items-center justify-center">
+                  <Heart
+                    className="absolute right-full mr-1 size-3 -translate-y-1/2 fill-[#E9969F] text-[#E9969F]"
+                    style={{ top: "50%" }}
+                    aria-hidden="true"
+                  />
+                  真爱票
+                  {data.loveVoteWeight !== null ? (
+                    <span className={cn(
+                      "absolute left-full top-1/2 ml-1 -translate-y-1/2 bg-[#F8D7DE] px-1 py-0.5 text-[9px] font-semibold leading-none text-[#B34A62]",
+                      inBracket ? "rounded-[3px]" : "rounded-full",
+                    )}>
+                      x{data.loveVoteWeight}
+                    </span>
+                  ) : null}
+                </span>
               </span>
-            </span>
-            <BreakdownValue value={data.right?.loveVoteCount} />
+              <BreakdownValue value={data.right?.loveVoteCount} />
+            </> : null}
           </div>
-          {presentation.tiebreakExplanation ? (
-            <div className={cn("mx-4 mb-3 bg-[#F1F1F1] px-3 py-2 text-center text-xs italic leading-5 text-[#666]", detailRadius)}>
-              <div className="whitespace-pre-line">
-                {presentation.tiebreakExplanation}
-              </div>
-            </div>
-          ) : null}
         </>
+      ) : null}
+      {presentation.tiebreakExplanation ? (
+        <div className={cn("mx-4 mb-3 bg-[#F1F1F1] px-3 py-2 text-center text-xs italic leading-5 text-[#666]", detailRadius)}>
+          <div className="whitespace-pre-line">{presentation.tiebreakExplanation}</div>
+        </div>
       ) : null}
 
       <div className="flex items-center justify-between gap-3 border-t border-[#E8DCC3] px-4 py-2.5">
         <span className="text-[11px] text-[#8A6A45]">
           {pinned ? "点击外部可关闭" : "点击比赛可固定显示"}
         </span>
-        <Link
+        {data.contestId ? <Link
           href={data.detailsHref ?? `/contests/${data.contestId}`}
           className="inline-flex items-center gap-1 text-xs font-semibold text-[#9A5D2E] underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B9854C]"
         >
           进入比赛页面
           <ExternalLink className="size-3" aria-hidden="true" />
-        </Link>
+        </Link> : null}
       </div>
     </div>
   );
