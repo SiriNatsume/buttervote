@@ -20,6 +20,8 @@ import {
 import { formatDateTime } from "@/lib/time";
 import type { NominationStatus } from "@/lib/types";
 import type { ExistingNomination } from "@/components/existing-nominations-list";
+import { CharacterName } from "@/components/character-name";
+import { cn } from "@/lib/utils";
 import { nominationDisplay, type SubmittedNomination } from "@/lib/submitted-nomination";
 import { DescriptionTextarea } from "@/components/description-textarea";
 import { LoadingButton } from "@/components/loading-button";
@@ -117,7 +119,7 @@ function DuplicateNominationHint({
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="min-w-0">
                 <div className="break-words font-medium text-amber-950">
-                  {nomination.name}
+                  <CharacterName name={nomination.name} characterId={nomination.characterId} />
                 </div>
                 <p className="mt-1 line-clamp-2 break-words text-xs leading-5 text-amber-900/80">
                   {nomination.description || "暂无简介。"}
@@ -369,7 +371,9 @@ export function NominationCreateForm({
       <div className="space-y-4">
         {entries.map((entry, index) => {
           const submitted = entry.state === "success";
-          const display = nominationDisplay(entry, submittedById.get(entry.id));
+          const submittedNomination = submittedById.get(entry.id);
+          const display = nominationDisplay(entry, submittedNomination);
+          const characterId = submittedNomination?.characterId ?? (entry.character?.kind === "existing" ? entry.character.id : null);
           const publicImageUrl = getPublicImageUrl(display.imagePath);
           const imageUrl = publicImageUrl && display.imageVersion
             ? `${publicImageUrl}?v=${display.imageVersion}` : publicImageUrl;
@@ -377,15 +381,17 @@ export function NominationCreateForm({
           return (
             <section key={entry.id} className="rounded-2xl border border-[#EED8AA]/80 bg-[#FFFCF4]/90" aria-label={`提名 ${index + 1}`}>
               <div className="flex items-center gap-2 p-3 sm:p-4">
-                <button type="button" className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                <button type="button" className={cn("flex min-w-0 items-center gap-3 text-left", characterId ? "shrink-0" : "flex-1")}
+                  aria-label={display.name || `提名 ${index + 1}`}
                   disabled={submitted || isSubmitting || busyImages.has(entry.id)} aria-expanded={entry.expanded}
                   aria-controls={`nomination-fields-${entry.id}`}
                   onClick={() => updateEntry(entry.id, { expanded: !entry.expanded })}>
                   {submitted ? <CheckCircle2 className="size-5 shrink-0 text-green-700" /> : entry.expanded ? <ChevronDown className="size-5 shrink-0" /> : <ChevronRight className="size-5 shrink-0" />}
                   {imageUrl && !entry.expanded ? <VoteImage src={imageUrl} alt="" width={40} height={40} maxWidth={128} sizes="40px" className="size-10 shrink-0 rounded-xl object-cover" /> : null}
-                  <span className="min-w-0 flex-1 break-words font-medium">{display.name || `提名 ${index + 1}`}</span>
-                  <Badge variant="secondary" className="shrink-0">{submitted ? nominationStatusLabel[display.status] : entry.state === "submitting" ? "提交中" : entry.state === "error" ? "待处理" : hasNominationDraftContent(entry) && !getNominationDraftError(entry, requiresImage, descriptionMaxLength, characterPolicy) ? "已填完整" : "草稿"}</Badge>
+                  {!characterId && <span className="min-w-0 flex-1 break-words font-medium">{display.name || `提名 ${index + 1}`}</span>}
                 </button>
+                {characterId && <CharacterName name={display.name || `提名 ${index + 1}`} characterId={characterId} className="min-w-0 flex-1 break-words font-medium" />}
+                <Badge variant="secondary" className="shrink-0">{submitted ? nominationStatusLabel[display.status] : entry.state === "submitting" ? "提交中" : entry.state === "error" ? "待处理" : hasNominationDraftContent(entry) && !getNominationDraftError(entry, requiresImage, descriptionMaxLength, characterPolicy) ? "已填完整" : "草稿"}</Badge>
                 {!submitted ? <Button type="button" variant="ghost" size="icon" aria-label={`移除提名 ${index + 1}`}
                   disabled={isSubmitting || busyImages.has(entry.id)}
                   onClick={() => setEntries((current) => current.filter((item) => item.id !== entry.id))}>

@@ -1,4 +1,5 @@
 import { VoteImage } from "@/components/vote-image";
+import { CharacterName } from "@/components/character-name";
 import { Heart, ImageIcon, Megaphone } from "lucide-react";
 import { ContestCallingShareButton } from "@/components/contest-calling-share-button";
 import { Badge } from "@/components/ui/badge";
@@ -46,7 +47,7 @@ function phaseBadge(event: ContestCallingEventPayload | null, loveReady: boolean
   return <Badge variant="secondary">实时总分</Badge>;
 }
 
-function ScoreRows({ scores }: { scores: ContestCallingScoreSnapshot[] }) {
+function ScoreRows({ scores, characterIds }: { scores: ContestCallingScoreSnapshot[]; characterIds?: ReadonlyMap<string, string | null> }) {
   const topScore = Math.max(...scores.map((score) => score.score), 1);
 
   return (
@@ -63,7 +64,7 @@ function ScoreRows({ scores }: { scores: ContestCallingScoreSnapshot[] }) {
           <div className="flex items-center justify-between gap-3 text-sm">
             <div className="min-w-0 font-medium text-[#5C321E]">
               <span className="mr-2 text-[#B9854C]">#{score.position}</span>
-              <span className="break-words">{score.name}</span>
+              <CharacterName name={score.name} characterId={characterIds?.get(score.candidateId)} className="break-words" />
             </div>
             <div className="shrink-0 text-base font-semibold text-[#2F7A45]">
               {score.score}
@@ -81,11 +82,13 @@ export function ContestCallingStage({
   contestTitle,
   session,
   event: sourceEvent,
+  characterIds,
 }: {
   contestId: string;
   contestTitle: string;
   session: CallingSessionView;
   event: ContestCallingEventPayload | null;
+  characterIds?: ReadonlyMap<string, string | null>;
 }) {
   const currentStep = Math.max(0, Number(session.current_step) || 0);
   const totalSteps = Math.max(0, Number(session.total_steps) || 0);
@@ -132,7 +135,7 @@ export function ContestCallingStage({
             <div className="rounded-2xl border border-[#FFB3C1] bg-[#FFF1F3] p-5 text-center text-[#C73555]">
               普通票已全部显示，等待揭晓第一张真爱票。
             </div>
-            <ScoreRows scores={display.scores} />
+            <ScoreRows scores={display.scores} characterIds={characterIds} />
           </div>
         ) : event ? (
           <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(280px,360px)]">
@@ -159,7 +162,7 @@ export function ContestCallingStage({
                       : "基础唱票"}
                   </div>
                   <div className="mt-1 break-words text-2xl font-semibold text-[#5C321E]">
-                    {event.candidateSnapshot.name}
+                    <CharacterName name={event.candidateSnapshot.name} characterId={characterIds?.get(event.candidateSnapshot.candidateId)} />
                   </div>
                   <div
                     className={
@@ -180,7 +183,7 @@ export function ContestCallingStage({
             </div>
             <div className="space-y-3">
               <div className="text-sm font-medium text-[#5C321E]">当前榜单</div>
-              <ScoreRows scores={event.scores} />
+              <ScoreRows scores={event.scores} characterIds={characterIds} />
             </div>
           </div>
         ) : (

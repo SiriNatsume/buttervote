@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { loadResultCandidates } from "@/lib/result-candidates";
+import { loadCandidateCharacterIds } from "@/lib/character-links";
 import { ActivityBreadcrumb } from "@/components/activity-breadcrumb";
 import { notFound } from "next/navigation";
 import {
@@ -191,6 +192,7 @@ export default async function ResultsPage({
   const visibleCandidates = isAdmin
     ? candidates ?? []
     : (candidates ?? []).filter((candidate) => candidate.is_active !== false);
+  const characterIdsPromise = loadCandidateCharacterIds(visibleCandidates.map(candidate => candidate.id));
 
   const auditPageSize = 50;
   const scorePromise = canDisplayFullResults
@@ -260,12 +262,13 @@ export default async function ResultsPage({
     }));
   }
   const shouldHideLoveWeight = !resultVisibility.showWeightedLoveScore;
+  const characterIds = await characterIdsPromise;
   const results = canDisplayFullResults ? tallyResultsFromAggregates({
     candidates: visibleCandidates,
     tallies: scoreData.tallies,
     loveVoteWeight: group ? Number(group.love_vote_weight) : 1,
     showWeightedLoveScore: !shouldHideLoveWeight,
-  }) : [];
+  }).map(result => ({ ...result, characterId: characterIds.get(result.candidateId) ?? null })) : [];
   const showLoveBreakdown =
     canDisplayFullResults &&
     resultVisibility.showWeightedLoveScore &&
@@ -322,6 +325,7 @@ export default async function ResultsPage({
       contestTitle={contest.title}
       session={callingSession}
       event={currentCallingEvent}
+      characterIds={characterIds}
     />
   ) : null;
 

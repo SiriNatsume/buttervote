@@ -59,6 +59,7 @@ type BracketTournament = Pick<
 type BracketEntry = Pick<
   TournamentEntry,
   | "id"
+  | "character_id"
   | "root_candidate_id"
   | "current_candidate_id"
   | "source_candidate_id"
@@ -71,6 +72,7 @@ type BracketEntry = Pick<
 
 export type TournamentBracketParticipant = {
   entryId: string;
+  characterId?: string | null;
   name: string;
   imagePath: string | null;
   seedLabel: string | null;
@@ -406,7 +408,7 @@ async function loadTournamentBracket(
       ? structureClient
           .from("tournament_entries")
           .select(
-            "id,root_candidate_id,current_candidate_id,source_candidate_id,screening_rank,preliminary_group,preliminary_rank,is_group_winner,status",
+            "id,character_id,root_candidate_id,current_candidate_id,source_candidate_id,screening_rank,preliminary_group,preliminary_rank,is_group_winner,status",
           )
           .in("id", entryIds)
       : { data: [] },
@@ -554,6 +556,7 @@ async function loadTournamentBracket(
 
     return {
       entryId: entry.id,
+      characterId: entry.character_id,
       name: candidate.name,
       imagePath: candidate.image_path,
       seedLabel: seedLabel(entry),

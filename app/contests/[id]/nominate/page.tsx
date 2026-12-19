@@ -7,6 +7,7 @@ import { canParticipateContestGroup } from "@/lib/permissions/user-groups";
 import { createServerDataClient } from "@/lib/supabase/server-data";
 import { fetchAllRows } from "@/lib/supabase-pagination";
 import { ExistingNominationsList } from "@/components/existing-nominations-list";
+import { withNominationCharacterIds } from "@/lib/character-links";
 import { GroupAccessDeniedPanel } from "@/components/group-access-denied-panel";
 import { NominationCreateForm } from "@/components/nomination-create-form";
 import { getContestCharacterPolicy } from "@/lib/contest-character-policy";
@@ -89,6 +90,9 @@ export default async function NominatePage({
     getContestCharacterPolicy(contest.id),
   ]);
   const ownNominationCount = (ownNominations ?? []).filter((item) => item.status !== "rejected").length;
+  const [linkedExistingNominations, linkedOwnNominations] = await Promise.all([
+    withNominationCharacterIds(existingNominations ?? []), withNominationCharacterIds(ownNominations ?? []),
+  ]);
 
   let nomination:
     | {
@@ -178,18 +182,18 @@ export default async function NominatePage({
               maxNominations={isAdmin ? null : contest.max_nominations_per_user}
               initialNominationCount={ownNominationCount ?? 0}
               submittedNominationIds={(ownNominations ?? []).filter((item) => item.status !== "draft").map((item) => item.id)}
-              submittedNominations={ownNominations ?? []}
+              submittedNominations={linkedOwnNominations}
               nominationCountError={ownNominationError ? "暂时无法读取提名名额，请刷新后重试。" : null}
               descriptionMaxLength={contest.candidate_description_max_length}
               imageRequired={contest.nomination_image_required === true}
-              existingNominations={existingNominations ?? []}
+              existingNominations={linkedExistingNominations}
               showNominatorInfo={contest.show_nominator_info !== false}
             />
           </CardContent>
         </Card>
       {canViewExistingNominations ? (
         <ExistingNominationsList
-          nominations={existingNominations ?? []}
+          nominations={linkedExistingNominations}
           showNominatorInfo={contest.show_nominator_info !== false}
           defaultOpen={false}
         />

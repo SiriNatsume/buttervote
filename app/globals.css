@@ -104,6 +104,7 @@
 
 .group:hover .group-homepage-marquee-track,
 .group:focus .group-homepage-marquee-track,
+.group:focus-within .group-homepage-marquee-track,
 .group-homepage-marquee-paused {
   animation-play-state: paused;
 }

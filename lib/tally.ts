@@ -3,6 +3,7 @@ import { bothSupportCandidateIds, isBothSupportVote } from "@/lib/both-support";
 
 export type TallyResult = {
   candidateId: string;
+  characterId?: string | null;
   name: string;
   description?: string;
   imagePath?: string | null;

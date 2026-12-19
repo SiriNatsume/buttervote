@@ -4,6 +4,7 @@ export const GROUP_HOMEPAGE_RECENT_RESULT_LIMIT = 20;
 
 export type GroupHomepageParticipant = {
   id: string;
+  characterId?: string | null;
   name: string;
   imageUrl: string | null;
   score: number | null;
