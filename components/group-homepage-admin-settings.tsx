@@ -19,6 +19,7 @@ type Option = { id: string; label: string };
 export function GroupHomepageAdminSettings({
   groupId,
   showBracket,
+  showFinalResult,
   featuredTournamentId,
   tournaments,
   pages,
@@ -26,6 +27,7 @@ export function GroupHomepageAdminSettings({
 }: {
   groupId: string;
   showBracket: boolean;
+  showFinalResult: boolean;
   featuredTournamentId: string | null;
   tournaments: Option[];
   pages: Option[];
@@ -64,9 +66,9 @@ export function GroupHomepageAdminSettings({
     <div className="grid gap-6 lg:grid-cols-2">
       <div className="space-y-4 rounded-2xl border border-[#EED8AA]/70 p-4">
         <div>
-          <h3 className="font-semibold">对阵图区域</h3>
+          <h3 className="font-semibold">赛事展示</h3>
           <p className="mt-1 text-sm text-muted-foreground">
-            启用后，活动组首页会保留对阵图区域；未选择或尚未生成时显示空状态。
+            首页可显示所选赛事的对阵图和已发布最终排名。
           </p>
         </div>
         <TransitionActionForm
@@ -78,6 +80,10 @@ export function GroupHomepageAdminSettings({
           <label className="flex items-center gap-3 text-sm font-medium">
             <Checkbox name="showBracket" defaultChecked={showBracket} />
             在首页显示对阵图区域
+          </label>
+          <label className="flex items-center gap-3 text-sm font-medium">
+            <Checkbox name="showFinalResult" defaultChecked={showFinalResult} />
+            在首页显示最终排名
           </label>
           <div className="space-y-2">
             <Label htmlFor="featuredTournamentId">首页赛事</Label>
@@ -95,7 +101,7 @@ export function GroupHomepageAdminSettings({
               ))}
             </select>
           </div>
-          <FormSubmitButton loadingText="保存中...">保存对阵图设置</FormSubmitButton>
+          <FormSubmitButton loadingText="保存中...">保存赛事展示设置</FormSubmitButton>
         </TransitionActionForm>
       </div>
 

@@ -7,6 +7,7 @@ import {
   updateContestSettings,
 } from "@/lib/actions/admin-actions";
 import { requireAdmin } from "@/lib/auth";
+import { getContestCharacterPolicy } from "@/lib/contest-character-policy";
 import {
   closedResultVisibilityLabel,
   scheduledTransitionTargets,
@@ -81,6 +82,7 @@ export default async function EditContestPage({
   if (!contest) {
     notFound();
   }
+  const characterPolicy = await getContestCharacterPolicy(contest.id);
 
   let groupContests: Array<{ id: string; title: string }> = [];
   let groupCandidates: Array<{
@@ -326,6 +328,14 @@ export default async function EditContestPage({
                     </span>
                   </span>
                 </Label>
+                {characterPolicy !== "formal" && (
+                  <Label className="flex items-center gap-3 sm:col-span-2">
+                    <Checkbox name="require_linked_character" defaultChecked={characterPolicy === "required"} />
+                    <span>要求关联已有外部来源的本站角色
+                      <span className="block text-xs text-muted-foreground">关闭时可直接添加普通投票选项。</span>
+                    </span>
+                  </Label>
+                )}
               </div>
               <FormSubmitButton className="w-full sm:w-auto" loadingText="保存中...">
                 保存

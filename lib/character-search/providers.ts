@@ -10,6 +10,7 @@ import {
   type CharacterSearchResponse,
   type CharacterSearchSource,
   type CharacterSource,
+  type VndbVoiceActor,
 } from "./types";
 
 const PAGE_SIZE = 12;
@@ -54,7 +55,19 @@ const vndbSchema = z.object({
   results: z.array(z.object({
     id: z.string().regex(/^c\d+$/), name: z.string(), original: z.string().nullish(),
     image: z.object({ url: z.string() }).nullish(),
-    vns: z.array(z.object({ title: z.string(), alttitle: z.string().nullish() })).optional(),
+    vns: z.array(z.object({ id: z.string().optional(), title: z.string(), alttitle: z.string().nullish() })).optional(),
+  })),
+});
+
+const vndbVoiceActorsSchema = z.object({
+  results: z.array(z.object({
+    id: z.string(),
+    vns: z.array(z.object({
+      va: z.array(z.object({
+        character: z.object({ id: z.string() }),
+        staff: z.object({ id: z.string().regex(/^s[1-9][0-9]*$/), name: z.string(), original: z.string().nullish() }),
+      })),
+    })),
   })),
 });
 
@@ -139,6 +152,24 @@ function normalizeName(value: string) {
   return value.normalize("NFKC").replace(/\s+/g, "").toLowerCase();
 }
 
+export async function getVndbVoiceActors(characterId: string, options: Pick<SearchOptions, "signal" | "fetcher"> = {}) {
+  const raw = await requestJson("https://api.vndb.org/kana/character", {
+    filters: ["id", "=", characterId],
+    fields: "vns.va.character.id,vns.va.staff.id,vns.va.staff.name,vns.va.staff.original",
+    results: 1,
+  }, options);
+  const { results } = vndbVoiceActorsSchema.parse(raw);
+  const actors = new Map<string, VndbVoiceActor>();
+  for (const work of results.find(result => result.id === characterId)?.vns ?? []) {
+    for (const { character, staff } of work.va) {
+      if (character.id !== characterId || actors.has(staff.id)) continue;
+      const name = staff.original?.trim() || staff.name.trim();
+      if (name && name.length <= 300) actors.set(staff.id, { name, vndb_id: staff.id });
+    }
+  }
+  return [...actors.values()];
+}
+
 export async function searchCharacterSource(source: CharacterSource, query: string, page: number, options: SearchOptions = {}) {
   let items: CharacterSearchItem[];
   let hasMore: boolean;
@@ -177,6 +208,7 @@ export async function searchCharacterSource(source: CharacterSource, query: stri
       id: String(item.id), source,
       name: item.name.native || item.name.full || "",
       originalName: item.name.full || "",
+      nativeName: item.name.native || undefined,
       imageUrl: item.image?.large || item.image?.medium || "",
       thumbnailUrl: item.image?.medium || item.image?.large || "",
       sourceUrl: `https://anilist.co/character/${item.id}`,
@@ -186,15 +218,17 @@ export async function searchCharacterSource(source: CharacterSource, query: stri
   } else {
     const raw = await requestJson("https://api.vndb.org/kana/character", {
       filters: ["search", "=", query],
-      fields: "name,original,image.url,vns.title,vns.alttitle",
+      fields: "name,original,image.url,vns.id,vns.title,vns.alttitle",
       sort: "searchrank", results: PAGE_SIZE, page,
     }, options);
     const data = vndbSchema.parse(raw);
     items = data.results.map((item) => ({
       id: item.id, source, name: item.original || item.name, originalName: item.name,
+      nativeName: item.original || undefined,
       imageUrl: item.image?.url || "", thumbnailUrl: item.image?.url || "",
       sourceUrl: `https://vndb.org/${item.id}`,
       works: [...new Set(item.vns?.map((vn) => vn.alttitle || vn.title) ?? [])].slice(0, 2),
+      workRefs: item.vns?.flatMap(vn => vn.id ? [{ name: vn.alttitle || vn.title, vndb_id: vn.id }] : []),
     }));
     hasMore = data.more;
   }

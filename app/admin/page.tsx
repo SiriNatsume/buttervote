@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { FileText, FolderKanban, Home, Images, Paperclip, Trophy, UsersRound } from "lucide-react";
+import { ContactRound, FileText, FolderKanban, Home, Images, Paperclip, Trophy, UsersRound } from "lucide-react";
 import {
   AdminContestsGroupedList,
   type AdminContestItem,
@@ -7,6 +7,7 @@ import {
 } from "@/components/admin-contests-grouped-list";
 import { ContestForm } from "@/components/contest-form";
 import { NominationReviewTable } from "@/components/nomination-review-table";
+import { loadContestCharacterPolicies } from "@/lib/contest-character-policy";
 import { TablePagination } from "@/components/table-pagination";
 import { Button } from "@/components/ui/button";
 import {
@@ -37,7 +38,7 @@ export default async function AdminPage({
   let backwards = Boolean(cursor && query.reviewBefore);
   const loadReviewRows = (position: ReviewCursor | null, reverse: boolean) => {
     let request = supabase.from("nominations").select(
-      "id,contest_id,submitter_id,name,description,status,image_path,image_width,image_height,image_size,nominator_display_name,nominator_note,rejection_reason,rejected_at,created_at,updated_at,contests!inner(title,archived_at)",
+      "id,contest_id,submitter_id,name,description,status,image_path,image_width,image_height,image_size,nominator_display_name,nominator_note,rejection_reason,rejected_at,created_at,updated_at,selected_character_id,proposed_character,contests!inner(title,archived_at)",
     ).eq("status", "pending").is("contests.archived_at", null);
     if (position) {
       request = (reverse ? request.lte("created_at", position.created_at) : request.gte("created_at", position.created_at))
@@ -117,6 +118,7 @@ export default async function AdminPage({
   const profileById = new Map(
     (nominationProfiles ?? []).map((profile) => [profile.id, profile]),
   );
+  const characterPolicies = await loadContestCharacterPolicies(nominations.map(nomination => nomination.contest_id));
   const nominationsWithProfiles = (nominations ?? [])
     .filter((nomination) => {
       const contest = nomination.contests as { archived_at?: string | null } | null;
@@ -124,6 +126,7 @@ export default async function AdminPage({
     })
     .map((nomination) => ({
       ...nomination,
+      characterPolicy: characterPolicies.get(nomination.contest_id) ?? "optional",
       profiles: nomination.submitter_id
         ? profileById.get(nomination.submitter_id) ?? null
         : null,
@@ -155,6 +158,15 @@ export default async function AdminPage({
             <Link href="/admin/tournaments">
               <Trophy className="size-4" />
               赛制工具
+            </Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link href="/admin/results">最终排名</Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link href="/admin/characters">
+              <ContactRound className="size-4" />
+              角色档案
             </Link>
           </Button>
           <Button asChild variant="outline">

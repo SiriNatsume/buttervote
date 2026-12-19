@@ -6,6 +6,8 @@ import { MarkdownRenderer } from "@/components/markdown-renderer";
 import { PageTableOfContents } from "@/components/page-table-of-contents";
 import { getCurrentProfile } from "@/lib/auth";
 import { extractMarkdownHeadings } from "@/lib/markdown-headings";
+import { extractResultReferences } from "@/lib/markdown-result-references";
+import { loadPublishedResults } from "@/lib/published-results";
 import { pageVisibilityLabel } from "@/lib/site-pages";
 import { createClient } from "@/lib/supabase/server";
 import { createRequiredServiceClient } from "@/lib/supabase/service";
@@ -54,6 +56,7 @@ export default async function SitePageRoute({
   const page = await loadPage(slug);
   if (!page) notFound();
   const headings = extractMarkdownHeadings(page.content_markdown);
+  const results = await loadPublishedResults(extractResultReferences(page.content_markdown));
 
   return (
     <div className="mx-auto w-full max-w-7xl px-4 py-10 sm:px-6 sm:py-14">
@@ -87,7 +90,7 @@ export default async function SitePageRoute({
               </p>
             ) : null}
           </header>
-          <MarkdownRenderer source={page.content_markdown} />
+          <MarkdownRenderer source={page.content_markdown} results={results} />
         </article>
       </div>
     </div>

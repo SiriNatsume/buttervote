@@ -12,6 +12,7 @@ type GroupHomepageActionResult =
 const homepageSettingsSchema = z.object({
   groupId: z.string().uuid(),
   showBracket: z.boolean(),
+  showFinalResult: z.boolean(),
   featuredTournamentId: z.string().uuid().nullable(),
 });
 
@@ -21,6 +22,7 @@ const relatedPagesSchema = z.object({
 });
 
 function refreshGroupHomepage(groupId: string) {
+  revalidatePath("/characters/[id]", "page");
   revalidatePath(`/groups/${groupId}`);
   revalidatePath(`/groups/${groupId}/vote`);
   revalidatePath(`/groups/${groupId}/nominate`);
@@ -69,6 +71,7 @@ export async function updateGroupHomepageSettingsAction(
   const parsed = homepageSettingsSchema.safeParse({
     groupId: formData.get("groupId"),
     showBracket: formData.get("showBracket") === "on",
+    showFinalResult: formData.get("showFinalResult") === "on",
     featuredTournamentId:
       selectedTournament && selectedTournament !== "none"
         ? selectedTournament
@@ -94,6 +97,7 @@ export async function updateGroupHomepageSettingsAction(
     .upsert({
       contest_group_id: parsed.data.groupId,
       show_bracket: parsed.data.showBracket,
+      show_final_result: parsed.data.showFinalResult,
       featured_tournament_id: parsed.data.featuredTournamentId,
     });
   if (error) return { ok: false, error: error.message };

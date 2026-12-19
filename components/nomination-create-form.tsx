@@ -24,6 +24,8 @@ import { nominationDisplay, type SubmittedNomination } from "@/lib/submitted-nom
 import { DescriptionTextarea } from "@/components/description-textarea";
 import { LoadingButton } from "@/components/loading-button";
 import { ImageCropUpload } from "@/components/image-crop-upload";
+import { NominationCharacterFields, StandaloneCharacterField } from "@/components/nomination-character-fields";
+import type { ContestCharacterPolicy } from "@/lib/validation/nomination-character";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -150,6 +152,7 @@ export function NominationCreateForm({
   submittedNominationIds = [],
   submittedNominations = [],
   nominationCountError,
+  characterPolicy,
 }: {
   contestId: string;
   userId: string;
@@ -162,6 +165,7 @@ export function NominationCreateForm({
   submittedNominationIds?: string[];
   submittedNominations?: SubmittedNomination[];
   nominationCountError?: string | null;
+  characterPolicy: ContestCharacterPolicy;
 }) {
   const router = useRouter();
   const [entries, setEntries] = useState<DraftEntry[]>([]);
@@ -260,7 +264,7 @@ export function NominationCreateForm({
     focusIdRef.current = draft.id;
     setEntries((current) => [
       ...current.map((entry) => !busyImages.has(entry.id) && hasNominationDraftContent(entry) &&
-        !getNominationDraftError(entry, requiresImage, descriptionMaxLength)
+        !getNominationDraftError(entry, requiresImage, descriptionMaxLength, characterPolicy)
         ? { ...entry, expanded: false }
         : entry),
       draft,
@@ -276,7 +280,7 @@ export function NominationCreateForm({
       return;
     }
     const errors = new Map(pending.map((entry) => [
-      entry.id, getNominationDraftError(entry, requiresImage, descriptionMaxLength),
+      entry.id, getNominationDraftError(entry, requiresImage, descriptionMaxLength, characterPolicy),
     ]));
     if (Array.from(errors.values()).some(Boolean)) {
       setEntries((current) => current.map((entry) => {
@@ -300,6 +304,9 @@ export function NominationCreateForm({
         formData.set("name", entry.name);
         formData.set("description", entry.description);
         formData.set("nominator_display_name", nominatorDisplayName);
+        if (entry.character && (characterPolicy === "formal" || entry.character.kind === "existing")) {
+          formData.set("characterSelection", JSON.stringify(entry.character));
+        }
         if (entry.image) {
           for (const [key, value] of Object.entries(entry.image)) formData.set(key, String(value));
         }
@@ -368,7 +375,7 @@ export function NominationCreateForm({
             ? `${publicImageUrl}?v=${display.imageVersion}` : publicImageUrl;
           const duplicateInBatch = entry.name.trim() && entries.some((other) => other.id !== entry.id && normalizeSearch(other.name) === normalizeSearch(entry.name));
           return (
-            <section key={entry.id} className="overflow-hidden rounded-2xl border border-[#EED8AA]/80 bg-[#FFFCF4]/90" aria-label={`提名 ${index + 1}`}>
+            <section key={entry.id} className="rounded-2xl border border-[#EED8AA]/80 bg-[#FFFCF4]/90" aria-label={`提名 ${index + 1}`}>
               <div className="flex items-center gap-2 p-3 sm:p-4">
                 <button type="button" className="flex min-w-0 flex-1 items-center gap-3 text-left"
                   disabled={submitted || isSubmitting || busyImages.has(entry.id)} aria-expanded={entry.expanded}
@@ -377,7 +384,7 @@ export function NominationCreateForm({
                   {submitted ? <CheckCircle2 className="size-5 shrink-0 text-green-700" /> : entry.expanded ? <ChevronDown className="size-5 shrink-0" /> : <ChevronRight className="size-5 shrink-0" />}
                   {imageUrl && !entry.expanded ? <VoteImage src={imageUrl} alt="" width={40} height={40} maxWidth={128} sizes="40px" className="size-10 shrink-0 rounded-xl object-cover" /> : null}
                   <span className="min-w-0 flex-1 break-words font-medium">{display.name || `提名 ${index + 1}`}</span>
-                  <Badge variant="secondary" className="shrink-0">{submitted ? nominationStatusLabel[display.status] : entry.state === "submitting" ? "提交中" : entry.state === "error" ? "待处理" : hasNominationDraftContent(entry) && !getNominationDraftError(entry, requiresImage, descriptionMaxLength) ? "已填完整" : "草稿"}</Badge>
+                  <Badge variant="secondary" className="shrink-0">{submitted ? nominationStatusLabel[display.status] : entry.state === "submitting" ? "提交中" : entry.state === "error" ? "待处理" : hasNominationDraftContent(entry) && !getNominationDraftError(entry, requiresImage, descriptionMaxLength, characterPolicy) ? "已填完整" : "草稿"}</Badge>
                 </button>
                 {!submitted ? <Button type="button" variant="ghost" size="icon" aria-label={`移除提名 ${index + 1}`}
                   disabled={isSubmitting || busyImages.has(entry.id)}
@@ -390,10 +397,11 @@ export function NominationCreateForm({
                   <div className="grid gap-5 sm:grid-cols-[180px_minmax(0,1fr)]">
                     <div className="w-full max-w-[180px] space-y-2">
                       <Label className="inline-flex items-center gap-2"><ImagePlus className="size-4" />图片{requiresImage ? "（必填）" : "（选填）"}</Label>
-                      <ImageCropUpload mode="candidate-image" storagePath={nominationDraftImagePath(userId, entry.id)}
-                        value={entry.image ?? undefined} disabled={isSubmitting}
-                        characterSearchQuery={entry.name}
-                        onCharacterSelected={(character) => updateEntry(entry.id, { name: character.name.slice(0, 120), state: "editing", error: null })}
+                      <ImageCropUpload key={entry.character?.kind === "existing" ? entry.character.id : "manual"}
+                        mode="candidate-image" storagePath={nominationDraftImagePath(userId, entry.id)}
+                        value={entry.image ?? (entry.character?.kind === "existing" ? { imagePath: entry.character.avatarPath } : undefined)}
+                        disabled={isSubmitting} allowSourceSearch={characterPolicy === "formal"}
+                        characterSearchQuery={entry.character?.kind === "new" ? entry.character.name_zh || entry.name : entry.name}
                         onBusyChange={(busy) => setImageBusy(entry.id, busy)}
                         onUploaded={(result) => updateEntry(entry.id, { image: {
                           imagePath: result.imagePath, imageWidth: result.imageWidth,
@@ -402,6 +410,16 @@ export function NominationCreateForm({
                         }, error: null, state: "editing" })} />
                     </div>
                     <div className="min-w-0 space-y-4">
+                      {characterPolicy === "formal" ? <NominationCharacterFields value={entry.character ?? null} candidateName={entry.name} disabled={isSubmitting}
+                        onChange={(character, name) => updateEntry(entry.id, {
+                          character, ...(name ? { name: name.slice(0, 120) } : {}),
+                          ...(character?.kind === "existing" &&
+                            (entry.character?.kind !== "existing" || entry.character.id !== character.id) ? { image: null } : {}),
+                          state: "editing", error: null,
+                        })} /> : <StandaloneCharacterField value={entry.character ?? null} required={characterPolicy === "required"}
+                          disabled={isSubmitting} onChange={(character, name) => updateEntry(entry.id, {
+                            character, ...(!entry.name.trim() && name ? { name: name.slice(0, 120) } : {}), state: "editing", error: null,
+                          })} />}
                       <div className="space-y-2">
                         <Label htmlFor={`nomination-name-${entry.id}`}>候选项名称</Label>
                         <div className="relative">

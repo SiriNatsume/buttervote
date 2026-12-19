@@ -4,10 +4,15 @@ export const COVER_WIDTHS = [640] as const;
 
 const id = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 const portrait = new RegExp(`^(?:(?:candidates|nominations)/${id}|nomination-drafts/${id}(?:/${id})?)/image\\.(?:jpe?g|webp)$`, "i");
+const characterPortrait = new RegExp(`^characters/(${id})/${id}/image\\.jpg$`);
 const cover = new RegExp(`^(?:(?:contests|groups)/${id}/cover|homepage/hero)\\.webp$`, "i");
 
+export function characterAvatarOwner(path: string) {
+  return characterPortrait.exec(path)?.[1];
+}
+
 export function voteThumbnailWidths(path: string): readonly number[] {
-  if (portrait.test(path)) return PORTRAIT_WIDTHS;
+  if (portrait.test(path) || characterAvatarOwner(path)) return PORTRAIT_WIDTHS;
   if (cover.test(path)) return COVER_WIDTHS;
   return [];
 }

@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Loader2, Search } from "lucide-react";
 import { CharacterSearchResultCard } from "@/components/character-search-result-card";
 import { toUserFacingError } from "@/lib/action-error";
-import { searchCharacterImages } from "@/lib/character-search/client-search";
+import { searchCharacterImages, searchNominationCharacters } from "@/lib/character-search/client-search";
 import {
   CHARACTER_SOURCES,
   CHARACTER_SOURCE_LABELS,
@@ -18,11 +18,12 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 export function CharacterSearchDialog({
-  onClose, initialQuery = "", onSelect,
+  onClose, initialQuery = "", onSelect, forNomination = false,
 }: {
   onClose: () => void;
   initialQuery?: string;
   onSelect: (item: CharacterSearchItem) => Promise<void>;
+  forNomination?: boolean;
 }) {
   const inputId = useId();
   const [query, setQuery] = useState(initialQuery.slice(0, 100));
@@ -55,7 +56,8 @@ export function CharacterSearchDialog({
     setError(null);
     if (nextPage === 1) setResult(null);
     try {
-      const data = await searchCharacterImages(keyword, nextSource, nextPage, controller.signal);
+      const searchCharacters = forNomination ? searchNominationCharacters : searchCharacterImages;
+      const data = await searchCharacters(keyword, nextSource, nextPage, controller.signal);
       if (controller.signal.aborted) return;
       setResult((previous) => {
         if (nextPage === 1 || !previous) return data;
@@ -96,8 +98,8 @@ export function CharacterSearchDialog({
     <Dialog open onOpenChange={(nextOpen) => { if (!nextOpen && !selecting) onClose(); }}>
       <DialogContent className="max-w-3xl" onCloseAutoFocus={(event) => { if (selecting) event.preventDefault(); }}>
         <DialogHeader>
-          <DialogTitle>搜索角色图片</DialogTitle>
-          <DialogDescription>搜索角色名，选择图片后裁剪使用。</DialogDescription>
+          <DialogTitle>{forNomination ? "搜索外部角色" : "搜索角色图片"}</DialogTitle>
+          <DialogDescription>{forNomination ? "已收录的条目可在本站角色中选择。" : "搜索角色名，选择图片后裁剪使用。"}</DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
           <Label htmlFor={inputId}>角色名</Label>

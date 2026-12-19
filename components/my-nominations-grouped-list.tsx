@@ -9,7 +9,8 @@ import { updateMyNomination } from "@/lib/actions/nomination-actions";
 import { formatDateTime } from "@/lib/time";
 import { getPublicImageUrl } from "@/lib/image/image-url";
 import { nominationImageVersion } from "@/lib/submitted-nomination";
-import type { ContestStatus, NominationStatus } from "@/lib/types";
+import type { ContestStatus, Json, NominationStatus } from "@/lib/types";
+import type { ContestCharacterPolicy } from "@/lib/validation/nomination-character";
 import { cn } from "@/lib/utils";
 import { ApprovedNominationImageUploader } from "@/components/approved-nomination-image-uploader";
 import { DescriptionTextarea } from "@/components/description-textarea";
@@ -27,6 +28,8 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NominationCharacterFormField } from "@/components/nomination-character-fields";
+import { readNominationCharacter } from "@/lib/validation/nomination-character";
 
 export type MyNominationItem = {
   id: string;
@@ -43,12 +46,15 @@ export type MyNominationItem = {
   image_height?: number | null;
   image_size?: number | null;
   nominator_display_name?: string | null;
+  selected_character_id?: string | null;
+  proposed_character?: Json;
   contest: {
     id: string;
     title: string;
     status: ContestStatus;
     candidate_description_max_length: number | null;
     nomination_image_required: boolean;
+    characterPolicy: ContestCharacterPolicy;
   } | null;
 };
 
@@ -204,7 +210,7 @@ function NominationCard({
     nomination.status === "approved" && !nomination.image_path;
 
   return (
-    <Card className="overflow-hidden bg-[#FFFCF4]/85">
+    <Card className="bg-[#FFFCF4]/85">
       <CardHeader className="p-4 sm:p-6">
         <div className="flex gap-3">
           <NominationSummaryImage nomination={nomination} />
@@ -270,7 +276,7 @@ function NominationCard({
               已通过审核的提名不可再由用户修改。
             </p>
             {canSupplementImage ? (
-              <ApprovedNominationImageUploader nominationId={nomination.id} />
+              <ApprovedNominationImageUploader nominationId={nomination.id} allowSourceSearch={nomination.contest?.characterPolicy === "formal"} />
             ) : null}
           </div>
         )}
@@ -283,6 +289,8 @@ function NominationCard({
               successMessage="已保存并重新提交"
             >
               <input type="hidden" name="nominationId" value={nomination.id} />
+              <NominationCharacterFormField initial={readNominationCharacter(nomination)} candidateName={nomination.name}
+                policy={nomination.contest?.characterPolicy} />
               <div className="space-y-2">
                 <Label htmlFor={`name-${nomination.id}`}>候选项名称</Label>
                 <Input
@@ -320,14 +328,14 @@ function NominationCard({
               ) : null}
               <FormSubmitButton
                 className="w-full sm:w-auto bg-[#EFF5FC] text-[#3F6B94] hover:bg-[#DDEAF7] hover:text-[#315575] focus-visible:ring-[#719AC2]"
-                disabled={needsImageBeforeSubmit}
                 loadingText="保存中..."
               >
-                {needsImageBeforeSubmit ? "请先上传图片" : "保存并重新提交"}
+                保存并重新提交
               </FormSubmitButton>
             </TransitionActionForm>
             <div>
               <NominationImageUploader
+                allowSourceSearch={nomination.contest?.characterPolicy === "formal"}
                 contestId={nomination.contest_id}
                 nominationId={nomination.id}
                 candidateName={nomination.name}
@@ -478,11 +486,11 @@ export function MyNominationsGroupedList({
             return (
               <section
                 key={group.key}
-                className="overflow-hidden rounded-2xl border border-[#EED8AA]/70 bg-[#FFFCF4]/80 shadow-sm"
+                className="rounded-2xl border border-[#EED8AA]/70 bg-[#FFFCF4]/80 shadow-sm"
               >
                 <button
                   type="button"
-                  className="flex w-full items-center gap-3 px-4 py-4 text-left transition hover:bg-[#FFF3D0]/60 sm:px-5"
+                  className="flex w-full items-center gap-3 rounded-t-2xl px-4 py-4 text-left transition hover:bg-[#FFF3D0]/60 sm:px-5"
                   onClick={() => toggleGroup(group.key)}
                   aria-expanded={isOpen}
                 >

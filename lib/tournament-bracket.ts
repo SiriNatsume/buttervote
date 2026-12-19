@@ -46,6 +46,7 @@ type BracketCandidate = Pick<
   | "image_path"
   | "nominator_display_name"
   | "inherited_from_candidate_id"
+  | "tournament_entry_id"
   | "is_active"
   | "created_at"
 >;
@@ -211,9 +212,11 @@ function matchCandidateIdForEntry(
   }
 
   return (
+    matchCandidates.find((candidate) => candidate.tournament_entry_id === entry.id)?.id ??
     matchCandidates.find((candidate) =>
-      lineage(candidate.id, candidates).has(entry.root_candidate_id),
-    )?.id ?? null
+      !candidate.tournament_entry_id && lineage(candidate.id, candidates).has(entry.root_candidate_id),
+    )?.id ??
+    null
   );
 }
 
@@ -234,7 +237,7 @@ async function fetchCandidateLineage(
     const { data } = await supabase
       .from("candidates")
       .select(
-        "id,contest_id,name,description,image_path,nominator_display_name,inherited_from_candidate_id,is_active,created_at",
+        "id,contest_id,name,description,image_path,nominator_display_name,inherited_from_candidate_id,tournament_entry_id,is_active,created_at",
       )
       .in("id", current)
       .eq("is_active", true);
@@ -411,7 +414,7 @@ async function loadTournamentBracket(
       ? structureClient
           .from("candidates")
           .select(
-            "id,contest_id,name,description,image_path,nominator_display_name,inherited_from_candidate_id,is_active,created_at",
+            "id,contest_id,name,description,image_path,nominator_display_name,inherited_from_candidate_id,tournament_entry_id,is_active,created_at",
           )
           .in("contest_id", contestIds)
           .eq("is_active", true)

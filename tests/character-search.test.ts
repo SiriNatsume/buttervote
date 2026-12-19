@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { characterSearchSchema, searchCharacters } from "../lib/character-search/providers";
+import { characterSearchSchema, getVndbVoiceActors, searchCharacters } from "../lib/character-search/providers";
 import { fetchCharacterImage, isCharacterImageUrl, MAX_CHARACTER_IMAGE_BYTES } from "../lib/character-search/image";
 import { retryAniListSearchInBrowser } from "../lib/character-search/browser";
 import type { CharacterSearchResponse } from "../lib/character-search/types";
@@ -11,6 +11,21 @@ const bangumiImage = "https://lain.bgm.tv/pic/crt/l/0c/ac/50406_crt_ZX1jZ.jpg";
 const anilistImage = "https://s4.anilist.co/file/anilistcdn/character/large/b63351-0WmsDENpiscp.png";
 const vndbImage = "https://t.vndb.org/ch/06/95006.jpg";
 const json = (body: unknown) => Response.json(body);
+
+test("VNDB voice credits match the character and deduplicate the same actor across works", async () => {
+  const credit = (id: string, staffId: string, name: string, original?: string) => ({
+    character: { id }, staff: { id: staffId, name, original },
+  });
+  const actors = await getVndbVoiceActors("c26597", { fetcher: async (input, init) => {
+    assert.equal(String(input), "https://api.vndb.org/kana/character");
+    assert.deepEqual(JSON.parse(String(init?.body)).filters, ["id", "=", "c26597"]);
+    return json({ results: [{ id: "c26597", vns: [
+      { va: [credit("c26597", "s196", "Kiritani Hana", "桐谷 華"), credit("c43", "s21", "Other character's actor")] },
+      { va: [credit("c26597", "s196", "Another spelling"), credit("c26597", "s42", "Another actor")] },
+    ] }] });
+  } });
+  assert.deepEqual(actors, [{ name: "桐谷 華", vndb_id: "s196" }, { name: "Another actor", vndb_id: "s42" }]);
+});
 
 test("combined search handles real provider shapes, preserves same-name characters and interleaves sources", async () => {
   const requests: { url: string; body: Record<string, unknown>; init?: RequestInit }[] = [];

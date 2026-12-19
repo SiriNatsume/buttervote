@@ -7,7 +7,11 @@ import ReactMarkdown, { type UrlTransform } from "react-markdown";
 import rehypeHighlight from "rehype-highlight";
 import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
 import remarkGfm from "remark-gfm";
+import type { Element } from "hast";
+import { ResultStandings } from "@/components/result-standings";
+import type { ResultDetail } from "@/lib/competition-results";
 import { createMarkdownHeadingSlugger } from "@/lib/markdown-headings";
+import { parseResultReference } from "@/lib/markdown-result-references";
 import remarkImageWidth from "@/lib/remark-image-width";
 import { cn } from "@/lib/utils";
 
@@ -124,18 +128,42 @@ function createHeadingComponent(
 export function MarkdownRenderer({
   source,
   className,
+  results,
+  preview = false,
+  loadingResults = false,
 }: {
   source: string;
   className?: string;
+  results?: Record<string, ResultDetail | null>;
+  preview?: boolean;
+  loadingResults?: boolean;
 }) {
   const headingSlugger = createMarkdownHeadingSlugger();
+
+  function MarkdownPre({ node, children, ...props }: ComponentPropsWithoutRef<"pre"> & { node?: Element }) {
+    const code = node?.children[0];
+    if (code?.type === "element" && code.tagName === "code" &&
+      Array.isArray(code.properties.className) && code.properties.className.includes("language-result")) {
+      const content = code.children.map(child => child.type === "text" ? child.value : "").join("");
+      const id = parseResultReference(content);
+      const result = id ? results?.[id] : null;
+      if (result) return <ResultStandings result={result} />;
+      if (preview) {
+        const message = !id ? "最终排名引用无效，请填写 Result ID。"
+          : loadingResults ? "正在读取最终排名…" : "最终排名暂未公开或不可用。";
+        return <div className="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">{message}</div>;
+      }
+      return null;
+    }
+    return <pre {...props}>{children}</pre>;
+  }
 
   return (
     <div className={cn("markdown-content", className)}>
       <ReactMarkdown
         skipHtml
         remarkPlugins={[remarkGfm, remarkImageWidth]}
-        rehypePlugins={[rehypeHighlight, [rehypeSanitize, sanitizeSchema]]}
+        rehypePlugins={[[rehypeHighlight, { plainText: ["result"] }], [rehypeSanitize, sanitizeSchema]]}
         urlTransform={safeMarkdownUrl}
         components={{
           a: SafeLink,
@@ -146,6 +174,7 @@ export function MarkdownRenderer({
           h5: createHeadingComponent("h5", headingSlugger),
           h6: createHeadingComponent("h6", headingSlugger),
           img: MarkdownImage,
+          pre: MarkdownPre,
           input: (props) => <input {...props} disabled />,
         }}
       >

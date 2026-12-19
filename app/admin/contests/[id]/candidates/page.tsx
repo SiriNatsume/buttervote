@@ -6,11 +6,13 @@ import {
   updateCandidateByAdmin,
 } from "@/lib/actions/admin-actions";
 import { requireAdmin } from "@/lib/auth";
+import { getContestCharacterPolicy } from "@/lib/contest-character-policy";
 import { createServerDataClient } from "@/lib/supabase/server-data";
 import { CandidateImageUploader } from "@/components/candidate-image-uploader";
 import { DeleteCandidateDialog } from "@/components/delete-candidate-dialog";
 import { DescriptionTextarea } from "@/components/description-textarea";
 import { FormSubmitButton } from "@/components/form-submit-button";
+import { NominationCharacterFormField } from "@/components/nomination-character-fields";
 import { TransitionActionForm } from "@/components/transition-action-form";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -30,11 +32,13 @@ function CandidateEditCard({
   descriptionMaxLength,
   candidate,
   hasVotes,
+  allowSourceSearch,
 }: {
   contestId: string;
   descriptionMaxLength?: number | null;
   candidate: Candidate;
   hasVotes: boolean;
+  allowSourceSearch: boolean;
 }) {
   return (
     <Card className="transition hover:border-orange-200 hover:shadow-md">
@@ -85,6 +89,7 @@ function CandidateEditCard({
           <CandidateImageUploader
             candidateId={candidate.id}
             candidateName={candidate.name}
+            allowSourceSearch={allowSourceSearch}
             value={{
               imagePath: candidate.image_path,
               imageWidth: candidate.image_width,
@@ -110,6 +115,7 @@ export default async function AdminContestCandidatesPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ error?: string; saved?: string; deleted?: string }>;
 }) {
+  const requestId = randomUUID();
   await requireAdmin();
   const [{ id }, query] = await Promise.all([params, searchParams]);
   const supabase = await createServerDataClient();
@@ -134,6 +140,7 @@ export default async function AdminContestCandidatesPage({
     notFound();
   }
   if (usageError) throw new Error("无法读取候选项的历史投票状态，请重试。");
+  const characterPolicy = await getContestCharacterPolicy(contest.id);
 
   const activeCandidates = (candidates ?? []).filter(
     (candidate) => candidate.is_active !== false,
@@ -190,6 +197,9 @@ export default async function AdminContestCandidatesPage({
             resetOnSuccess
           >
             <input type="hidden" name="contestId" value={contest.id} />
+            <input type="hidden" name="requestId" value={requestId} />
+            <NominationCharacterFormField key={requestId} uploadPath={`candidates/${requestId}/image.jpg`}
+              policy={characterPolicy} requireSource={false} />
             <div className="space-y-2">
               <Label htmlFor="name">名称</Label>
               <Input id="name" name="name" required />
@@ -225,6 +235,7 @@ export default async function AdminContestCandidatesPage({
         <div className="space-y-5">
           {activeCandidates.map((candidate) => (
             <CandidateEditCard
+              allowSourceSearch={characterPolicy === "formal"}
               key={candidate.id}
               contestId={contest.id}
               descriptionMaxLength={contest.candidate_description_max_length}
@@ -280,3 +291,4 @@ export default async function AdminContestCandidatesPage({
     </div>
   );
 }
+import { randomUUID } from "node:crypto";

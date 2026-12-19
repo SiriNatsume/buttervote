@@ -13,6 +13,7 @@ import {
 } from "@/components/my-nominations-grouped-list";
 import { Button } from "@/components/ui/button";
 import { requireUser } from "@/lib/auth";
+import { getContestCharacterPolicy } from "@/lib/contest-character-policy";
 import { canParticipateContestGroup } from "@/lib/permissions/user-groups";
 import { applyDueScheduledTransitionsForContest } from "@/lib/scheduled-transitions";
 import { fetchAllRows } from "@/lib/supabase-pagination";
@@ -55,7 +56,7 @@ export default async function ContestMyNominationsPage({
     dataClient
       .from("nominations")
       .select(
-        "id,contest_id,name,description,status,rejection_reason,rejected_at,created_at,updated_at,image_path,image_width,image_height,image_size,nominator_display_name",
+        "id,contest_id,name,description,status,rejection_reason,rejected_at,created_at,updated_at,image_path,image_width,image_height,image_size,nominator_display_name,selected_character_id,proposed_character",
       )
       .eq("contest_id", contest.id)
       .eq("submitter_id", user.id)
@@ -97,6 +98,7 @@ export default async function ContestMyNominationsPage({
     );
   }
 
+  const characterPolicy = await getContestCharacterPolicy(contest.id);
   const nominationItems: MyNominationItem[] = (nominations ?? []).map((item) => ({
     ...item,
     status: item.status as NominationStatus,
@@ -104,6 +106,7 @@ export default async function ContestMyNominationsPage({
       id: contest.id,
       title: contest.title,
       status: contest.status as ContestStatus,
+      characterPolicy,
       candidate_description_max_length: contest.candidate_description_max_length,
       nomination_image_required: contest.nomination_image_required === true,
     },

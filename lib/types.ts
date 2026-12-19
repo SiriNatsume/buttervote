@@ -157,6 +157,7 @@ export type Contest = {
   show_nominator_info: boolean;
   show_existing_nominations: boolean;
   nomination_image_required: boolean;
+  require_linked_character: boolean;
   max_nominations_per_user: number | null;
   candidate_description_max_length: number | null;
   live_results_enabled: boolean;
@@ -174,6 +175,40 @@ export type Contest = {
   created_at: string;
   updated_at: string;
 } & Record<string, unknown>;
+
+export type CharacterMetadata = {
+  description?: string;
+  works: { name: string; vndb_id?: string }[];
+  voice_actors: { name: string; vndb_id?: string }[];
+};
+
+export type Character = {
+  id: string;
+  name_zh: string;
+  name_original: string | null;
+  name_variants: string[];
+  avatar_path: string | null;
+  metadata: CharacterMetadata;
+  search_text: string;
+  created_at: string;
+  updated_at: string;
+};
+
+export type CharacterExternalRef = {
+  character_id: string;
+  provider: "bangumi" | "anilist" | "vndb";
+  external_id: string;
+};
+
+type NominationCharacterSelection = {
+  selected_character_id: string | null;
+  proposed_character: Json | null;
+};
+
+type CandidateCharacterBinding = {
+  tournament_entry_id: string | null;
+  direct_character_id: string | null;
+};
 
 export type Nomination = {
   id: string;
@@ -231,7 +266,7 @@ export type LoveVoteAllocation = {
 } & Record<string, unknown>;
 
 export type HomepageHeroValue = {
-  featuredType?: "group" | "contest" | "tournament";
+  featuredType?: "group" | "contest" | "tournament" | "result";
   featuredId?: string;
   title?: string;
   description?: string;
@@ -297,6 +332,7 @@ export type TournamentStage = {
 export type TournamentEntry = {
   id: string;
   tournament_id: string;
+  character_id: string | null;
   root_candidate_id: string;
   current_candidate_id: string | null;
   source_candidate_id: string | null;
@@ -323,6 +359,35 @@ export type TournamentDrawLog = {
   retracted_by: string | null;
   retract_reason: string | null;
 } & Record<string, unknown>;
+
+export type ResultStatus = "draft" | "published";
+
+export type CompetitionResult = {
+  id: string;
+  title: string;
+  event_date: string | null;
+  image_path: string | null;
+  display_groups: Json;
+  tournament_id: string | null;
+  page_id: string | null;
+  status: ResultStatus;
+  published_at: string | null;
+  revision: number;
+  rule_version: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type ResultPlacement = {
+  id: string;
+  result_id: string;
+  tournament_entry_id: string | null;
+  character_id: string | null;
+  rank_from: number;
+  rank_to: number;
+  finish_stage: string | null;
+  display_name: string | null;
+};
 
 export type TournamentMatch = {
   id: string;
@@ -395,6 +460,7 @@ export type HallOfFameEntry = {
 export type ContestGroupHomepageSettings = {
   contest_group_id: string;
   show_bracket: boolean;
+  show_final_result: boolean;
   featured_tournament_id: string | null;
   created_at: string;
   updated_at: string;
@@ -471,6 +537,29 @@ export type QQGroupSyncJob = {
 };
 
 type Tables = {
+  characters: Table<
+    Character,
+    {
+      id?: string;
+      name_zh: string;
+      name_original?: string | null;
+      name_variants?: string[];
+      avatar_path?: string | null;
+      metadata: CharacterMetadata;
+    },
+    Partial<Pick<Character, "name_zh" | "name_original" | "name_variants" | "avatar_path" | "metadata">>
+  >;
+  character_external_refs: Table<
+    CharacterExternalRef,
+    CharacterExternalRef,
+    Partial<CharacterExternalRef>,
+    [{
+      foreignKeyName: "character_external_refs_character_id_fkey";
+      columns: ["character_id"];
+      referencedRelation: "characters";
+      referencedColumns: ["id"];
+    }]
+  >;
   qq_group_sync_configs: Table<QQGroupSyncConfig, QQGroupSyncConfig, Partial<QQGroupSyncConfig>>;
   qq_group_roster: Table<QQGroupRosterMember, QQGroupRosterMember, Partial<QQGroupRosterMember>>;
   qq_group_sync_jobs: Table<QQGroupSyncJob, Partial<QQGroupSyncJob>, Partial<QQGroupSyncJob>>;
@@ -613,6 +702,7 @@ type Tables = {
       show_nominator_info?: boolean;
       show_existing_nominations?: boolean;
       nomination_image_required?: boolean;
+      require_linked_character?: boolean;
       max_nominations_per_user?: number | null;
       candidate_description_max_length?: number | null;
       live_results_enabled?: boolean;
@@ -663,6 +753,7 @@ type Tables = {
     {
       contest_group_id: string;
       show_bracket?: boolean;
+      show_final_result?: boolean;
       featured_tournament_id?: string | null;
       created_at?: string;
       updated_at?: string;
@@ -716,7 +807,7 @@ type Tables = {
     Partial<Omit<ContestGroupAllowedUserGroup, "id">>
   >;
   nominations: Table<
-    Nomination,
+    Nomination & NominationCharacterSelection,
     {
       id?: string;
       contest_id: string;
@@ -734,8 +825,8 @@ type Tables = {
       rejected_at?: string | null;
       created_at?: string;
       updated_at?: string;
-    },
-    Partial<Omit<Nomination, "id" | "created_at">>,
+    } & Partial<NominationCharacterSelection>,
+    Partial<Omit<Nomination, "id" | "created_at"> & NominationCharacterSelection>,
     [
       {
         foreignKeyName: "nominations_contest_id_fkey";
@@ -744,10 +835,16 @@ type Tables = {
         referencedRelation: "contests";
         referencedColumns: ["id"];
       },
+      {
+        foreignKeyName: "nominations_selected_character_id_fkey";
+        columns: ["selected_character_id"];
+        referencedRelation: "characters";
+        referencedColumns: ["id"];
+      },
     ]
   >;
   candidates: Table<
-    Candidate,
+    Candidate & CandidateCharacterBinding,
     {
       id?: string;
       contest_id: string;
@@ -764,8 +861,22 @@ type Tables = {
       is_active?: boolean;
       deleted_at?: string | null;
       created_at?: string;
-    },
-    Partial<Omit<Candidate, "id" | "created_at">>
+    } & Partial<CandidateCharacterBinding>,
+    Partial<Omit<Candidate, "id" | "created_at"> & CandidateCharacterBinding>,
+    [
+      {
+        foreignKeyName: "candidates_tournament_entry_id_fkey";
+        columns: ["tournament_entry_id"];
+        referencedRelation: "tournament_entries";
+        referencedColumns: ["id"];
+      },
+      {
+        foreignKeyName: "candidates_direct_character_id_fkey";
+        columns: ["direct_character_id"];
+        referencedRelation: "characters";
+        referencedColumns: ["id"];
+      },
+    ]
   >;
   votes: Table<
     Vote,
@@ -853,6 +964,7 @@ type Tables = {
     {
       id?: string;
       tournament_id: string;
+      character_id?: string | null;
       root_candidate_id: string;
       current_candidate_id?: string | null;
       source_candidate_id?: string | null;
@@ -864,7 +976,13 @@ type Tables = {
       created_at?: string;
       updated_at?: string;
     },
-    Partial<Omit<TournamentEntry, "id" | "created_at">>
+    Partial<Omit<TournamentEntry, "id" | "created_at">>,
+    [{
+      foreignKeyName: "tournament_entries_character_id_fkey";
+      columns: ["character_id"];
+      referencedRelation: "characters";
+      referencedColumns: ["id"];
+    }]
   >;
   tournament_draw_logs: Table<
     TournamentDrawLog,
@@ -884,6 +1002,8 @@ type Tables = {
     },
     Partial<Omit<TournamentDrawLog, "id" | "created_at">>
   >;
+  results: Table<CompetitionResult, never, Pick<CompetitionResult, "image_path" | "revision">>;
+  result_placements: Table<ResultPlacement, never, never>;
   tournament_matches: Table<
     TournamentMatch,
     {
@@ -948,6 +1068,73 @@ export type Database = {
     Tables: Tables;
     Views: Record<string, never>;
     Functions: {
+      create_tournament_and_screening: {
+        Args: { p_name: string; p_group_id: string | null; p_max_choices: number; p_image_required: boolean; p_created_by: string };
+        Returns: Json;
+      };
+      admit_nominations: {
+        Args: { p_requests: Json; p_action: "approve" | "reject" | "direct"; p_reason?: string | null };
+        Returns: string[];
+      };
+      admit_manual_candidate: {
+        Args: { p_candidate: Json; p_character_id: string | null; p_proposal: Json; p_avatar_path?: string | null };
+        Returns: string;
+      };
+      rebind_tournament_entry: {
+        Args: { p_event_id: string; p_entry_id: string; p_character_id: string };
+        Returns: undefined;
+      };
+      search_character_catalog: {
+        Args: { p_query: string; p_page?: number };
+        Returns: Array<Pick<Character, "id" | "name_zh" | "name_original" | "name_variants" | "avatar_path" | "metadata">>;
+      };
+      search_sourced_characters: {
+        Args: { p_query: string; p_page?: number };
+        Returns: Array<Pick<Character, "id" | "name_zh" | "name_original" | "name_variants" | "avatar_path" | "metadata">>;
+      };
+      get_contest_character_policies: {
+        Args: { p_ids: string[] };
+        Returns: { contest_id: string; policy: "formal" | "optional" | "required" }[];
+      };
+      search_character_directory: {
+        Args: { p_name: string; p_work: string; p_page?: number };
+        Returns: Array<Pick<Character, "id" | "name_zh" | "name_original" | "name_variants" | "avatar_path"> & {
+          work_names: string[];
+        }>;
+      };
+      list_character_directory_page: {
+        Args: { p_name: string; p_work: string; p_page: number };
+        Returns: {
+          items: Array<Pick<Character, "id" | "name_zh" | "name_original" | "avatar_path"> & { work_names: string[] }>;
+          page: number;
+          totalCount: number;
+          totalPages: number;
+        };
+      };
+      update_character_profile: {
+        Args: {
+          p_id: string;
+          p_expected_updated_at: string;
+          p_name_zh: string;
+          p_name_original: string | null;
+          p_name_variants: string[];
+          p_avatar_path: string | null;
+          p_metadata: CharacterMetadata;
+          p_external_refs: Json;
+        };
+        Returns: string;
+      };
+      create_character_profile: {
+        Args: {
+          p_id: string;
+          p_name_zh: string;
+          p_name_original: string | null;
+          p_name_variants: string[];
+          p_metadata: CharacterMetadata;
+          p_external_refs: Json;
+        };
+        Returns: string;
+      };
       get_bracket_image_export_state: {
         Args: { p_group_id: string; p_tournament_id?: string | null; p_include_snapshot?: boolean; p_expected_revision?: string | null };
         Returns: Json;
@@ -1207,6 +1394,24 @@ export type Database = {
         };
         Returns: Json;
       };
+      get_tournament_tally_source: {
+        Args: { p_contest_id: string };
+        Returns: Json;
+      };
+      apply_tournament_stage_decision: {
+        Args: {
+          p_tournament_id: string;
+          p_kind: string;
+          p_target_group_id: string | null;
+          p_seed: string;
+          p_input: Json;
+          p_output: Json;
+          p_payload: Json;
+          p_tallies: Json;
+          p_created_by: string;
+        };
+        Returns: Json;
+      };
       create_tournament_with_screening_stage_atomic: {
         Args: {
           p_name: string;
@@ -1262,6 +1467,51 @@ export type Database = {
           p_retracted_by: string;
         };
         Returns: Json;
+      };
+      create_historical_result: {
+        Args: { p_title: string };
+        Returns: string;
+      };
+      save_result: {
+        Args: {
+          p_result_id: string;
+          p_revision: number;
+          p_title: string;
+          p_event_date: string | null;
+          p_page_id: string | null;
+          p_placements: Json;
+          p_display_groups?: Json;
+        };
+        Returns: number;
+      };
+      set_result_publication: {
+        Args: { p_result_id: string; p_revision: number; p_publish: boolean };
+        Returns: number;
+      };
+      get_result_admin: { Args: { p_result_id: string }; Returns: Json };
+      get_published_result: { Args: { p_result_id: string }; Returns: Json };
+      get_public_character_placements: {
+        Args: { p_character_id: string };
+        Returns: {
+          result_id: string;
+          title: string;
+          event_date: string | null;
+          published_at: string;
+          rank_from: number;
+          rank_to: number;
+          finish_stage: string | null;
+          page_slug: string | null;
+          page_title: string | null;
+          bracket_group_id: string | null;
+          homepage_group_id: string | null;
+          has_image: boolean;
+          revision: number;
+        }[];
+      };
+      get_tournament_result_input: { Args: { p_tournament_id: string }; Returns: Json };
+      create_generated_result: {
+        Args: { p_tournament_id: string; p_input_revision: string; p_placements: Json };
+        Returns: string;
       };
     };
     Enums: Record<string, never>;

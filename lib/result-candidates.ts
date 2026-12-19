@@ -12,7 +12,7 @@ export async function loadResultCandidates(client: SupabaseClient<Database>, con
   const eligible = options.includeInactive ? [] : canonicalContestIds(options.publishedContestIds ?? []).filter((id) => ids.includes(id));
   const read = (requested: string[]) => fetchRowsByIds(requested, (batch) => {
     const query = client.from("candidates")
-      .select("id,contest_id,name,description,image_path,nominator_display_name,is_active,created_at", { count: "exact" })
+      .select("id,contest_id,name,description,image_path,nominator_display_name,tournament_entry_id,is_active,created_at", { count: "exact" })
       .in("contest_id", batch).order("created_at").order("id");
     return options.includeInactive ? query : query.eq("is_active", true);
   });

@@ -15,10 +15,12 @@ export function CandidateImageUploader({
   candidateId,
   candidateName,
   value,
+  allowSourceSearch = true,
 }: {
   candidateId: string;
   candidateName?: string;
   value?: ImageValue;
+  allowSourceSearch?: boolean;
 }) {
   const [currentValue, setCurrentValue] = useState<ImageValue | undefined>(
     value,
@@ -28,6 +30,7 @@ export function CandidateImageUploader({
     <ImageCropUpload
       mode="candidate-image"
       characterSearchQuery={candidateName}
+      allowSourceSearch={allowSourceSearch}
       storagePath={`candidates/${candidateId}/image.jpg`}
       value={currentValue}
       onUploaded={async (result) => {
