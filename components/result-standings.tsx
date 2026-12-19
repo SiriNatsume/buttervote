@@ -60,7 +60,7 @@ function StandingsTable({ placements }: { placements: ResultDetail["placements"]
   );
 }
 
-const scrollAreaClass = "max-h-96 min-w-0 overflow-x-hidden overflow-y-auto overscroll-contain sm:max-h-[27rem]";
+const scrollAreaClass = "min-h-0 min-w-0 overflow-x-hidden overflow-y-auto overscroll-contain";
 
 export function ResultStandings({ result }: { result: ResultDetail }) {
   const labelId = useId();
@@ -73,8 +73,8 @@ export function ResultStandings({ result }: { result: ResultDetail }) {
     const index = tabs.findIndex(tab => tab.id === activeId);
     let next: number;
     switch (event.key) {
-      case "ArrowDown": next = (index + 1) % tabs.length; break;
-      case "ArrowUp": next = (index + tabs.length - 1) % tabs.length; break;
+      case "ArrowRight": next = (index + 1) % tabs.length; break;
+      case "ArrowLeft": next = (index + tabs.length - 1) % tabs.length; break;
       case "Home": next = 0; break;
       case "End": next = tabs.length - 1; break;
       default: return;
@@ -91,22 +91,19 @@ export function ResultStandings({ result }: { result: ResultDetail }) {
           width={RESULT_IMAGE_WIDTH} height={RESULT_IMAGE_HEIGHT} loading="lazy"
           className="hidden h-auto max-w-[20.25rem] shrink-0 rounded-xl lg:block lg:w-1/4 xl:w-[36%]" />
       )}
-      <div className={cn("min-w-0 flex-1 overflow-hidden rounded-xl border bg-card",
-        hasGroups && "grid grid-cols-[5rem_minmax(0,1fr)] min-[360px]:grid-cols-[5.5rem_minmax(0,1fr)] sm:grid-cols-[9rem_minmax(0,1fr)]",
-        hasGroups && result.has_image && "lg:max-xl:grid-cols-[5.5rem_minmax(0,1fr)]")}>
+      <div className="flex max-h-96 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border bg-card sm:max-h-[27rem]">
         {hasGroups ? (
           <>
-            <div role="tablist" aria-label="排名分组" aria-orientation="vertical" onKeyDown={handleTabKeys}
-              className={cn(scrollAreaClass, "flex flex-col gap-1 border-r bg-muted/35 p-1")}>
+            <div role="tablist" aria-label="排名分组" aria-orientation="horizontal" onKeyDown={handleTabKeys}
+              className="flex shrink-0 gap-1 overflow-x-auto border-b bg-muted/35 p-1">
               {tabs.map(tab => (
                 <button key={tab.id} type="button" role="tab"
                   id={labelId + "-tab-" + tab.id} aria-controls={labelId + "-panel-" + tab.id}
                   aria-selected={tab.id === activeId} tabIndex={tab.id === activeId ? 0 : -1}
                   onClick={() => setSelected(tab.id)}
-                  className={cn("flex shrink-0 items-center justify-between gap-1 rounded-lg px-1 py-2 text-left text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring min-[360px]:px-2 sm:text-sm",
+                  className={cn("shrink-0 whitespace-nowrap rounded-lg px-2 py-2 text-left text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-3 sm:text-sm",
                     tab.id === activeId ? "bg-card text-primary shadow-sm" : "text-muted-foreground hover:bg-card/60")}>
-                  <span className="min-w-0 break-words">{tab.label}</span>
-                  <span className="shrink-0 tabular-nums text-xs opacity-75">{tab.placements.length}</span>
+                  {tab.label}
                 </button>
               ))}
             </div>

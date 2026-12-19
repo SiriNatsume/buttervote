@@ -49,8 +49,9 @@ test("the shared standings keeps all rows when grouping is disabled", () => {
 test("compact standings show character then suffixed rank, and omit repeated titles and finish stages", () => {
   const data = { ...result, placements: placements.map(row => ({ ...row, finish_stage: "Historic stage" })) };
   const html = renderToStaticMarkup(createElement(ResultStandings, { result: data }));
-  assert.match(html, /aria-orientation="vertical"/);
-  assert.match(html, /max-h-96[^"]*overflow-y-auto/);
+  assert.match(html, /aria-orientation="horizontal"[^>]*class="[^"]*overflow-x-auto[^"]*border-b/);
+  assert.match(html, /max-h-96[^"]*flex-col/);
+  assert.match(html, /role="tabpanel"[^>]*class="[^"]*overflow-y-auto/);
   assert.match(html, /Champion<\/a>[\s\S]*?Work of Champion/);
   assert.match(html, /2-3<\/span><span[^>]*>名<\/span>/);
   assert.match(html, /text-primary[^"]*"><span[^>]*>1<\/span>/);
@@ -64,7 +65,7 @@ test("standings render a desktop-only poster beside an independent ranking conta
     }));
     assert.match(html, /<img[^>]*alt="Fixture Result海报"[^>]*class="hidden[^\"]*lg:block/);
     assert.match(html, new RegExp(`/api/results/${id}/image\\?v=1`));
-    assert.match(html, /<img[^>]*><div class="min-w-0 flex-1 overflow-hidden rounded-xl border bg-card/);
+    assert.match(html, /<img[^>]*><div class="flex max-h-96 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border bg-card/);
     assert.ok(html.indexOf("Fixture Result海报") < html.indexOf(display_groups.length ? 'role="tablist"' : '<table'));
   }
   const html = renderToStaticMarkup(createElement(ResultStandings, { result }));
