@@ -5,26 +5,6 @@ import { usePathname } from "next/navigation";
 import { GitFork, LayoutGrid, Search, Trophy } from "lucide-react";
 import { useActiveSection } from "@/components/page-section-provider";
 import type { SiteNavigationData } from "@/lib/page-navigation";
-import { cn } from "@/lib/utils";
-
-const characterDirectory = { section: "characters", label: "角色查询", href: "/characters", icon: Search } as const;
-
-export function MobileCharacterDirectoryLink() {
-  const pathname = usePathname();
-  const active = pathname === characterDirectory.href || pathname.startsWith(`${characterDirectory.href}/`);
-  return (
-    <Link href={characterDirectory.href} aria-label={characterDirectory.label}
-      aria-current={active ? (pathname === characterDirectory.href ? "page" : "true") : undefined}
-      className={cn(
-        "inline-flex min-h-11 min-w-10 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2 text-sm",
-        "transition-colors hover:bg-[#FFF3D0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden",
-        active ? "bg-[#FFF3D0] font-semibold text-[#AE4621]" : "text-[#49372C]",
-      )}>
-      <Search className="size-[17px]" strokeWidth={1.7} aria-hidden="true" />
-      <span className="hidden min-[420px]:inline">{characterDirectory.label}</span>
-    </Link>
-  );
-}
 
 export function SiteNavigation({
   mobile = false,
@@ -39,14 +19,14 @@ export function SiteNavigation({
     { section: "home", label: "活动首页", href: "/", icon: LayoutGrid },
     { section: "results", label: "赛程结果", href: navigation.resultsHref, icon: GitFork },
     { section: "hall-of-fame", label: "冠军殿堂", href: "/hall-of-fame", icon: Trophy },
-    ...(mobile ? [] : [characterDirectory]),
+    { section: "characters", label: "角色查询", href: "/characters", icon: Search },
   ] as const;
 
   return (
     <nav
       aria-label={mobile ? "底部导航" : "主导航"}
       className={mobile
-        ? "fixed inset-x-0 bottom-0 z-40 grid grid-cols-3 border-t border-[#E9E1D2] bg-[#FFFDF7]/95 px-6 backdrop-blur-[10px] lg:hidden"
+        ? "fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-[#E9E1D2] bg-[#FFFDF7]/95 px-4 backdrop-blur-[10px] lg:hidden"
         : "hidden h-full items-stretch gap-8 lg:flex"}
       style={mobile ? {
         height: "calc(var(--site-bottom-nav-height) + env(safe-area-inset-bottom, 0px))",
