@@ -7,16 +7,19 @@ import { requireAdmin } from "@/lib/auth";
 import { getHallOfFamePosterUrl, hallOfFameIssues, resolveHallOfFamePoster } from "@/lib/hall-of-fame";
 import { resultDestinationHref } from "@/lib/competition-results";
 import { createRequiredServiceClient } from "@/lib/supabase/service";
+import { fetchAllRows } from "@/lib/supabase-pagination";
 
 export default async function HallOfFameAdminPage() {
   await requireAdmin();
   const supabase = createRequiredServiceClient();
   const [entriesResult, optionsResult, posterOptions] = await Promise.all([
-    supabase.from("hall_of_fame_entries")
-      .select("id,result_id,reviewed_character_id,title_override,work_name,poster_path,thumbnail_path")
-      .order("sort_order").order("created_at").order("id"),
-    supabase.rpc("get_hall_of_fame_result_options"),
-    supabase.rpc("get_hall_of_fame_poster_options"),
+    fetchAllRows(() => supabase.from("hall_of_fame_entries")
+      .select("id,result_id,reviewed_character_id,title_override,work_name,poster_path,thumbnail_path", { count: "exact" })
+      .order("sort_order").order("created_at").order("id")),
+    fetchAllRows(() => supabase.rpc("get_hall_of_fame_result_options", {}, { count: "exact" })
+      .order("result_title").order("result_id")),
+    fetchAllRows(() => supabase.rpc("get_hall_of_fame_poster_options", {}, { count: "exact" })
+      .order("id")),
   ]);
   if (entriesResult.error || optionsResult.error || posterOptions.error) {
     console.error("[hall-of-fame] admin lookup failed", entriesResult.error ?? optionsResult.error ?? posterOptions.error);

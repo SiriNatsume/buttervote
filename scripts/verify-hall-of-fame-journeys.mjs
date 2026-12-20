@@ -99,6 +99,10 @@ try {
     insert into public.site_pages(id,title,slug,visibility,content_markdown)
       values ('${ids.page}','${title}','${slug}','public','## Journey');
     insert into public.results(id,title,page_id) values ('${ids.result}','${title}','${ids.page}');
+    -- Sort more than one response page before the linked Result to exercise
+    -- the same pagination path used by the admin editor.
+    insert into public.results(title)
+      select 'AAA Hall pagination ${runId} ' || n from generate_series(1,1001) n;
     insert into public.result_placements(result_id,character_id,rank_from,rank_to) values
       ('${ids.result}','${ids.first}',1,1), ('${ids.result}','${ids.second}',2,2);
     insert into public.contest_groups(id,name) values ('${ids.group}','${title} group');
@@ -134,6 +138,7 @@ try {
   assert.equal(await publicEntry(), undefined);
   assert.equal((await save(adminCookie)).status, 409);
   const adminDraft = await page("/admin/hall-of-fame", adminCookie);
+  assert.ok(adminDraft.includes(title), "the linked Result beyond the first response page must remain available");
   assert.ok(adminDraft.includes("最终排名未发布") && adminDraft.includes("缺少海报"));
 
   await publication(true);
@@ -216,6 +221,7 @@ try {
   sql(`begin;
     delete from public.hall_of_fame_entries where result_id in ('${ids.result}','${ids.groupResult}');
     delete from public.results where id in ('${ids.result}','${ids.groupResult}');
+    delete from public.results where title like 'AAA Hall pagination ${runId} %';
     delete from public.tournament_entries where id='${ids.entry}';
     delete from public.candidates where id='${ids.candidate}';
     delete from public.contests where id='${ids.poll}';

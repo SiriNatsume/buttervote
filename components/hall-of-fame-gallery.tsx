@@ -77,9 +77,9 @@ export function HallOfFameGallery({
     image.addEventListener("load", () => {
       if (cancelled) return;
       setLoadedOriginalUrls((current) => {
-        if (current.has(activeItem.id)) return current;
+        if (current.has(activeItem.posterUrl)) return current;
         const next = new Set(current);
-        next.add(activeItem.id);
+        next.add(activeItem.posterUrl);
         return next;
       });
     });
