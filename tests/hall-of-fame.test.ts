@@ -5,121 +5,87 @@ import {
   HALL_OF_FAME_MAX_FILE_SIZE,
   HALL_OF_FAME_THUMBNAIL_MAX_FILE_SIZE,
   HALL_OF_FAME_THUMBNAIL_TYPES,
-  getHallOfFameJourneyHref,
+  hallOfFameIssues,
+  resolveHallOfFamePoster,
 } from "../lib/hall-of-fame";
 import {
   hallOfFameEntryIdSchema,
   hallOfFameEntryInputSchema,
   hallOfFameOrderSchema,
 } from "../lib/validation/hall-of-fame";
+import type { HallOfFameResultOption } from "../lib/types";
 
 const entryId = "11111111-1111-4111-8111-111111111111";
-const contestId = "22222222-2222-4222-8222-222222222222";
+const resultId = "22222222-2222-4222-8222-222222222222";
+const characterId = "33333333-3333-4333-8333-333333333333";
 
-test("hall of fame input trims text and normalizes empty optional ids", () => {
-  const parsed = hallOfFameEntryInputSchema.parse({
-    entryId: "",
-    contestId: ` ${contestId} `,
-    eventTitle: "  夏季赛  ",
-    winnerName: "  角色 Alpha  ",
-    description: "  冠军海报  ",
+const result: HallOfFameResultOption = {
+  result_id: resultId,
+  result_title: "夏季赛",
+  status: "published",
+  revision: 2,
+  has_image: true,
+  first_place_count: 1,
+  shared_first: false,
+  character_id: characterId,
+  winner_name: "角色 Alpha",
+  work_names: ["作品"],
+  page_slug: "history",
+  homepage_group_id: null,
+};
+const config = { workName: "作品", hasManualPoster: false, reviewedCharacterId: characterId };
+const input = { entryId: "", resultId, reviewedCharacterId: characterId, titleOverride: "", workName: "", useResultPoster: "true" };
+
+test("hall of fame input requires a result and accepts optional title and poster overrides", () => {
+  assert.deepEqual(hallOfFameEntryInputSchema.parse({
+    ...input, resultId: ` ${resultId} `, titleOverride: "  夏季赛  ", workName: "  作品  ",
+  }), {
+    entryId: null, resultId, reviewedCharacterId: characterId, titleOverride: "夏季赛", workName: "作品", useResultPoster: true,
   });
-
-  assert.deepEqual(parsed, {
-    entryId: null,
-    contestId,
-    contestGroupId: null,
-    pageId: null,
-    eventTitle: "夏季赛",
-    winnerName: "角色 Alpha",
-    description: "冠军海报",
-  });
-});
-
-test("hall of fame journey links accept group ids and allow removing the link", () => {
-  const input = {
-    entryId,
-    contestId: "",
-    eventTitle: "赛事",
-    winnerName: "胜者",
-    description: "",
-  };
-  assert.equal(
-    hallOfFameEntryInputSchema.parse({ ...input, contestGroupId: ` ${contestId} ` }).contestGroupId,
-    contestId,
-  );
-  for (const contestGroupId of ["", "  ", null, undefined]) {
-    assert.equal(
-      hallOfFameEntryInputSchema.parse({ ...input, contestGroupId }).contestGroupId,
-      null,
-    );
-  }
-  for (const contestGroupId of ["not-a-uuid", "/groups/123", 42]) {
-    assert.equal(
-      hallOfFameEntryInputSchema.safeParse({ ...input, contestGroupId }).success,
-      false,
-    );
-  }
-});
-
-test("hall of fame ids reject malformed values", () => {
+  assert.equal(hallOfFameEntryInputSchema.parse(input).titleOverride, null);
+  assert.equal(hallOfFameEntryInputSchema.parse({ ...input, reviewedCharacterId: "" }).reviewedCharacterId, null);
+  assert.equal(hallOfFameEntryInputSchema.safeParse({ ...input, resultId: "" }).success, false);
   assert.equal(hallOfFameEntryIdSchema.safeParse("not-a-uuid").success, false);
-  assert.equal(
-    hallOfFameEntryInputSchema.safeParse({
-      entryId: "not-a-uuid",
-      contestId: "",
-      eventTitle: "赛事",
-      winnerName: "胜者",
-      description: "",
-    }).success,
-    false,
-  );
+  assert.equal(hallOfFameEntryInputSchema.safeParse({ ...input, titleOverride: "x".repeat(161) }).success, false);
+  assert.equal(hallOfFameEntryInputSchema.safeParse({ ...input, workName: "x".repeat(201) }).success, false);
 });
 
-test("page journey ids normalize and cannot coexist with a group", () => {
-  const input = { eventTitle: "赛事", winnerName: "胜者", description: "" };
-  assert.equal(hallOfFameEntryInputSchema.parse({ ...input, pageId: ` ${entryId} ` }).pageId, entryId);
-  for (const pageId of ["", "  ", null, undefined]) {
-    assert.equal(hallOfFameEntryInputSchema.parse({ ...input, pageId }).pageId, null);
-  }
-  for (const pageId of ["invalid", "/pages/history", 42]) {
-    assert.equal(hallOfFameEntryInputSchema.safeParse({ ...input, pageId }).success, false);
-  }
-  assert.equal(hallOfFameEntryInputSchema.safeParse({
-    ...input, pageId: entryId, contestGroupId: contestId,
-  }).success, false);
+test("published unique champions with an effective poster can be displayed", () => {
+  assert.deepEqual(hallOfFameIssues(result, config), []);
+  assert.deepEqual(hallOfFameIssues({ ...result, has_image: false }, { ...config, hasManualPoster: true }), []);
+  assert.deepEqual(hallOfFameIssues(result, { workName: "", hasManualPoster: false, reviewedCharacterId: null }), []);
 });
 
-test("journey URLs preserve groups and follow a public page's current slug", () => {
-  assert.equal(getHallOfFameJourneyHref({ contest_group_id: contestId, page_id: null }), `/groups/${contestId}`);
-  assert.equal(getHallOfFameJourneyHref({ contest_group_id: null, page_id: null }), null);
-  const entry = { contest_group_id: null, page_id: entryId };
-  const page = { id: entryId, slug: "history", visibility: "public" as const };
-  assert.equal(getHallOfFameJourneyHref(entry, page), "/pages/history");
-  assert.equal(getHallOfFameJourneyHref(entry, { ...page, slug: "renamed-history" }), "/pages/renamed-history");
-  assert.equal(getHallOfFameJourneyHref(entry, { ...page, visibility: "admin_only" }), null);
-  assert.equal(getHallOfFameJourneyHref(entry, { ...page, id: contestId }), null);
-  assert.equal(getHallOfFameJourneyHref(entry), null);
+test("incomplete entries explain each reason that prevents public display", () => {
+  assert.match(hallOfFameIssues(null, config).join(), /尚未关联/);
+  assert.match(hallOfFameIssues({ ...result, status: "draft" }, config).join(), /未发布/);
+  assert.match(hallOfFameIssues({ ...result, shared_first: true, first_place_count: 2 }, config).join(), /并列第一/);
+  assert.match(hallOfFameIssues({ ...result, first_place_count: 0 }, config).join(), /尚未确定冠军/);
+  assert.match(hallOfFameIssues({ ...result, character_id: null }, config).join(), /缺少角色关联/);
+  assert.match(hallOfFameIssues({ ...result, has_image: false }, config).join(), /缺少海报/);
+  assert.match(hallOfFameIssues(result, { ...config, reviewedCharacterId: entryId }).join(), /重新|核实/);
+  assert.equal(hallOfFameIssues({ ...result, status: "draft", has_image: false }, config).length, 2);
+});
+
+test("a result image is reused when a manually uploaded poster is absent", () => {
+  const previous = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  try {
+    process.env.NEXT_PUBLIC_SUPABASE_URL = "https://example.test";
+    const manual = resolveHallOfFamePoster("entries/poster.jpg", "entries/thumb.jpg", result);
+    assert.equal(manual?.source, "manual");
+    assert.match(manual?.posterUrl ?? "", /hall-of-fame-posters\/entries\/poster\.jpg$/);
+    const fallback = resolveHallOfFamePoster(null, null, result);
+    assert.deepEqual(fallback, { source: "result", posterUrl: `/api/results/${resultId}/image?v=2`, thumbnailUrl: `/api/results/${resultId}/image?v=2` });
+    assert.equal(resolveHallOfFamePoster(null, null, { ...result, has_image: false }), null);
+  } finally {
+    if (previous === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_URL;
+    else process.env.NEXT_PUBLIC_SUPABASE_URL = previous;
+  }
 });
 
 test("hall of fame ordering rejects duplicate ids", () => {
   assert.equal(hallOfFameOrderSchema.safeParse([entryId, entryId]).success, false);
-  assert.equal(
-    hallOfFameOrderSchema.safeParse([entryId, contestId]).success,
-    true,
-  );
-});
-
-test("hall of fame text limits are enforced", () => {
-  const parsed = hallOfFameEntryInputSchema.safeParse({
-    entryId: "",
-    contestId: "",
-    eventTitle: "x".repeat(121),
-    winnerName: "胜者",
-    description: "",
-  });
-
-  assert.equal(parsed.success, false);
+  assert.equal(hallOfFameOrderSchema.safeParse([entryId, resultId]).success, true);
 });
 
 test("hall of fame keeps originals while constraining thumbnails", () => {

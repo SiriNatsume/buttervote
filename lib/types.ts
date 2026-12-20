@@ -439,23 +439,51 @@ export type ContestCallingEvent = {
 
 export type HallOfFameEntry = {
   id: string;
-  contest_id: string | null;
-  contest_group_id: string | null;
-  page_id: string | null;
-  event_title: string;
-  winner_name: string;
-  description: string;
-  poster_path: string;
-  poster_mime_type: "image/jpeg" | "image/png" | "image/webp";
-  poster_size: number;
-  thumbnail_path: string;
-  thumbnail_mime_type: "image/jpeg" | "image/webp";
-  thumbnail_size: number;
+  result_id: string | null;
+  reviewed_character_id: string | null;
+  title_override: string | null;
+  work_name: string;
+  poster_path: string | null;
+  poster_mime_type: "image/jpeg" | "image/png" | "image/webp" | null;
+  poster_size: number | null;
+  thumbnail_path: string | null;
+  thumbnail_mime_type: "image/jpeg" | "image/webp" | null;
+  thumbnail_size: number | null;
   sort_order: number;
   created_by: string | null;
   created_at: string;
   updated_at: string;
 } & Record<string, unknown>;
+
+export type HallOfFameResultOption = {
+  result_id: string;
+  result_title: string;
+  status: ResultStatus;
+  revision: number;
+  has_image: boolean;
+  first_place_count: number;
+  shared_first: boolean;
+  character_id: string | null;
+  winner_name: string | null;
+  work_names: string[];
+  page_slug: string | null;
+  homepage_group_id: string | null;
+};
+
+export type PublicHallOfFameEntry = {
+  id: string;
+  result_id: string;
+  event_title: string;
+  character_id: string;
+  winner_name: string;
+  work_name: string;
+  poster_path: string | null;
+  thumbnail_path: string | null;
+  result_revision: number;
+  result_has_image: boolean;
+  page_slug: string | null;
+  homepage_group_id: string | null;
+};
 
 export type ContestGroupHomepageSettings = {
   contest_group_id: string;
@@ -599,46 +627,21 @@ type Tables = {
   >;
   hall_of_fame_entries: Table<
     HallOfFameEntry,
-    {
-      id?: string;
-      contest_id?: string | null;
-      contest_group_id?: string | null;
-      page_id?: string | null;
-      event_title: string;
-      winner_name: string;
-      description?: string;
-      poster_path: string;
-      poster_mime_type: "image/jpeg" | "image/png" | "image/webp";
-      poster_size: number;
-      thumbnail_path: string;
-      thumbnail_mime_type: "image/jpeg" | "image/webp";
-      thumbnail_size: number;
-      sort_order?: number;
-      created_by?: string | null;
-      created_at?: string;
-      updated_at?: string;
-    },
+    Partial<Omit<HallOfFameEntry, "created_at" | "updated_at">>,
     Partial<Omit<HallOfFameEntry, "id" | "created_at">>,
     [
       {
-        foreignKeyName: "hall_of_fame_entries_contest_id_fkey";
-        columns: ["contest_id"];
-        isOneToOne: false;
-        referencedRelation: "contests";
+        foreignKeyName: "hall_of_fame_entries_result_id_fkey";
+        columns: ["result_id"];
+        isOneToOne: true;
+        referencedRelation: "results";
         referencedColumns: ["id"];
       },
       {
-        foreignKeyName: "hall_of_fame_entries_contest_group_id_fkey";
-        columns: ["contest_group_id"];
+        foreignKeyName: "hall_of_fame_entries_reviewed_character_id_fkey";
+        columns: ["reviewed_character_id"];
         isOneToOne: false;
-        referencedRelation: "contest_groups";
-        referencedColumns: ["id"];
-      },
-      {
-        foreignKeyName: "hall_of_fame_entries_page_id_fkey";
-        columns: ["page_id"];
-        isOneToOne: false;
-        referencedRelation: "site_pages";
+        referencedRelation: "characters";
         referencedColumns: ["id"];
       },
     ]
@@ -1209,6 +1212,18 @@ export type Database = {
           p_page_ids?: string[];
         };
         Returns: undefined;
+      };
+      get_hall_of_fame_result_options: {
+        Args: { p_result_id?: string };
+        Returns: HallOfFameResultOption[];
+      };
+      get_public_hall_of_fame: {
+        Args: Record<PropertyKey, never>;
+        Returns: PublicHallOfFameEntry[];
+      };
+      get_hall_of_fame_poster_options: {
+        Args: { p_entry_id?: string };
+        Returns: { id: string; poster_path: string | null; thumbnail_path: string | null }[];
       };
       reorder_hall_of_fame_entries: {
         Args: {

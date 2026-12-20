@@ -4,46 +4,54 @@ import { HallOfFameAdmin } from "@/components/hall-of-fame-admin";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireAdmin } from "@/lib/auth";
-import { getHallOfFamePosterUrl } from "@/lib/hall-of-fame";
+import { getHallOfFamePosterUrl, hallOfFameIssues, resolveHallOfFamePoster } from "@/lib/hall-of-fame";
+import { resultDestinationHref } from "@/lib/competition-results";
 import { createRequiredServiceClient } from "@/lib/supabase/service";
-import { fetchAllRows } from "@/lib/supabase-pagination";
 
 export default async function HallOfFameAdminPage() {
   await requireAdmin();
   const supabase = createRequiredServiceClient();
-  const [entriesResult, groupsResult, pagesResult] = await Promise.all([
-    supabase
-      .from("hall_of_fame_entries")
-      .select(
-        "id,contest_id,contest_group_id,page_id,event_title,winner_name,description,poster_path,poster_size,thumbnail_path,thumbnail_size",
-      )
-      .order("sort_order", { ascending: true })
-      .order("created_at", { ascending: true }),
-    supabase
-      .from("contest_groups")
-      .select("id,name")
-      .order("created_at", { ascending: false }),
-    fetchAllRows(() => supabase.from("site_pages")
-      .select("id,title,visibility", { count: "exact" }).order("title").order("id")),
+  const [entriesResult, optionsResult, posterOptions] = await Promise.all([
+    supabase.from("hall_of_fame_entries")
+      .select("id,result_id,reviewed_character_id,title_override,work_name,poster_path,thumbnail_path")
+      .order("sort_order").order("created_at").order("id"),
+    supabase.rpc("get_hall_of_fame_result_options"),
+    supabase.rpc("get_hall_of_fame_poster_options"),
   ]);
-  if (entriesResult.error) {
-    console.error(
-      `[hall-of-fame] admin entries query failed: ${entriesResult.error.message}`,
-    );
+  if (entriesResult.error || optionsResult.error || posterOptions.error) {
+    console.error("[hall-of-fame] admin lookup failed", entriesResult.error ?? optionsResult.error ?? posterOptions.error);
     throw new Error("冠军殿堂条目加载失败，请稍后重试。");
   }
-  if (groupsResult.error) {
-    console.error(
-      `[hall-of-fame] contest group options query failed: ${groupsResult.error.message}`,
-    );
-    throw new Error("夺冠历程活动组列表加载失败，请稍后重试。");
-  }
-  if (pagesResult.error) {
-    console.error(`[hall-of-fame] journey page options query failed: ${pagesResult.error.message}`);
-    throw new Error("夺冠历程页面列表加载失败，请稍后重试。");
-  }
 
-  const entries = entriesResult.data;
+  const options = optionsResult.data ?? [];
+  const resultsById = new Map(options.map(result => [result.result_id, result]));
+  const postersById = new Map((posterOptions.data ?? []).map(poster => [poster.id, poster]));
+  const entries = (entriesResult.data ?? []).map(entry => {
+    const result = entry.result_id ? resultsById.get(entry.result_id) : null;
+    const available = postersById.get(entry.id);
+    const posterPath = available?.poster_path ?? null;
+    const poster = resolveHallOfFamePoster(posterPath, available?.thumbnail_path ?? null, result);
+    return {
+      id: entry.id,
+      resultId: entry.result_id,
+      reviewedCharacterId: entry.reviewed_character_id,
+      titleOverride: entry.title_override,
+      eventTitle: entry.title_override ?? result?.result_title ?? "未关联最终排名",
+      winnerName: result?.winner_name ?? "冠军待确定",
+      workName: entry.work_name,
+      manualPosterUrl: getHallOfFamePosterUrl(posterPath),
+      posterUrl: poster?.posterUrl ?? null,
+      thumbnailUrl: poster?.thumbnailUrl ?? null,
+      posterSource: poster?.source ?? null,
+      posterWarning: entry.poster_path && !posterPath ? "手动海报文件缺失，请重新上传或使用赛事海报" : null,
+      journeyHref: resultDestinationHref(result?.page_slug, result?.homepage_group_id ?? null),
+      issues: hallOfFameIssues(result, {
+        workName: entry.work_name,
+        hasManualPoster: Boolean(posterPath),
+        reviewedCharacterId: entry.reviewed_character_id,
+      }),
+    };
+  });
 
   return (
     <div className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6 sm:py-10">
@@ -59,27 +67,7 @@ export default async function HallOfFameAdminPage() {
       <Card>
         <CardHeader><CardTitle>展示条目</CardTitle></CardHeader>
         <CardContent>
-          <HallOfFameAdmin
-            entries={(entries ?? []).flatMap((entry) => {
-              const posterUrl = getHallOfFamePosterUrl(entry.poster_path);
-              const thumbnailUrl = getHallOfFamePosterUrl(entry.thumbnail_path);
-              return posterUrl && thumbnailUrl ? [{
-                id: entry.id,
-                contestId: entry.contest_id,
-                contestGroupId: entry.contest_group_id,
-                pageId: entry.page_id,
-                eventTitle: entry.event_title,
-                winnerName: entry.winner_name,
-                description: entry.description,
-                posterUrl,
-                posterSize: entry.poster_size,
-                thumbnailUrl,
-                thumbnailSize: entry.thumbnail_size,
-              }] : [];
-            })}
-            contestGroups={groupsResult.data ?? []}
-            pages={pagesResult.data ?? []}
-          />
+          <HallOfFameAdmin entries={entries} results={options} />
         </CardContent>
       </Card>
     </div>

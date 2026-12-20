@@ -1,7 +1,9 @@
-// Local-only integration coverage for the database, admin API and rendered page.
+﻿// Local-only coverage for the Result-backed Hall of Fame, admin API and public page.
 import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
+import { execFileSync } from "node:child_process";
 import { createClient } from "@supabase/supabase-js";
+import sharp from "sharp";
 import { assertLoopbackUrl } from "./local-supabase.mjs";
 
 const api = assertLoopbackUrl(process.env.NEXT_PUBLIC_SUPABASE_URL);
@@ -10,14 +12,20 @@ const options = { auth: { persistSession: false, autoRefreshToken: false } };
 const db = createClient(api.href, process.env.SUPABASE_SERVICE_ROLE_KEY, options);
 const anon = createClient(api.href, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY, options);
 const runId = randomUUID();
-const title = `Journey verification ${runId}`;
-const pageId = randomUUID();
-const groupId = randomUUID();
-const sessions = [];
+const title = `Hall verification ${runId}`;
+const ids = Object.fromEntries(["page", "group", "tournament", "poll", "candidate", "entry", "result", "groupResult", "first", "second"].map(key => [key, randomUUID()]));
 const slug = `journey-${runId}`;
-const hiddenTitle = `Private journey ${runId}`;
-const hiddenSlug = `private-journey-${runId}`;
+const sessions = [];
+const imagePath = `${ids.result}/${randomUUID()}.jpg`;
 const webp = new Blob([Buffer.from("UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA", "base64")], { type: "image/webp" });
+
+function sql(query) {
+  if (process.env.HALL_JOURNEY_TEST_PSQL) {
+    return execFileSync(process.env.HALL_JOURNEY_TEST_PSQL, ["-X", "-w", "-h", "127.0.0.1", "-p", "54322", "-U", "postgres", "-d", "postgres", "-qAt", "-v", "ON_ERROR_STOP=1"],
+      { input: query, encoding: "utf8", env: { ...process.env, PGPASSWORD: "postgres", PGCLIENTENCODING: "UTF8" } });
+  }
+  return execFileSync("docker", ["exec", "-i", "supabase_db_butter-vote-local", "psql", "-U", "postgres", "-d", "postgres", "-qAt", "-v", "ON_ERROR_STOP=1"], { input: query, encoding: "utf8" });
+}
 async function data(query) {
   const result = await query;
   if (result.error) throw new Error(result.error.message);
@@ -35,11 +43,12 @@ async function session(email) {
   sessions.push(id);
   return `${process.env.APP_SESSION_COOKIE_NAME || "app_session"}=${token}`;
 }
-async function save(cookie, fields, upload = false) {
+async function save(cookie, fields = {}, upload = false) {
   const form = new FormData();
-  for (const [key, value] of Object.entries({ eventTitle: title, winnerName: title, description: "", ...fields })) {
-    form.set(key, value);
-  }
+  for (const [key, value] of Object.entries({
+    resultId: ids.result, reviewedCharacterId: ids.first, titleOverride: "", workName: "First work",
+    useResultPoster: upload ? "false" : "true", ...fields,
+  })) form.set(key, value);
   if (upload) {
     form.set("poster", webp, "poster.webp");
     form.set("thumbnail", webp, "thumbnail.webp");
@@ -48,100 +57,173 @@ async function save(cookie, fields, upload = false) {
     method: "POST", headers: cookie ? { Cookie: cookie } : {}, body: form,
   });
 }
-async function hall(cookie) {
-  const response = await fetch(new URL("/hall-of-fame", base), {
-    headers: cookie ? { Cookie: cookie } : {},
-  });
-  assert.equal(response.status, 200);
+async function page(path, cookie) {
+  const response = await fetch(new URL(path, base), { headers: cookie ? { Cookie: cookie } : {} });
+  assert.equal(response.status, 200, path);
   return response.text();
 }
 async function ok(response) {
   const body = await response.json();
   assert.equal(response.status, 200, JSON.stringify(body));
   assert.equal(body.ok, true);
+  return body;
 }
+async function publicEntry(resultId = ids.result) {
+  const rows = await data(anon.rpc("get_public_hall_of_fame"));
+  return rows.find(row => row.result_id === resultId);
+}
+async function currentResult() {
+  return data(db.from("results").select("revision,status").eq("id", ids.result).single());
+}
+async function publication(publish) {
+  await data(db.rpc("set_result_publication", {
+    p_result_id: ids.result, p_revision: (await currentResult()).revision, p_publish: publish,
+  }));
+}
+async function standings(firstRank, secondRank, name = title) {
+  await data(db.rpc("save_result", {
+    p_result_id: ids.result, p_revision: (await currentResult()).revision, p_title: name,
+    p_event_date: null, p_page_id: ids.page,
+    p_placements: [
+      { character_id: ids.first, rank_from: firstRank[0], rank_to: firstRank[1] },
+      { character_id: ids.second, rank_from: secondRank[0], rank_to: secondRank[1] },
+    ],
+  }));
+}
+
 try {
+  sql(`begin;
+    insert into public.characters(id,name_zh,metadata) values
+      ('${ids.first}','First ${runId}','{"works":[{"name":"First work"}],"voice_actors":[]}'),
+      ('${ids.second}','Second ${runId}','{"works":[{"name":"Second work"}],"voice_actors":[]}');
+    insert into public.site_pages(id,title,slug,visibility,content_markdown)
+      values ('${ids.page}','${title}','${slug}','public','## Journey');
+    insert into public.results(id,title,page_id) values ('${ids.result}','${title}','${ids.page}');
+    insert into public.result_placements(result_id,character_id,rank_from,rank_to) values
+      ('${ids.result}','${ids.first}',1,1), ('${ids.result}','${ids.second}',2,2);
+    insert into public.contest_groups(id,name) values ('${ids.group}','${title} group');
+    insert into public.tournaments(id,name,status) values ('${ids.tournament}','${title} tournament','completed');
+    insert into public.tournament_stages(tournament_id,kind,group_id,sequence)
+      values ('${ids.tournament}','screening','${ids.group}',1);
+    insert into public.contest_group_homepage_settings(contest_group_id,featured_tournament_id,show_final_result)
+      values ('${ids.group}','${ids.tournament}',true)
+      on conflict(contest_group_id) do update set featured_tournament_id=excluded.featured_tournament_id,show_final_result=true;
+    insert into public.contests(id,title,group_id) values ('${ids.poll}','${title} contest','${ids.group}');
+    insert into public.candidates(id,contest_id,name) values ('${ids.candidate}','${ids.poll}','Fixture entrant');
+    insert into public.tournament_entries(id,tournament_id,root_candidate_id,character_id,status)
+      values ('${ids.entry}','${ids.tournament}','${ids.candidate}','${ids.first}','champion');
+    insert into public.results(id,title,tournament_id,status,published_at)
+      values ('${ids.groupResult}','${title} group result','${ids.tournament}','published',now());
+    insert into public.result_placements(result_id,tournament_entry_id,rank_from,rank_to)
+      values ('${ids.groupResult}','${ids.entry}',1,1);
+    commit;`);
+
   const adminCookie = await session("admin@buttervote.local");
   const userCookie = await session("user@buttervote.local");
-  await data(db.from("contest_groups").insert({ id: groupId, name: title }));
-  await data(db.from("site_pages").insert({ id: pageId, title, slug, visibility: "public", content_markdown: "## Journey" }));
+  assert.equal((await save(null)).status, 403);
+  assert.equal((await save(userCookie)).status, 403);
+  assert.equal((await save(adminCookie, { resultId: randomUUID() })).status, 400);
+  assert.equal((await anon.rpc("get_hall_of_fame_result_options")).error?.code, "42501");
+  assert.equal((await anon.from("hall_of_fame_entries").select("id")).error?.code, "42501");
 
-  assert.equal((await save(null, { pageId })).status, 403);
-  assert.equal((await save(userCookie, { pageId })).status, 403);
-  assert.equal((await save(adminCookie, { pageId, contestGroupId: groupId })).status, 400);
-  assert.equal((await save(adminCookie, { pageId: randomUUID() })).status, 400);
-  assert.equal((await save(adminCookie, { pageId: "/pages/invalid" })).status, 400);
+  const draft = await ok(await save(adminCookie));
+  assert.match(draft.warning, /最终排名未发布/);
+  assert.match(draft.warning, /缺少海报/);
+  const entry = await data(db.from("hall_of_fame_entries").select("id,poster_path,result_id").eq("result_id", ids.result).single());
+  assert.equal(entry.poster_path, null);
+  assert.equal(await publicEntry(), undefined);
+  assert.equal((await save(adminCookie)).status, 409);
+  const adminDraft = await page("/admin/hall-of-fame", adminCookie);
+  assert.ok(adminDraft.includes("最终排名未发布") && adminDraft.includes("缺少海报"));
 
-  await ok(await save(adminCookie, { contestGroupId: groupId }, true));
-  const entry = await data(db.from("hall_of_fame_entries").select("*").eq("event_title", title).single());
-  assert.equal(entry.contest_group_id, groupId);
-  assert.equal(entry.page_id, null);
-  assert.ok((await hall()).includes(`href="/groups/${groupId}"`));
+  await publication(true);
+  assert.equal(await publicEntry(), undefined);
+  const jpeg = await sharp({ create: { width: 900, height: 1200, channels: 3, background: "#e0c8a0" } }).jpeg().toBuffer();
+  await data(db.storage.from("result-images").upload(imagePath, jpeg, { contentType: "image/jpeg" }));
+  await data(db.from("results").update({ image_path: imagePath, revision: (await currentResult()).revision + 1 }).eq("id", ids.result));
+  let visible = await publicEntry();
+  assert.equal(visible.character_id, ids.first);
+  assert.equal(visible.poster_path, null);
+  assert.equal(visible.result_has_image, true);
+  const fallback = await page("/hall-of-fame");
+  assert.ok(fallback.includes(`/api/results/${ids.result}/image?v=`));
+  assert.ok(fallback.includes(`href="/characters/${ids.first}"`));
+  assert.ok(fallback.includes(`href="/pages/${slug}"`));
+  assert.equal((await fetch(new URL(`/api/results/${ids.result}/image`, base))).status, 200);
+  // A dangling storage path is not an effective poster.
+  await data(db.storage.from("result-images").remove([imagePath]));
+  assert.equal(await publicEntry(), undefined);
+  await data(db.storage.from("result-images").upload(imagePath, jpeg, { contentType: "image/jpeg" }));
+  assert.ok(await publicEntry());
 
-  // Mutual exclusion must also hold for direct database writes.
-  const rejected = await db.from("hall_of_fame_entries").update({ page_id: pageId }).eq("id", entry.id);
-  assert.equal(rejected.error?.code, "23514");
+  await ok(await save(adminCookie, { entryId: entry.id, titleOverride: "Curated " + title }, true));
+  visible = await publicEntry();
+  const uploaded = visible.poster_path;
+  assert.ok(uploaded);
+  assert.equal(visible.event_title, "Curated " + title);
+  await ok(await save(adminCookie, { entryId: entry.id }));
+  assert.equal((await publicEntry()).poster_path, null);
+  assert.equal((await db.storage.from("hall-of-fame-posters").download(uploaded)).error !== null, true);
+  await ok(await save(adminCookie, { entryId: entry.id }, true));
+  const missingManual = (await publicEntry()).poster_path;
+  await data(db.storage.from("hall-of-fame-posters").remove([missingManual]));
+  assert.equal((await publicEntry()).poster_path, null);
+  assert.ok((await page("/admin/hall-of-fame", adminCookie)).includes("手动海报文件缺失"));
+  await ok(await save(adminCookie, { entryId: entry.id }));
 
-  await ok(await save(adminCookie, { entryId: entry.id, pageId }));
-  const linked = await data(db.from("hall_of_fame_entries").select("page_id,contest_group_id").eq("id", entry.id).single());
-  assert.deepEqual(linked, { page_id: pageId, contest_group_id: null });
-  assert.ok((await hall()).includes(`href="/pages/${slug}"`));
+  await publication(false);
+  assert.equal(await publicEntry(), undefined);
+  assert.ok(!(await page("/hall-of-fame", adminCookie)).includes(`href="/characters/${ids.first}"`));
+  await publication(true);
+  assert.ok(await publicEntry());
 
-  // A page can be shared by several champions.
-  await ok(await save(adminCookie, { pageId }, true));
-  assert.equal((await data(db.from("hall_of_fame_entries").select("id").eq("page_id", pageId))).length, 2);
+  await standings([2, 2], [1, 1], "Renamed " + title);
+  assert.equal(await publicEntry(), undefined);
+  assert.ok((await page("/admin/hall-of-fame", adminCookie)).includes("请检查作品名及手动海报"));
+  assert.equal((await save(adminCookie, { entryId: entry.id })).status, 409);
+  await ok(await save(adminCookie, { entryId: entry.id, reviewedCharacterId: ids.second, workName: "Second work" }));
+  assert.equal((await publicEntry()).character_id, ids.second);
+  assert.equal((await publicEntry()).event_title, "Renamed " + title);
+  await standings([1, 2], [1, 2]);
+  assert.equal(await publicEntry(), undefined);
+  assert.ok((await page("/admin/hall-of-fame", adminCookie)).includes("并列第一"));
+  await standings([2, 2], [1, 1]);
+  assert.ok(await publicEntry());
 
   const renamedSlug = `renamed-${slug}`;
-  await data(db.from("site_pages").update({ title: `${title} renamed`, slug: renamedSlug }).eq("id", pageId));
-  const renamed = await hall();
-  assert.ok(renamed.includes(`href="/pages/${renamedSlug}"`));
-  assert.ok(!renamed.includes(`href="/pages/${slug}"`));
-  const destination = await fetch(new URL(`/pages/${renamedSlug}`, base));
-  assert.equal(destination.status, 200);
-
-  await data(db.from("site_pages").update({ title: hiddenTitle, slug: hiddenSlug, visibility: "admin_only" }).eq("id", pageId));
+  await data(db.from("site_pages").update({ slug: renamedSlug }).eq("id", ids.page));
+  assert.ok((await page("/hall-of-fame")).includes(`href="/pages/${renamedSlug}"`));
+  await data(db.from("site_pages").update({ visibility: "admin_only" }).eq("id", ids.page));
   for (const cookie of [null, userCookie, adminCookie]) {
-    const hidden = await hall(cookie);
-    assert.ok(!hidden.includes(hiddenSlug), "a private slug reached the gallery HTML or RSC payload");
-    assert.ok(!hidden.includes(hiddenTitle), "a private page title reached the gallery HTML or RSC payload");
+    assert.ok(!(await page("/hall-of-fame", cookie)).includes(renamedSlug));
   }
-  assert.equal((await data(db.from("hall_of_fame_entries").select("page_id").eq("id", entry.id).single())).page_id, pageId);
-  assert.deepEqual(await data(anon.from("site_pages").select("id").eq("id", pageId)), []);
-  const privateDestination = await fetch(new URL(`/pages/${hiddenSlug}`, base));
-  const privateHtml = await privateDestination.text();
-  // Next can start streaming before notFound(), leaving HTTP 200 with a 404
-  // fallback in the stream. In either case, the private content must be absent.
-  assert.ok(privateDestination.status === 404 || privateHtml.includes('name="next-error" content="not-found"'));
-  assert.ok(!privateHtml.includes(hiddenTitle));
-  const adminPage = await fetch(new URL("/admin/hall-of-fame", base), { headers: { Cookie: adminCookie } });
-  assert.equal(adminPage.status, 200);
-  const adminHtml = await adminPage.text();
-  assert.ok(adminHtml.includes(hiddenTitle));
-  assert.ok(adminHtml.includes("前台隐藏"));
-  // An unrelated edit must preserve an existing private-page association.
-  await ok(await save(adminCookie, { entryId: entry.id, pageId, description: "Updated description" }));
+  assert.ok(await publicEntry());
+  await data(db.from("site_pages").delete().eq("id", ids.page));
+  assert.equal((await publicEntry()).page_slug, null);
 
-  await data(db.from("site_pages").update({ visibility: "public" }).eq("id", pageId));
-  assert.ok((await hall()).includes(`href="/pages/${hiddenSlug}"`));
-  await ok(await save(adminCookie, { entryId: entry.id }));
-  assert.deepEqual(await data(db.from("hall_of_fame_entries").select("page_id,contest_group_id").eq("id", entry.id).single()), {
-    page_id: null, contest_group_id: null,
-  });
-  await ok(await save(adminCookie, { entryId: entry.id, pageId }));
-  await data(db.from("site_pages").delete().eq("id", pageId));
-  const retained = await data(db.from("hall_of_fame_entries").select("id,page_id").eq("event_title", title));
-  assert.equal(retained.length, 2);
-  assert.ok(retained.every(row => row.page_id === null));
-  assert.ok(!(await hall()).includes(`href="/pages/${hiddenSlug}"`));
-  console.log("Journey verification passed: admin authorization, exclusive targets, group compatibility, shared pages, ID-based renames, private-page hiding for all viewers, republishing, clearing and deletion.");
+  await ok(await save(adminCookie, { resultId: ids.groupResult }, true));
+  const groupEntry = await publicEntry(ids.groupResult);
+  assert.equal(groupEntry.character_id, ids.first);
+  assert.equal(groupEntry.homepage_group_id, ids.group);
+  assert.ok((await page("/hall-of-fame")).includes(`href="/groups/${ids.group}"`));
+
+  console.log("Hall of Fame verification passed: authorization, draft and poster eligibility, unique champions, duplicate results, title and poster overrides, automatic withdrawal, champion review, public journey visibility and group results.");
 } finally {
-  // Remove only this run's fixtures and uploaded poster objects.
-  const entries = await data(db.from("hall_of_fame_entries").select("poster_path,thumbnail_path").eq("event_title", title));
-  if (entries.length) {
-    await data(db.storage.from("hall-of-fame-posters").remove(entries.flatMap(row => [row.poster_path, row.thumbnail_path])));
-  }
-  await data(db.from("hall_of_fame_entries").delete().eq("event_title", title));
-  await data(db.from("site_pages").delete().eq("id", pageId));
-  await data(db.from("contest_groups").delete().eq("id", groupId));
+  const entries = await data(db.from("hall_of_fame_entries").select("id,poster_path,thumbnail_path").in("result_id", [ids.result, ids.groupResult]));
+  const paths = entries.flatMap(row => [row.poster_path, row.thumbnail_path]).filter(Boolean);
+  if (paths.length) await data(db.storage.from("hall-of-fame-posters").remove(paths));
+  await db.storage.from("result-images").remove([imagePath]);
+  sql(`begin;
+    delete from public.hall_of_fame_entries where result_id in ('${ids.result}','${ids.groupResult}');
+    delete from public.results where id in ('${ids.result}','${ids.groupResult}');
+    delete from public.tournament_entries where id='${ids.entry}';
+    delete from public.candidates where id='${ids.candidate}';
+    delete from public.contests where id='${ids.poll}';
+    delete from public.contest_group_homepage_settings where contest_group_id='${ids.group}';
+    delete from public.tournaments where id='${ids.tournament}';
+    delete from public.contest_groups where id='${ids.group}';
+    delete from public.site_pages where id='${ids.page}';
+    delete from public.characters where id in ('${ids.first}','${ids.second}');
+    commit;`);
   if (sessions.length) await data(db.from("app_sessions").delete().in("id", sessions));
 }

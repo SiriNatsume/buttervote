@@ -24,6 +24,8 @@ const placement = z.object({
 function refreshResult(id: string) {
   revalidatePath("/");
   revalidatePath("/admin/results");
+  revalidatePath("/hall-of-fame");
+  revalidatePath("/admin/hall-of-fame");
   revalidatePath("/characters/[id]", "page");
   revalidatePath("/groups/[id]", "page");
   revalidatePath("/pages/[slug]", "page");

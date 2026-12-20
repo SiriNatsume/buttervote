@@ -121,6 +121,8 @@ async function updateImage(request: Request, { params }: RouteContext) {
 
   if (current.image_path) await removeFile(current.image_path);
   revalidatePath("/admin/results/" + id);
+  revalidatePath("/hall-of-fame");
+  revalidatePath("/admin/hall-of-fame");
   revalidatePath("/characters/[id]", "page");
   revalidatePath("/results/" + id);
   return NextResponse.json({ ok: true, url: newPath ? resultImageHref(id, nextRevision) : null });

@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowDown,
@@ -32,60 +33,57 @@ import {
   HALL_OF_FAME_IMAGE_TYPES,
   HALL_OF_FAME_MAX_FILE_SIZE,
   HALL_OF_FAME_THUMBNAIL_MAX_FILE_SIZE,
+  hallOfFameIssues,
 } from "@/lib/hall-of-fame";
 import { getImageThumbnailBlob } from "@/lib/image/crop-image";
-import type { PageVisibility } from "@/lib/types";
-import { pageVisibilityLabel } from "@/lib/site-pages";
+import type { HallOfFameResultOption } from "@/lib/types";
+import { resultDestinationHref } from "@/lib/competition-results";
+import { resultImageHref } from "@/lib/result-image";
+import { CharacterName } from "@/components/character-name";
 
 export type HallOfFameAdminEntry = {
   id: string;
-  contestId: string | null;
-  contestGroupId: string | null;
-  pageId: string | null;
+  resultId: string | null;
+  reviewedCharacterId: string | null;
+  titleOverride: string | null;
   eventTitle: string;
   winnerName: string;
-  description: string;
-  posterUrl: string;
-  posterSize: number;
-  thumbnailUrl: string;
-  thumbnailSize: number;
+  workName: string;
+  manualPosterUrl: string | null;
+  posterUrl: string | null;
+  thumbnailUrl: string | null;
+  posterSource: "manual" | "result" | null;
+  posterWarning: string | null;
+  journeyHref: string | null;
+  issues: string[];
 };
 
-type ContestGroupOption = { id: string; name: string };
-type PageOption = { id: string; title: string; visibility: PageVisibility };
-type JourneyType = "none" | "group" | "page";
 type EditorValue = {
   entryId: string | null;
-  contestId: string;
-  contestGroupId: string;
-  pageId: string;
-  journeyType: JourneyType;
-  eventTitle: string;
-  winnerName: string;
-  description: string;
-  posterUrl: string | null;
+  resultId: string;
+  titleOverride: string;
+  workName: string;
+  manualPosterUrl: string | null;
+  useResultPoster: boolean;
+  hasNewPoster: boolean;
 };
 
 const emptyEditor: EditorValue = {
   entryId: null,
-  contestId: "",
-  contestGroupId: "",
-  pageId: "",
-  journeyType: "none",
-  eventTitle: "",
-  winnerName: "",
-  description: "",
-  posterUrl: null,
+  resultId: "",
+  titleOverride: "",
+  workName: "",
+  manualPosterUrl: null,
+  useResultPoster: true,
+  hasNewPoster: false,
 };
 
 export function HallOfFameAdmin({
   entries,
-  contestGroups,
-  pages,
+  results,
 }: {
   entries: HallOfFameAdminEntry[];
-  contestGroups: ContestGroupOption[];
-  pages: PageOption[];
+  results: HallOfFameResultOption[];
 }) {
   const router = useRouter();
   const [orderDraft, setOrderDraft] = useState<{
@@ -105,20 +103,28 @@ export function HallOfFameAdmin({
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [pending, startTransition] = useTransition();
-  const contestGroupNames = new Map(contestGroups.map((group) => [group.id, group.name]));
-  const pagesById = new Map(pages.map((page) => [page.id, page]));
+  const selectedResult = results.find(result => result.result_id === editor?.resultId);
+  const editedEntry = entries.find(entry => entry.id === editor?.entryId);
+  const linkedEntries = new Map(entries.flatMap(entry => entry.resultId ? [[entry.resultId, entry.id] as const] : []));
+  const manualPoster = Boolean(editor && !editor.useResultPoster && (editor.manualPosterUrl || editor.hasNewPoster));
+  const currentPosterUrl = editor && !editor.useResultPoster && editor.manualPosterUrl
+    ? editor.manualPosterUrl
+    : selectedResult?.has_image ? resultImageHref(selectedResult.result_id, selectedResult.revision) : null;
+  const editorIssues = editor ? hallOfFameIssues(selectedResult, {
+    workName: editor.workName,
+    hasManualPoster: manualPoster,
+    reviewedCharacterId: selectedResult?.character_id ?? null,
+  }) : [];
 
   function editEntry(entry: HallOfFameAdminEntry) {
     setEditor({
+      ...emptyEditor,
       entryId: entry.id,
-      contestId: entry.contestId ?? "",
-      contestGroupId: entry.contestGroupId ?? "",
-      pageId: entry.pageId ?? "",
-      journeyType: entry.pageId ? "page" : entry.contestGroupId ? "group" : "none",
-      eventTitle: entry.eventTitle,
-      winnerName: entry.winnerName,
-      description: entry.description,
-      posterUrl: entry.posterUrl,
+      resultId: entry.resultId ?? "",
+      titleOverride: entry.titleOverride ?? "",
+      workName: entry.workName,
+      manualPosterUrl: entry.manualPosterUrl,
+      useResultPoster: !entry.manualPosterUrl,
     });
   }
 
@@ -159,7 +165,7 @@ export function HallOfFameAdmin({
   }
 
   function deleteEntry(entry: HallOfFameAdminEntry) {
-    if (!window.confirm(`确定删除「${entry.winnerName}」及其海报文件吗？此操作不可撤销。`)) {
+    if (!window.confirm(`确定删除「${entry.winnerName}」及其手动上传的海报吗？此操作不可撤销。`)) {
       return;
     }
     startTransition(async () => {
@@ -184,11 +190,10 @@ export function HallOfFameAdmin({
     setSubmitting(true);
     try {
       const formData = new FormData(event.currentTarget);
-      // Only submit the selected target, including when switching an existing
-      // journey to another kind or clearing it altogether.
-      formData.set("contestGroupId", editor.journeyType === "group" ? editor.contestGroupId : "");
-      formData.set("pageId", editor.journeyType === "page" ? editor.pageId : "");
       if (editor.entryId) formData.set("entryId", editor.entryId);
+      formData.set("reviewedCharacterId", selectedResult?.character_id ?? "");
+      formData.set("useResultPoster", String(editor.useResultPoster));
+      if (editor.useResultPoster) formData.delete("poster");
       const poster = formData.get("poster");
       if (poster instanceof File && poster.size > 0) {
         if (
@@ -264,39 +269,24 @@ export function HallOfFameAdmin({
               className="grid grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-3 rounded-2xl border border-[#EED8AA]/70 bg-[#FFF8E8]/60 p-3 sm:grid-cols-[auto_4.5rem_minmax(0,1fr)_auto]"
             >
               <GripVertical className="hidden cursor-grab text-muted-foreground sm:block" aria-label="拖拽排序" />
-              <button
-                type="button"
-                onClick={() => setPreviewUrl(entry.posterUrl)}
-                className="h-24 w-[4.5rem] shrink-0 overflow-hidden rounded-xl bg-[#F6E9CE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                aria-label={`预览${entry.winnerName}的海报`}
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element -- Poster thumbnails are generated during upload; no second transformation is needed. */}
-                <img
-                  src={entry.thumbnailUrl}
-                  alt=""
-                  loading="lazy"
-                  decoding="async"
-                  className="h-full w-full object-cover"
-                />
-              </button>
+              {entry.thumbnailUrl ? (
+                <button type="button" onClick={() => setPreviewUrl(entry.posterUrl)}
+                  className="h-24 w-[4.5rem] shrink-0 overflow-hidden rounded-xl bg-[#F6E9CE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  aria-label={`预览${entry.winnerName}的海报`}>
+                  {/* eslint-disable-next-line @next/next/no-img-element -- Use the resolved poster or its prepared thumbnail. */}
+                  <img src={entry.thumbnailUrl} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
+                </button>
+              ) : <div className="flex h-24 items-center justify-center rounded-xl border border-dashed text-center text-xs text-muted-foreground">缺少海报</div>}
               <div className="min-w-0 flex-1">
                 <div className="truncate text-xs text-muted-foreground">{entry.eventTitle}</div>
                 <div className="truncate font-semibold text-[#5C321E]">{entry.winnerName}</div>
-                <div className="truncate text-sm text-muted-foreground">{entry.description || "暂无简介"}</div>
-                {entry.contestGroupId ? (
-                  <div className="mt-1 truncate text-xs text-[#B7792C]">
-                    夺冠历程：{contestGroupNames.get(entry.contestGroupId) ?? "关联活动组"}
-                  </div>
-                ) : null}
-                {entry.pageId ? (
-                  <div className="mt-1 truncate text-xs text-[#B7792C]">
-                    夺冠历程：{pagesById.get(entry.pageId)?.title ?? "关联页面"}
-                    {pagesById.get(entry.pageId)?.visibility !== "public" ? "（前台隐藏）" : ""}
-                  </div>
-                ) : null}
-                <div className="mt-1 text-xs text-muted-foreground">
-                  原图 {(entry.posterSize / 1024 / 1024).toFixed(2)} MB · 缩略图 {Math.round(entry.thumbnailSize / 1024)} KB
-                </div>
+                {entry.workName ? <div className="truncate text-sm text-muted-foreground">{entry.workName}</div> : null}
+                {entry.journeyHref ? <Link href={entry.journeyHref} className="mt-1 block text-xs text-primary hover:underline">夺冠历程</Link> : null}
+                {entry.posterSource ? <div className="mt-1 text-xs text-muted-foreground">{entry.posterSource === "manual" ? "手动海报" : "赛事海报"}</div> : null}
+                {entry.posterWarning ? <div className="mt-1 text-xs text-[#A64545]">{entry.posterWarning}</div> : null}
+                {entry.issues.length ? (
+                  <div className="mt-1 text-xs text-[#A64545]">未公开 · {entry.issues.join("；")}</div>
+                ) : <div className="mt-1 text-xs text-[#376B4A]">已公开</div>}
               </div>
               <div className="col-span-2 flex flex-wrap justify-end gap-1 border-t border-[#EED8AA]/60 pt-2 sm:col-span-1 sm:border-0 sm:pt-0">
                 <Button type="button" variant="ghost" size="icon" onClick={() => moveEntry(index, -1)} disabled={index === 0} aria-label="上移">
@@ -305,7 +295,7 @@ export function HallOfFameAdmin({
                 <Button type="button" variant="ghost" size="icon" onClick={() => moveEntry(index, 1)} disabled={index === orderedEntries.length - 1} aria-label="下移">
                   <ArrowDown />
                 </Button>
-                <Button type="button" variant="view" size="icon" onClick={() => setPreviewUrl(entry.posterUrl)} aria-label="预览海报">
+                <Button type="button" variant="view" size="icon" onClick={() => setPreviewUrl(entry.posterUrl)} disabled={!entry.posterUrl} aria-label="预览海报">
                   <Eye />
                 </Button>
                 <Button type="button" variant="ghost" size="icon" onClick={() => editEntry(entry)} aria-label="编辑">
@@ -320,102 +310,99 @@ export function HallOfFameAdmin({
         </div>
       ) : (
         <div className="rounded-2xl border border-dashed border-[#E3C98F] px-6 py-14 text-center text-muted-foreground">
-          暂无冠军殿堂条目，点击“新增条目”上传第一张海报。
+          暂无冠军殿堂条目，点击“新增条目”选择最终排名。
         </div>
       )}
 
       <Dialog open={Boolean(editor)} onOpenChange={(open) => !open && setEditor(null)}>
-        <DialogContent className="max-w-xl">
+        <DialogContent className="max-h-[85dvh] max-w-xl overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{editor?.entryId ? "编辑冠军殿堂条目" : "新增冠军殿堂条目"}</DialogTitle>
-            <DialogDescription>管理冠军信息、海报和夺冠历程入口。</DialogDescription>
+            <DialogDescription>选择最终排名，核实作品及海报。满足展示条件后自动公开。</DialogDescription>
           </DialogHeader>
           {editor ? (
             <form className="grid min-w-0 grid-cols-1 gap-4" onSubmit={submitEditor}>
-              {/* Preserve deprecated contest associations when editing existing entries. */}
-              <input type="hidden" name="contestId" value={editor.contestId} />
               <div className="grid gap-2">
-                <Label htmlFor="hall-journey-type">夺冠历程</Label>
-                <select
-                  id="hall-journey-type"
-                  value={editor.journeyType}
-                  onChange={(event) => setEditor({ ...editor, journeyType: event.target.value as JourneyType })}
-                  className="h-10 w-full min-w-0 rounded-xl border border-input bg-[#FFFCF4]/80 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
-                >
-                  <option value="none">不显示夺冠历程按钮</option>
-                  <option value="group">活动组</option>
-                  <option value="page">Markdown 页面</option>
+                <Label htmlFor="hall-result">关联最终排名</Label>
+                <select id="hall-result" name="resultId" required value={editor.resultId}
+                  onChange={event => {
+                    const resultId = event.target.value;
+                    setEditor(current => current ? {
+                      ...current,
+                      resultId,
+                      titleOverride: current.resultId ? "" : current.titleOverride,
+                      workName: current.resultId ? "" : current.workName,
+                      useResultPoster: current.resultId ? true : current.useResultPoster,
+                      hasNewPoster: false,
+                    } : current);
+                  }}
+                  className="h-10 w-full min-w-0 rounded-xl border border-input bg-[#FFFCF4]/80 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring">
+                  <option value="">请选择最终排名</option>
+                  {results.map(result => {
+                    const duplicate = linkedEntries.has(result.result_id) && linkedEntries.get(result.result_id) !== editor.entryId;
+                    const issues = result.result_id === editor.resultId ? editorIssues
+                      : hallOfFameIssues(result, { workName: "", hasManualPoster: false, reviewedCharacterId: null });
+                    return <option key={result.result_id} value={result.result_id} disabled={duplicate}>
+                      {result.result_title}{duplicate ? "（已收录）" : issues.length ? `（${issues.join("；")}）` : ""}
+                    </option>;
+                  })}
                 </select>
               </div>
-              {editor.journeyType === "group" ? (
-                <div className="grid gap-2">
-                  <Label htmlFor="hall-contest-group">夺冠历程活动组</Label>
-                  <select
-                    id="hall-contest-group"
-                    name="contestGroupId"
-                    value={editor.contestGroupId}
-                    onChange={(event) => setEditor({ ...editor, contestGroupId: event.target.value })}
-                    required
-                    aria-describedby="hall-contest-group-hint"
-                    className="h-10 w-full min-w-0 rounded-xl border border-input bg-[#FFFCF4]/80 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
-                  >
-                    <option value="">请选择活动组</option>
-                    {contestGroups.map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}
-                  </select>
-                  <p id="hall-contest-group-hint" className="text-xs text-muted-foreground">
-                    点击王冠按钮进入该活动组概览。
-                  </p>
-                </div>
-              ) : null}
-              {editor.journeyType === "page" ? (
-                <div className="grid gap-2">
-                  <Label htmlFor="hall-journey-page">夺冠历程 Markdown 页面</Label>
-                  <select
-                    id="hall-journey-page"
-                    name="pageId"
-                    value={editor.pageId}
-                    onChange={(event) => setEditor({ ...editor, pageId: event.target.value })}
-                    required
-                    aria-describedby="hall-journey-page-hint"
-                    className="h-10 w-full min-w-0 rounded-xl border border-input bg-[#FFFCF4]/80 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
-                  >
-                    <option value="">请选择页面</option>
-                    {pages.map((page) => (
-                      <option key={page.id} value={page.id}>
-                        {page.title}（{pageVisibilityLabel[page.visibility]}）
-                      </option>
-                    ))}
-                  </select>
-                  <p id="hall-journey-page-hint" className="text-xs text-muted-foreground">
-                    页面公开时显示王冠入口；改为管理可见时隐藏入口并保留关联，恢复公开后重新显示。
-                  </p>
+              {selectedResult ? (
+                <div className="rounded-xl border bg-muted/35 p-3 text-sm">
+                  <div className="text-xs text-muted-foreground">冠军</div>
+                  <CharacterName name={selectedResult.winner_name ?? "尚未确定"} characterId={selectedResult.character_id} className="font-semibold" />
+                  {resultDestinationHref(selectedResult.page_slug, selectedResult.homepage_group_id) ? (
+                    <Link href={resultDestinationHref(selectedResult.page_slug, selectedResult.homepage_group_id)!} className="mt-1 block text-xs text-primary hover:underline">夺冠历程</Link>
+                  ) : <div className="mt-1 text-xs text-muted-foreground">暂无公开的夺冠历程入口</div>}
                 </div>
               ) : null}
               <div className="grid gap-2">
-                <Label htmlFor="hall-event-title">赛事标题</Label>
-                <Input id="hall-event-title" name="eventTitle" maxLength={120} required value={editor.eventTitle} onChange={(event) => setEditor({ ...editor, eventTitle: event.target.value })} />
+                <Label htmlFor="hall-event-title">赛事标题（可选覆盖）</Label>
+                <Input id="hall-event-title" name="titleOverride" maxLength={160} value={editor.titleOverride}
+                  placeholder={selectedResult?.result_title ?? "使用最终排名标题"}
+                  onChange={event => setEditor({ ...editor, titleOverride: event.target.value })} />
               </div>
               <div className="grid gap-2">
-                <Label htmlFor="hall-winner-name">胜者名</Label>
-                <Input id="hall-winner-name" name="winnerName" maxLength={120} required value={editor.winnerName} onChange={(event) => setEditor({ ...editor, winnerName: event.target.value })} />
+                <Label htmlFor="hall-work">作品名称</Label>
+                <Input id="hall-work" name="workName" maxLength={200} value={editor.workName} list="hall-work-options"
+                  onChange={event => setEditor({ ...editor, workName: event.target.value })}
+                  placeholder="选择角色作品或手动填写" />
+                <datalist id="hall-work-options">
+                  {selectedResult?.work_names.map((work, index) => <option key={`${work}-${index}`} value={work} />)}
+                </datalist>
               </div>
               <div className="grid gap-2">
-                <Label htmlFor="hall-description">简介</Label>
-                <Input id="hall-description" name="description" maxLength={200} value={editor.description} onChange={(event) => setEditor({ ...editor, description: event.target.value })} placeholder="卡片中单行显示" />
+                <Label htmlFor="hall-poster-source">海报来源</Label>
+                <select id="hall-poster-source" value={editor.useResultPoster ? "result" : "manual"}
+                  onChange={event => setEditor({ ...editor, useResultPoster: event.target.value === "result", hasNewPoster: false })}
+                  className="h-10 w-full min-w-0 rounded-xl border border-input bg-[#FFFCF4]/80 px-3 text-sm">
+                  <option value="result">使用最终排名赛事海报</option>
+                  <option value="manual">手动上传海报</option>
+                </select>
+                {currentPosterUrl && !editor.hasNewPoster ? (
+                  <button type="button" onClick={() => setPreviewUrl(currentPosterUrl)} className="mx-auto overflow-hidden rounded-xl border border-[#EED8AA]">
+                    {/* eslint-disable-next-line @next/next/no-img-element -- Show the current effective poster. */}
+                    <img src={currentPosterUrl} alt="当前海报预览" className="h-40 w-[7.5rem] object-cover" />
+                  </button>
+                ) : null}
+                {!editor.useResultPoster ? (
+                  <>
+                    <Input key={editor.resultId} id="hall-poster" name="poster" type="file" accept="image/jpeg,image/png,image/webp"
+                      onChange={event => setEditor({ ...editor, hasNewPoster: Boolean(event.target.files?.length) })} />
+                    <p className="text-xs text-muted-foreground">JPEG、PNG 或 WebP，最大 20 MB，自动生成缩略图。</p>
+                  </>
+                ) : null}
               </div>
-              {editor.posterUrl ? (
-                <button type="button" onClick={() => setPreviewUrl(editor.posterUrl)} className="mx-auto overflow-hidden rounded-xl border border-[#EED8AA]">
-                  {/* eslint-disable-next-line @next/next/no-img-element -- Editing shows the original poster that will be kept or replaced. */}
-                  <img src={editor.posterUrl} alt="当前海报预览" className="h-48 w-36 object-cover" />
-                </button>
+              {editedEntry?.issues.some(issue => issue.includes("核实")) && selectedResult?.character_id ? (
+                <p className="rounded-xl bg-[#FBE4E3] p-3 text-sm text-[#A64545]">冠军已变更或尚未核实，请重新检查作品及海报。保存即确认当前冠军。</p>
               ) : null}
-              <div className="grid gap-2">
-                <Label htmlFor="hall-poster">{editor.entryId ? "替换海报（可选）" : "海报"}</Label>
-                <Input id="hall-poster" name="poster" type="file" accept="image/jpeg,image/png,image/webp" required={!editor.entryId} />
-                <p className="text-xs text-muted-foreground">
-                  JPEG、PNG 或 WebP，最大 20 MB；保留原图，并自动生成轻量缩略图。
-                </p>
-              </div>
+              {editorIssues.length ? (
+                <div className="rounded-xl bg-[#FFF0D7] p-3 text-sm text-[#A65327]">
+                  <div className="font-semibold">当前无法公开展示</div>
+                  <ul className="mt-1 list-disc space-y-1 pl-5">{editorIssues.map(issue => <li key={issue}>{issue}</li>)}</ul>
+                </div>
+              ) : <p className="text-sm text-[#376B4A]">保存后可公开展示。</p>}
               <div className="flex justify-end gap-2">
                 <Button type="button" variant="outline" onClick={() => setEditor(null)}>取消</Button>
                 <LoadingButton type="submit" loading={submitting} loadingText="保存中...">保存</LoadingButton>
