@@ -1,7 +1,8 @@
 import "server-only";
 
 import { tallyResultsFromAggregates } from "@/lib/aggregate-tallies";
-import { loadCandidateCharacterIds } from "@/lib/character-links";
+import { loadCandidateCharacterLinks } from "@/lib/character-links";
+import { resolveDuelWinnerCandidateId } from "@/lib/character-history-winner";
 import { getPublicImageUrl } from "@/lib/image/image-url";
 import { loadResultCandidates } from "@/lib/result-candidates";
 import { loadContestResultVisibilityByContest } from "@/lib/result-visibility";
@@ -120,7 +121,15 @@ export async function loadPublicCharacterContestHistory(characterId: string, req
   }
 
   const candidatesByContest = byContest(candidates.data ?? []);
-  const characterIds = await loadCandidateCharacterIds((candidates.data ?? []).map(candidate => candidate.id));
+  const settledDuelIds = fullContests.filter(contest =>
+    (contest.status === "closed" || contest.status === "published") && candidatesByContest.get(contest.id)?.length === 2,
+  ).map(contest => contest.id);
+  const [characterLinks, matchResult] = await Promise.all([
+    loadCandidateCharacterLinks((candidates.data ?? []).map(candidate => candidate.id)),
+    fetchRowsByIds(settledDuelIds, ids => createRequiredServiceClient().from("tournament_matches")
+      .select("contest_id,winner_entry_id,loser_entry_id", { count: "exact" }).in("contest_id", ids).order("id")),
+  ]);
+  if (matchResult.error) console.error("读取角色淘汰赛结算胜者失败。", matchResult.error.message);
 
   // Recheck after loading scores so a publication or calling change cannot
   // leave a weighted score associated with an older visibility decision.
@@ -157,19 +166,26 @@ export async function loadPublicCharacterContestHistory(characterId: string, req
     const isDuel = visibleScores.length === 2;
     const settled = contest.status === "closed" || contest.status === "published";
     const breakdownVisible = settled && showWeightedLoveScore;
+    const matches = matchResult.data?.filter(match => match.contest_id === contest.id);
+    const match = matches?.length === 1 ? matches[0] : matches?.length === 0 ? null : undefined;
+    const duelWinnerId = isDuel && settled ? resolveDuelWinnerCandidateId(visibleScores.map(result => ({
+      candidateId: result.candidateId,
+      position: result.position,
+      tournamentEntryId: characterLinks.get(result.candidateId)?.tournamentEntryId,
+    })), match) : null;
     // Use the same participant order and 16-participant preview as GroupContestControl.
     const displayedScores = isDuel
       ? contestCandidates.map(candidate => visibleScores.find(result => result.candidateId === candidate.id)!)
       : visibleScores.slice(0, 16);
     const participants = displayedScores.map((result): TournamentMatchTooltipParticipant => ({
       name: result.name,
-      characterId: characterIds.get(result.candidateId) ?? null,
+      characterId: characterLinks.get(result.candidateId)?.characterId ?? null,
       imageUrl: getPublicImageUrl(result.imagePath),
       score: result.score,
       normalScore: isDuel && breakdownVisible ? result.normalScore : null,
       loveScore: isDuel && breakdownVisible ? result.loveScore : null,
       loveVoteCount: isDuel && breakdownVisible ? result.loveVoteCount : null,
-      isWinner: settled && result.position === 1,
+      isWinner: isDuel ? result.candidateId === duelWinnerId : settled && result.position === 1,
     }));
     const tooltip: TournamentMatchTooltipData = {
       contestId: contest.id,

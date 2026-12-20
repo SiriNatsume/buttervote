@@ -4,15 +4,26 @@ import { fetchRowsByIds } from "@/lib/supabase-pagination";
 
 // Callers supply only candidates or nominations already authorized for display.
 // Entry identities are resolved separately because public clients cannot read Entries.
-export async function loadCandidateCharacterIds(candidateIds: string[]) {
-  if (!candidateIds.length) return new Map<string, string | null>();
+export async function loadCandidateCharacterLinks(candidateIds: string[]): Promise<Map<string, {
+  characterId: string | null;
+  tournamentEntryId: string | null;
+}>> {
+  if (!candidateIds.length) return new Map();
   const db = createServiceClient();
-  if (!db) return new Map<string, string | null>();
+  if (!db) return new Map();
   const { data, error } = await fetchRowsByIds(candidateIds, ids => db.from("candidates")
-    .select("id,direct_character_id,entry:tournament_entries!candidates_tournament_entry_id_fkey(character_id)", { count: "exact" })
+    .select("id,direct_character_id,tournament_entry_id,entry:tournament_entries!candidates_tournament_entry_id_fkey(character_id)", { count: "exact" })
     .in("id", ids).order("id"));
   if (error) console.error("Failed to resolve candidate character links", error);
-  return new Map((data ?? []).map(row => [row.id, row.entry?.character_id ?? row.direct_character_id]));
+  return new Map((data ?? []).map(row => [row.id, {
+    characterId: row.entry?.character_id ?? row.direct_character_id,
+    tournamentEntryId: row.tournament_entry_id,
+  }]));
+}
+
+export async function loadCandidateCharacterIds(candidateIds: string[]) {
+  const links = await loadCandidateCharacterLinks(candidateIds);
+  return new Map([...links].map(([id, link]) => [id, link.characterId]));
 }
 
 export async function withNominationCharacterIds<T extends { id: string; status: string }>(nominations: T[]) {
