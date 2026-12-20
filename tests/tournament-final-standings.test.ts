@@ -83,7 +83,12 @@ test("final standings reserve four preliminary seats, then order tied ranks by b
     return [result.rank_from, result.rank_to];
   };
   const [a, b, c, d] = groups;
-  assert.deepEqual([a, c, b, d].map(group => rank(group.entries[0])), [[1, 1], [2, 2], [3, 3], [4, 4]]);
+  assert.deepEqual(results.slice(0, 4), [
+    { tournament_entry_id: a.entries[0], rank_from: 1, rank_to: 1, finish_stage: "萌王" },
+    { tournament_entry_id: c.entries[0], rank_from: 2, rank_to: 2, finish_stage: "准萌" },
+    { tournament_entry_id: b.entries[0], rank_from: 3, rank_to: 3, finish_stage: "季军" },
+    { tournament_entry_id: d.entries[0], rank_from: 4, rank_to: 4, finish_stage: "殿军" },
+  ]);
   for (const group of groups) {
     assert.deepEqual(rank(group.entries[2]), [5, 8]);
     assert.deepEqual(rank(group.entries[1]), [9, 12]);
@@ -98,6 +103,12 @@ test("final standings reserve four preliminary seats, then order tied ranks by b
     assert.deepEqual(rank(group.entries[5]), [19, 22]);
   }
   assert.deepEqual(seaLosers.map(rank), [[25, 26], [25, 26]]);
+  assert.deepEqual(results.slice(4).map(row => row.finish_stage), [
+    ...Array(4).fill("八强"),
+    ...Array(8).fill("十六强"),
+    ...Array(8).fill("预选赛"),
+    ...Array(2).fill("海选赛"),
+  ]);
   assert.equal(results.length, 26);
   assert.equal(new Set(results.map(row => row.tournament_entry_id)).size, 26);
 });

@@ -238,23 +238,19 @@ export function calculateTournamentFinalStandings(input: unknown): Placement[] {
   );
   const preliminarySet = new Set(preliminaryIds);
   const placements: Placement[] = [
-    ...rankedPlacements([
-      { entryId: finals[0].winner_entry_id, first: 1, second: 0 },
-      { entryId: finals[0].loser_entry_id, first: 2, second: 0 },
-    ], 1, "冠军赛"),
-    ...rankedPlacements([
-      { entryId: bronze[0].winner_entry_id, first: 1, second: 0 },
-      { entryId: bronze[0].loser_entry_id, first: 2, second: 0 },
-    ], 3, "季军赛"),
+    { tournament_entry_id: finals[0].winner_entry_id, rank_from: 1, rank_to: 1, finish_stage: "萌王" },
+    { tournament_entry_id: finals[0].loser_entry_id, rank_from: 2, rank_to: 2, finish_stage: "准萌" },
+    { tournament_entry_id: bronze[0].winner_entry_id, rank_from: 3, rank_to: 3, finish_stage: "季军" },
+    { tournament_entry_id: bronze[0].loser_entry_id, rank_from: 4, rank_to: 4, finish_stage: "殿军" },
     ...rankedPlacements(quarterfinals.map(match => (
       { entryId: match.loser_entry_id, first: 0, second: 0 }
-    )), 5, "四分之一决赛"),
+    )), 5, "八强"),
     ...rankedPlacements(ro16.map(match => (
       { entryId: match.loser_entry_id, first: finalistRanks.get(match.loser_entry_id)!, second: 0 }
-    )), 9, "16 强赛"),
+    )), 9, "十六强"),
     ...rankedPlacements(preliminaryStops, 17, "预选赛"),
     ...rankedPlacements(byScore(screeningScores.filter(score => !preliminarySet.has(score.entryId))),
-      preliminaryIds.length + 1, "海选"),
+      preliminaryIds.length + 1, "海选赛"),
   ];
   if (!equalIds(placements.map(row => row.tournament_entry_id), screeningScores.map(row => row.entryId))) {
     throw new Error("最终名次与海选有效名单不一致。");
