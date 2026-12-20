@@ -2,7 +2,6 @@
 
 import {
   type CSSProperties,
-  type MouseEvent,
   type UIEvent,
   type WheelEvent,
   useCallback,
@@ -22,14 +21,16 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { actionStyles } from "@/lib/action-styles";
+import { CharacterName } from "@/components/character-name";
 import { HallOfFameJourneyLink } from "@/components/hall-of-fame-journey-link";
 
 export type HallOfFameGalleryItem = {
   id: string;
   journeyHref: string | null;
+  characterId: string;
   eventTitle: string;
   winnerName: string;
-  description: string;
+  workName: string;
   posterUrl: string;
   thumbnailUrl: string;
 };
@@ -41,9 +42,11 @@ export function HallOfFameGallery({
   items: HallOfFameGalleryItem[];
   errorMessage?: string | null;
 }) {
-  const [selected, setSelected] = useState<HallOfFameGalleryItem | null>(null);
-  const [activeIndex, setActiveIndex] = useState(0);
-  const [loadedOriginalIds, setLoadedOriginalIds] = useState<Set<string>>(
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selected = items.find(item => item.id === selectedId);
+  const [currentIndex, setActiveIndex] = useState(0);
+  const activeIndex = Math.min(currentIndex, Math.max(0, items.length - 1));
+  const [loadedOriginalUrls, setLoadedOriginalUrls] = useState<Set<string>>(
     () => new Set(),
   );
   const trackRef = useRef<HTMLDivElement>(null);
@@ -66,17 +69,17 @@ export function HallOfFameGallery({
   const nextItem = items[activeIndex + 1];
   const hasJourneyLinks = items.some((item) => Boolean(item.journeyHref));
   useEffect(() => {
-    if (!activeItem || loadedOriginalIds.has(activeItem.id)) return;
+    if (!activeItem || activeItem.posterUrl === activeItem.thumbnailUrl || loadedOriginalUrls.has(activeItem.posterUrl)) return;
 
     let cancelled = false;
     const image = new Image();
     image.decoding = "async";
     image.addEventListener("load", () => {
       if (cancelled) return;
-      setLoadedOriginalIds((current) => {
-        if (current.has(activeItem.id)) return current;
+      setLoadedOriginalUrls((current) => {
+        if (current.has(activeItem.posterUrl)) return current;
         const next = new Set(current);
-        next.add(activeItem.id);
+        next.add(activeItem.posterUrl);
         return next;
       });
     });
@@ -85,7 +88,7 @@ export function HallOfFameGallery({
     return () => {
       cancelled = true;
     };
-  }, [activeItem, loadedOriginalIds]);
+  }, [activeItem, loadedOriginalUrls]);
 
   function centerCard(index: number) {
     const track = trackRef.current;
@@ -139,18 +142,12 @@ export function HallOfFameGallery({
     if (nearestIndex !== activeIndex) setActiveIndex(nearestIndex);
   }
 
-  function handleCardClick(
-    event: MouseEvent<HTMLButtonElement>,
-    item: HallOfFameGalleryItem,
-    index: number,
-  ) {
+  function handlePosterClick(item: HallOfFameGalleryItem, index: number) {
     if (index !== activeIndex) {
-      const card = event.currentTarget;
-      if (card.parentElement) centerCard(index);
+      centerCard(index);
       return;
     }
-
-    setSelected(item);
+    setSelectedId(item.id);
   }
 
   if (errorMessage) {
@@ -231,31 +228,29 @@ export function HallOfFameGallery({
                     claimHint={claimJourneyHint}
                   />
                 ) : null}
-                <button
-                  type="button"
-                  onClick={(event) => handleCardClick(event, item, index)}
-                  className={`group w-full overflow-hidden rounded-2xl border border-[#EED8AA]/70 bg-[#FFFCF4] p-3 text-left shadow-sm transition-[box-shadow,border-color] duration-300 hover:border-orange-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${index === activeIndex ? "shadow-md" : ""}`}
-                >
-                  <div className="aspect-[3/4] overflow-hidden rounded-xl bg-[#F6E9CE]">
-                    {/* eslint-disable-next-line @next/next/no-img-element -- The gallery switches between pregenerated thumbnails and the original poster after preload. */}
+                <div className={`w-full overflow-hidden rounded-2xl border border-[#EED8AA]/70 bg-[#FFFCF4] p-3 text-left shadow-sm transition-shadow duration-300 ${index === activeIndex ? "shadow-md" : ""}`}>
+                  <button
+                    type="button"
+                    onClick={() => handlePosterClick(item, index)}
+                    aria-label={`查看${item.winnerName}的冠军海报`}
+                    className="group block aspect-[3/4] w-full overflow-hidden rounded-xl bg-[#F6E9CE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element -- The gallery uses prepared poster thumbnails and original images. */}
                     <img
-                      src={
-                        loadedOriginalIds.has(item.id)
-                          ? item.posterUrl
-                          : item.thumbnailUrl
-                      }
+                      src={loadedOriginalUrls.has(item.posterUrl) ? item.posterUrl : item.thumbnailUrl}
                       alt={`${item.eventTitle}胜者海报`}
                       loading={index === activeIndex ? "eager" : "lazy"}
                       decoding="async"
                       className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.02]"
                     />
-                  </div>
+                  </button>
                   <div className="px-1 pb-1 pt-3 text-center">
                     <div className="truncate text-xs text-muted-foreground">{item.eventTitle}</div>
-                    <div className="mt-1 truncate text-xl font-semibold text-[#5C321E]">{item.winnerName}</div>
-                    <div className="mt-1 truncate text-xs text-muted-foreground">{item.description || "\u00a0"}</div>
+                    <CharacterName name={item.winnerName} characterId={item.characterId}
+                      className="mt-1 block truncate text-xl font-semibold text-[#5C321E]" />
+                    <div className="mt-1 truncate text-xs text-muted-foreground">{item.workName || "\u00a0"}</div>
                   </div>
-                </button>
+                </div>
               </div>
             ))}
           </div>
@@ -306,7 +301,7 @@ export function HallOfFameGallery({
         </div>
       </div>
 
-      <Dialog open={Boolean(selected)} onOpenChange={(open) => !open && setSelected(null)}>
+      <Dialog open={Boolean(selected)} onOpenChange={(open) => !open && setSelectedId(null)}>
         <DialogContent
           aria-describedby={undefined}
           className="flex h-[calc(100dvh-2rem)] max-w-6xl items-center justify-center overflow-hidden border-0 bg-[#666666]/95 p-3 sm:p-5"

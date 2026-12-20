@@ -951,6 +951,8 @@ export async function rebindTournamentEntry(formData: FormData) {
   });
   if (error) return actionFailure(error.code === "23505" ? "该角色已经在本届赛事录取。" : error.message);
   revalidatePath(`/admin/tournaments/${event}/entries`);
+  revalidatePath("/hall-of-fame");
+  revalidatePath("/admin/hall-of-fame");
   return actionSuccess("参赛记录已更新。");
 }
 

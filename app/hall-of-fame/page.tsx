@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import { PageBreadcrumb } from "@/components/page-breadcrumb";
 import { HallOfFameGallery } from "@/components/hall-of-fame-gallery";
-import { getHallOfFameJourneyHref, getHallOfFamePosterUrl } from "@/lib/hall-of-fame";
-import { fetchRowsByIds } from "@/lib/supabase-pagination";
-import { createServerDataClient } from "@/lib/supabase/server-data";
+import { resolveHallOfFamePoster } from "@/lib/hall-of-fame";
+import { resultDestinationHref } from "@/lib/competition-results";
+import { createPublicClient } from "@/lib/supabase/public";
 
 // This page already renders live entries on every request. Declare that before
 // the SDK can catch Next's no-store prerender probe as a database error.
@@ -15,45 +15,25 @@ export const metadata: Metadata = {
 };
 
 export default async function HallOfFamePage() {
-  const supabase = await createServerDataClient();
-  const { data: entries, error } = await supabase
-    .from("hall_of_fame_entries")
-    .select(
-      "id,contest_group_id,page_id,event_title,winner_name,description,poster_path,thumbnail_path",
-    )
-    .order("sort_order", { ascending: true })
-    .order("created_at", { ascending: true });
+  const { data: entries, error } = await createPublicClient().rpc("get_public_hall_of_fame");
+  if (error) console.error("[hall-of-fame] public entries query failed", error.message);
 
-  if (error) {
-    console.error(`[hall-of-fame] public entries query failed: ${error.message}`);
-  }
-
-  // The data client may use a service key (or belong to an administrator).
-  // Explicitly exclude private pages before any page metadata reaches the client.
-  const pagesResult = await fetchRowsByIds(
-    (entries ?? []).flatMap((entry) => entry.page_id ? [entry.page_id] : []),
-    (ids) => supabase.from("site_pages")
-      .select("id,slug,visibility").in("id", ids).eq("visibility", "public").order("id"),
-  );
-  if (pagesResult.error) {
-    console.error(`[hall-of-fame] journey pages query failed: ${pagesResult.error.message}`);
-  }
-  const pagesById = new Map((pagesResult.data ?? []).map((page) => [page.id, page]));
-
-  const items = (entries ?? []).flatMap((entry) => {
-    const posterUrl = getHallOfFamePosterUrl(entry.poster_path);
-    const thumbnailUrl = getHallOfFamePosterUrl(entry.thumbnail_path);
-    return posterUrl && thumbnailUrl
-      ? [{
-          id: entry.id,
-          journeyHref: getHallOfFameJourneyHref(entry, pagesById.get(entry.page_id ?? "")),
-          eventTitle: entry.event_title,
-          winnerName: entry.winner_name,
-          description: entry.description,
-          posterUrl,
-          thumbnailUrl,
-        }]
-      : [];
+  const items = (entries ?? []).flatMap(entry => {
+    const poster = resolveHallOfFamePoster(entry.poster_path, entry.thumbnail_path, {
+      result_id: entry.result_id,
+      has_image: entry.result_has_image,
+      revision: entry.result_revision,
+    });
+    return poster ? [{
+      id: entry.id,
+      characterId: entry.character_id,
+      journeyHref: resultDestinationHref(entry.page_slug, entry.homepage_group_id),
+      eventTitle: entry.event_title,
+      winnerName: entry.winner_name,
+      workName: entry.work_name,
+      posterUrl: poster.posterUrl,
+      thumbnailUrl: poster.thumbnailUrl,
+    }] : [];
   });
 
   return (
@@ -67,7 +47,7 @@ export default async function HallOfFamePage() {
       <div className="min-w-0 overflow-hidden">
         <HallOfFameGallery
           items={items}
-          errorMessage={error ? "暂时无法读取名人堂内容，请稍后重试。" : null}
+          errorMessage={error ? "暂时无法读取冠军殿堂内容，请稍后重试。" : null}
         />
       </div>
     </div>

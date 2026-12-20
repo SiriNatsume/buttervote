@@ -70,9 +70,10 @@ export async function deleteHallOfFameEntryAction(
 
   if (deleteError) return { ok: false, error: deleteError.message };
 
-  const { error: storageError } = await supabase.storage
-    .from(HALL_OF_FAME_BUCKET)
-    .remove([entry.poster_path, entry.thumbnail_path]);
+  const paths = [entry.poster_path, entry.thumbnail_path].filter((path): path is string => Boolean(path));
+  const { error: storageError } = paths.length
+    ? await supabase.storage.from(HALL_OF_FAME_BUCKET).remove(paths)
+    : { error: null };
 
   refreshHallOfFame();
   if (storageError) {

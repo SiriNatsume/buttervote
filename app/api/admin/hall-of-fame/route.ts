@@ -7,6 +7,7 @@ import {
   HALL_OF_FAME_MAX_FILE_SIZE,
   HALL_OF_FAME_THUMBNAIL_MAX_FILE_SIZE,
   HALL_OF_FAME_THUMBNAIL_TYPES,
+  hallOfFameIssues,
 } from "@/lib/hall-of-fame";
 import { createRequiredServiceClient } from "@/lib/supabase/service";
 import {
@@ -73,18 +74,17 @@ export async function POST(request: Request) {
   const formData = await request.formData();
   const parsed = hallOfFameEntryInputSchema.safeParse({
     entryId: getFormText(formData, "entryId"),
-    contestId: getFormText(formData, "contestId"),
-    contestGroupId: getFormText(formData, "contestGroupId"),
-    pageId: getFormText(formData, "pageId"),
-    eventTitle: getFormText(formData, "eventTitle"),
-    winnerName: getFormText(formData, "winnerName"),
-    description: getFormText(formData, "description"),
+    resultId: getFormText(formData, "resultId"),
+    reviewedCharacterId: getFormText(formData, "reviewedCharacterId"),
+    titleOverride: getFormText(formData, "titleOverride"),
+    workName: getFormText(formData, "workName"),
+    useResultPoster: getFormText(formData, "useResultPoster"),
   });
   if (!parsed.success) {
     return jsonError(getValidationMessage(parsed.error), 400);
   }
 
-  const { entryId, contestId, contestGroupId, pageId, eventTitle, winnerName, description } = parsed.data;
+  const { entryId, resultId, reviewedCharacterId, titleOverride, workName, useResultPoster } = parsed.data;
   const fileValue = formData.get("poster");
   const file = fileValue instanceof File && fileValue.size > 0 ? fileValue : null;
   const thumbnailValue = formData.get("thumbnail");
@@ -93,6 +93,7 @@ export async function POST(request: Request) {
       ? thumbnailValue
       : null;
 
+  if (useResultPoster && file) return jsonError("请选择一种海报来源。", 400);
   if (Boolean(file) !== Boolean(thumbnail)) {
     return jsonError("替换海报时必须同时生成缩略图。", 400);
   }
@@ -114,47 +115,30 @@ export async function POST(request: Request) {
   }
 
   const supabase = createRequiredServiceClient();
-  if (contestId) {
-    const { data: contest, error: contestError } = await supabase
-      .from("contests")
-      .select("id")
-      .eq("id", contestId)
-      .maybeSingle();
-    if (contestError) {
-      logServerError("contest lookup failed", contestError);
-      return jsonError("验证关联活动失败，请稍后重试。", 500);
-    }
-    if (!contest) return jsonError("关联赛事不存在。", 400);
+  const { data: options, error: resultError } = await supabase.rpc("get_hall_of_fame_result_options", { p_result_id: resultId });
+  if (resultError) {
+    logServerError("result lookup failed", resultError);
+    return jsonError("读取最终排名失败，请稍后重试。", 500);
+  }
+  const result = options?.[0];
+  if (!result) return jsonError("关联的最终排名不存在。", 400);
+  if (result.character_id !== reviewedCharacterId) {
+    return jsonError("冠军已变更，请刷新后重新核实作品及海报。", 409);
   }
 
-  if (contestGroupId) {
-    const { data: group, error: groupError } = await supabase
-      .from("contest_groups")
-      .select("id")
-      .eq("id", contestGroupId)
-      .maybeSingle();
-    if (groupError) {
-      logServerError("contest group lookup failed", groupError);
-      return jsonError("验证夺冠历程活动组失败，请稍后重试。", 500);
-    }
-    if (!group) return jsonError("关联活动组不存在。", 400);
+  const { data: duplicate, error: duplicateError } = await supabase.from("hall_of_fame_entries")
+    .select("id").eq("result_id", resultId).maybeSingle();
+  if (duplicateError) {
+    logServerError("duplicate lookup failed", duplicateError);
+    return jsonError("验证最终排名关联失败。", 500);
   }
-
-  if (pageId) {
-    const { data: page, error: pageError } = await supabase
-      .from("site_pages").select("id").eq("id", pageId).maybeSingle();
-    if (pageError) {
-      logServerError("journey page lookup failed", pageError);
-      return jsonError("验证夺冠历程页面失败，请稍后重试。", 500);
-    }
-    if (!page) return jsonError("关联页面不存在。", 400);
-  }
+  if (duplicate && duplicate.id !== entryId) return jsonError("该最终排名已收录进冠军殿堂。", 409);
 
   const { data: existing, error: lookupError } = entryId
     ? await supabase
         .from("hall_of_fame_entries")
         .select(
-          "id,poster_path,poster_mime_type,poster_size,thumbnail_path,thumbnail_mime_type,thumbnail_size",
+          "id,updated_at,poster_path,poster_mime_type,poster_size,thumbnail_path,thumbnail_mime_type,thumbnail_size",
         )
         .eq("id", entryId)
         .maybeSingle()
@@ -162,10 +146,9 @@ export async function POST(request: Request) {
 
   if (lookupError) {
     logServerError("entry lookup failed", lookupError);
-    return jsonError("读取名人堂条目失败，请稍后重试。", 500);
+    return jsonError("读取冠军殿堂条目失败，请稍后重试。", 500);
   }
   if (entryId && !existing) return jsonError("冠军殿堂条目不存在。", 404);
-  if (!existing && !file) return jsonError("请选择海报图片。", 400);
 
   const targetEntryId = existing?.id ?? crypto.randomUUID();
   const uploadedPaths: string[] = [];
@@ -212,94 +195,89 @@ export async function POST(request: Request) {
     uploadedPaths.push(newThumbnailPath);
   }
 
-  const posterPath = newPosterPath ?? existing?.poster_path;
-  const posterMimeType = file?.type ?? existing?.poster_mime_type;
-  const posterSize = file?.size ?? existing?.poster_size;
-  const thumbnailPath = newThumbnailPath ?? existing?.thumbnail_path;
-  const thumbnailMimeType = thumbnail?.type ?? existing?.thumbnail_mime_type;
-  const thumbnailSize = thumbnail?.size ?? existing?.thumbnail_size;
-  if (
-    !posterPath ||
-    !posterMimeType ||
-    !posterSize ||
-    !thumbnailPath ||
-    !thumbnailMimeType ||
-    !thumbnailSize
-  ) {
-    await cleanupUploadedPaths();
-    return jsonError("海报数据不完整。", 400);
-  }
+  const posterPath = useResultPoster ? null : newPosterPath ?? existing?.poster_path ?? null;
+  const thumbnailPath = useResultPoster ? null : newThumbnailPath ?? existing?.thumbnail_path ?? null;
+  const fields = {
+    result_id: resultId,
+    reviewed_character_id: reviewedCharacterId,
+    title_override: titleOverride,
+    work_name: workName,
+    poster_path: posterPath,
+    poster_mime_type: posterPath
+      ? (file?.type ?? existing?.poster_mime_type) as "image/jpeg" | "image/png" | "image/webp"
+      : null,
+    poster_size: posterPath ? file?.size ?? existing?.poster_size ?? null : null,
+    thumbnail_path: thumbnailPath,
+    thumbnail_mime_type: thumbnailPath
+      ? (thumbnail?.type ?? existing?.thumbnail_mime_type) as "image/jpeg" | "image/webp"
+      : null,
+    thumbnail_size: thumbnailPath ? thumbnail?.size ?? existing?.thumbnail_size ?? null : null,
+  };
 
-  let databaseError: { message: string } | null = null;
+  let saved: { id: string } | null = null;
+  let databaseError: { message: string; code?: string } | null = null;
   if (existing) {
-    const { error } = await supabase
-      .from("hall_of_fame_entries")
-      .update({
-        contest_id: contestId,
-        contest_group_id: contestGroupId,
-        page_id: pageId,
-        event_title: eventTitle,
-        winner_name: winnerName,
-        description,
-        poster_path: posterPath,
-        poster_mime_type: posterMimeType as "image/jpeg" | "image/png" | "image/webp",
-        poster_size: posterSize,
-        thumbnail_path: thumbnailPath,
-        thumbnail_mime_type: thumbnailMimeType as "image/jpeg" | "image/webp",
-        thumbnail_size: thumbnailSize,
-      })
-      .eq("id", existing.id);
-    databaseError = error;
+    const update = await supabase.from("hall_of_fame_entries").update(fields)
+      .eq("id", existing.id).eq("updated_at", existing.updated_at).select("id").maybeSingle();
+    saved = update.data;
+    databaseError = update.error;
   } else {
-    const { data: lastEntry, error: orderError } = await supabase
-      .from("hall_of_fame_entries")
-      .select("sort_order")
-      .order("sort_order", { ascending: false })
-      .limit(1)
-      .maybeSingle();
+    const { data: lastEntry, error: orderError } = await supabase.from("hall_of_fame_entries")
+      .select("sort_order").order("sort_order", { ascending: false }).limit(1).maybeSingle();
     if (orderError) {
       logServerError("sort order lookup failed", orderError);
       await cleanupUploadedPaths();
       return jsonError("读取展示顺序失败，请稍后重试。", 500);
     }
-    const { error } = await supabase.from("hall_of_fame_entries").insert({
+    const insert = await supabase.from("hall_of_fame_entries").insert({
+      ...fields,
       id: targetEntryId,
-      contest_id: contestId,
-      contest_group_id: contestGroupId,
-      page_id: pageId,
-      event_title: eventTitle,
-      winner_name: winnerName,
-      description,
-      poster_path: posterPath,
-      poster_mime_type: posterMimeType as "image/jpeg" | "image/png" | "image/webp",
-      poster_size: posterSize,
-      thumbnail_path: thumbnailPath,
-      thumbnail_mime_type: thumbnailMimeType as "image/jpeg" | "image/webp",
-      thumbnail_size: thumbnailSize,
       sort_order: (lastEntry?.sort_order ?? -1) + 1,
       created_by: admin.profile.id,
-    });
-    databaseError = error;
+    }).select("id").single();
+    saved = insert.data;
+    databaseError = insert.error;
   }
 
-  if (databaseError) {
+  if (databaseError || !saved) {
+    // A failed response may follow a committed write. Never remove an uploaded
+    // object until the current database reference is known.
+    if (uploadedPaths.length) {
+      const { data: latest, error: readError } = await supabase.from("hall_of_fame_entries")
+        .select("poster_path,thumbnail_path").eq("id", targetEntryId).maybeSingle();
+      if (!readError && latest?.poster_path !== newPosterPath && latest?.thumbnail_path !== newThumbnailPath) {
+        await cleanupUploadedPaths();
+      }
+    }
+    if (!databaseError || databaseError.code === "23505")
+      return jsonError("条目已被更新或最终排名已收录，请刷新后重试。", 409);
     logServerError("database write failed", databaseError);
-    await cleanupUploadedPaths();
-    return jsonError("保存名人堂条目失败，请稍后重试。", 500);
+    return jsonError("保存冠军殿堂条目失败，请稍后重试。", 500);
   }
 
-  let cleanupWarning: string | null = null;
-  if (newPosterPath && existing) {
-    const { error: cleanupError } = await supabase.storage
-      .from(HALL_OF_FAME_BUCKET)
-      .remove([existing.poster_path, existing.thumbnail_path]);
+  const manualAvailability = posterPath
+    ? await supabase.rpc("get_hall_of_fame_poster_options", { p_entry_id: targetEntryId })
+    : { data: [], error: null };
+  const warnings = hallOfFameIssues(result, {
+    workName, hasManualPoster: Boolean(manualAvailability.data?.[0]?.poster_path), reviewedCharacterId,
+  });
+  if (manualAvailability.error) {
+    logServerError("poster availability lookup failed", manualAvailability.error);
+    warnings.push("无法验证海报文件，请在管理列表核实");
+  } else if (posterPath && !manualAvailability.data?.[0]?.poster_path) {
+    warnings.push("手动海报文件缺失，请重新上传或使用赛事海报");
+  }
+  const replacedPaths = [existing?.poster_path, existing?.thumbnail_path]
+    .filter((path): path is string => Boolean(path) && path !== posterPath && path !== thumbnailPath);
+  if (replacedPaths.length) {
+    const { error: cleanupError } = await supabase.storage.from(HALL_OF_FAME_BUCKET).remove(replacedPaths);
     if (cleanupError) {
       logServerError("old asset cleanup failed", cleanupError);
-      cleanupWarning = "条目已保存，但旧图片文件清理失败，请稍后检查 Storage。";
+      warnings.push("旧图片文件清理失败");
     }
   }
 
   revalidatePath("/hall-of-fame");
   revalidatePath("/admin/hall-of-fame");
-  return NextResponse.json({ ok: true, warning: cleanupWarning });
+  return NextResponse.json({ ok: true, warning: warnings.length ? warnings.join("；") : null });
 }
