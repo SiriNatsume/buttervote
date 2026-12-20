@@ -109,7 +109,7 @@ function TableCell({ row, column, character, showWorks }: {
         <div className="flex min-w-40 items-center gap-2">
           <div className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[#F7EAD0]">
             {character.imageUrl
-              ? <VoteImage maxWidth={128} sizes="36px" src={character.imageUrl} alt="" className="size-full object-cover" />
+              ? <VoteImage maxWidth={128} sizes="36px" src={character.imageUrl} alt="" loading="lazy" className="size-full object-cover" />
               : <UserRound className="size-4 text-[#B9854C]" aria-hidden="true" />}
           </div>
           <div className="w-0 min-w-0 flex-1">

@@ -176,7 +176,7 @@ test("preview identifies missing Character IDs and rejects avatar overrides", ()
 test("a screening table renders every entrant, including entrants past the old match preview limit", () => {
   const many = Array.from({ length: 120 }, (_, index) => {
     const id = "00000000-0000-4000-8000-" + String(1000 + index).padStart(12, "0");
-    return { id, name: "Entrant " + index, imageUrl: null, works: [] };
+    return { id, name: "Entrant " + index, imageUrl: `/avatars/${id}.webp`, works: [] };
   });
   const source = fence("match-table", {
     columns: ["rank", "character", "votes"],
@@ -187,6 +187,9 @@ test("a screening table renders every entrant, including entrants past the old m
   }));
   assert.equal((html.match(/<tbody>[^]*?<\/tbody>/)?.[0].match(/<tr/g) ?? []).length, 120);
   assert.match(html, /Entrant 119/);
+  const portraits = html.match(/<img\b[^>]*>/g) ?? [];
+  assert.equal(portraits.length, 120);
+  assert.ok(portraits.every(portrait => portrait.includes('loading="lazy"')));
   assert.match(html, /sticky top-0/);
   assert.match(html, /max-h-\[32rem\] overflow-auto/);
 });
