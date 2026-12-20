@@ -1,6 +1,6 @@
 ﻿// Local-only coverage for the Result-backed Hall of Fame, admin API and public page.
 import assert from "node:assert/strict";
-import { createHash, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { createClient } from "@supabase/supabase-js";
 import sharp from "sharp";
@@ -16,7 +16,7 @@ const title = `Hall verification ${runId}`;
 const ids = Object.fromEntries(["page", "group", "tournament", "poll", "candidate", "entry", "result", "groupResult", "first", "second"].map(key => [key, randomUUID()]));
 const slug = `journey-${runId}`;
 const sessions = [];
-const imagePath = `${ids.result}/${randomUUID()}.jpg`;
+let imagePath = `${ids.result}/${randomUUID()}.jpg`;
 const webp = new Blob([Buffer.from("UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA", "base64")], { type: "image/webp" });
 
 function sql(query) {
@@ -74,6 +74,14 @@ async function publicEntry(resultId = ids.result) {
 }
 async function currentResult() {
   return data(db.from("results").select("revision,status").eq("id", ids.result).single());
+}
+async function uploadResultPoster(cookie, jpeg) {
+  const form = new FormData();
+  form.set("revision", String((await currentResult()).revision));
+  form.set("file", new Blob([jpeg], { type: "image/jpeg" }), "result.jpg");
+  return fetch(new URL(`/api/results/${ids.result}/image`, base), {
+    method: "POST", headers: { Cookie: cookie, Origin: base.origin }, body: form,
+  });
 }
 async function publication(publish) {
   await data(db.rpc("set_result_publication", {
@@ -159,6 +167,21 @@ try {
   await data(db.storage.from("result-images").remove([imagePath]));
   assert.equal(await publicEntry(), undefined);
   await data(db.storage.from("result-images").upload(imagePath, jpeg, { contentType: "image/jpeg" }));
+  assert.ok(await publicEntry());
+  // Previously stored 900x1200 posters remain readable. New uploads require
+  // 1500x2000 and can exceed the previous 1 MiB Storage limit.
+  assert.equal((await uploadResultPoster(adminCookie, jpeg)).status, 400);
+  const largerPoster = await sharp(randomBytes(1500 * 2000 * 3), {
+    raw: { width: 1500, height: 2000, channels: 3 },
+  }).jpeg({ quality: 82 }).toBuffer();
+  assert.ok(largerPoster.length > 1024 * 1024 && largerPoster.length <= 3 * 1024 * 1024);
+  await ok(await uploadResultPoster(adminCookie, largerPoster));
+  imagePath = (await data(db.from("results").select("image_path").eq("id", ids.result).single())).image_path;
+  const updatedPoster = await fetch(new URL(`/api/results/${ids.result}/image`, base));
+  assert.equal(updatedPoster.status, 200);
+  const metadata = await sharp(Buffer.from(await updatedPoster.arrayBuffer())).metadata();
+  assert.equal(metadata.width, 1500);
+  assert.equal(metadata.height, 2000);
   assert.ok(await publicEntry());
 
   await ok(await save(adminCookie, { entryId: entry.id, titleOverride: "Curated " + title }, true));
