@@ -8,6 +8,8 @@ import rehypeHighlight from "rehype-highlight";
 import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
 import remarkGfm from "remark-gfm";
 import type { Element } from "hast";
+import { HistoricalBracketControl, HistoricalCompetitionTable, HistoricalMatchList } from "@/components/historical-competition";
+import { competitionLanguages, parseCompetitionMarkup, type CompetitionCharacters, type CompetitionMarkup } from "@/lib/markdown-competition";
 import { ResultStandings } from "@/components/result-standings";
 import type { ResultDetail } from "@/lib/competition-results";
 import { createMarkdownHeadingSlugger } from "@/lib/markdown-headings";
@@ -131,14 +133,27 @@ export function MarkdownRenderer({
   results,
   preview = false,
   loadingResults = false,
+  competitionMarkup,
+  competitionCharacters,
+  loadingCompetitionCharacters = false,
 }: {
   source: string;
   className?: string;
   results?: Record<string, ResultDetail | null>;
   preview?: boolean;
   loadingResults?: boolean;
+  competitionMarkup?: CompetitionMarkup;
+  competitionCharacters?: CompetitionCharacters;
+  loadingCompetitionCharacters?: boolean;
 }) {
   const headingSlugger = createMarkdownHeadingSlugger();
+  const markup = competitionMarkup ?? parseCompetitionMarkup(source);
+
+  function competitionError(message: string, line?: number) {
+    return <div role="status" className="historical-competition rounded-xl border border-dashed p-3 text-sm text-muted-foreground">
+      {preview ? (line ? `第 ${line} 行：${message}` : message) : "历史赛果暂不可用。"}
+    </div>;
+  }
 
   function MarkdownPre({ node, children, ...props }: ComponentPropsWithoutRef<"pre"> & { node?: Element }) {
     const code = node?.children[0];
@@ -155,6 +170,28 @@ export function MarkdownRenderer({
       }
       return null;
     }
+    if (code?.type === "element" && code.tagName === "code" &&
+      Array.isArray(code.properties.className) &&
+      competitionLanguages.some(language => (code.properties.className as string[]).includes(`language-${language}`))) {
+      const offset = node?.position?.start.offset;
+      const block = offset === undefined ? undefined : markup.blocks.get(offset);
+      if (!block?.value || block.error) return competitionError(block?.error ?? "无效的历史赛果定义。", block?.line);
+      if (loadingCompetitionCharacters) return competitionError("正在读取角色资料…", block.line);
+      const value = block.value;
+      const rows = value.kind === "bracket"
+        ? Object.values(value.data.rounds).flat().flatMap(id => markup.matches.get(id)!.participants)
+        : value.kind === "match"
+          ? value.data.flatMap(match => match.participants)
+          : value.data.participants;
+      const missing = rows.find(row => !competitionCharacters?.[row.character]);
+      if (missing || !competitionCharacters) return competitionError(`角色资料不可用：${missing?.character ?? ""}`, block.line);
+      switch (value.kind) {
+        case "match": return <HistoricalMatchList matches={value.data} characters={competitionCharacters} />;
+        case "bracket": return <HistoricalBracketControl bracket={value.data} matches={markup.matches} characters={competitionCharacters} />;
+        case "match-table":
+        case "swiss-table": return <HistoricalCompetitionTable table={value.data} characters={competitionCharacters} />;
+      }
+    }
     return <pre {...props}>{children}</pre>;
   }
 
@@ -163,7 +200,7 @@ export function MarkdownRenderer({
       <ReactMarkdown
         skipHtml
         remarkPlugins={[remarkGfm, remarkImageWidth]}
-        rehypePlugins={[[rehypeHighlight, { plainText: ["result"] }], [rehypeSanitize, sanitizeSchema]]}
+        rehypePlugins={[[rehypeHighlight, { plainText: ["result", ...competitionLanguages] }], [rehypeSanitize, sanitizeSchema]]}
         urlTransform={safeMarkdownUrl}
         components={{
           a: SafeLink,

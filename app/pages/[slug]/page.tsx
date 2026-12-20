@@ -6,6 +6,8 @@ import { MarkdownRenderer } from "@/components/markdown-renderer";
 import { PageTableOfContents } from "@/components/page-table-of-contents";
 import { getCurrentProfile } from "@/lib/auth";
 import { extractMarkdownHeadings } from "@/lib/markdown-headings";
+import { parseCompetitionMarkup } from "@/lib/markdown-competition";
+import { loadCompetitionCharacters } from "@/lib/markdown-competition-characters";
 import { extractResultReferences } from "@/lib/markdown-result-references";
 import { loadPublishedResults } from "@/lib/published-results";
 import { pageVisibilityLabel } from "@/lib/site-pages";
@@ -56,7 +58,14 @@ export default async function SitePageRoute({
   const page = await loadPage(slug);
   if (!page) notFound();
   const headings = extractMarkdownHeadings(page.content_markdown);
-  const results = await loadPublishedResults(extractResultReferences(page.content_markdown));
+  const competitionMarkup = parseCompetitionMarkup(page.content_markdown);
+  const [results, competitionCharacters] = await Promise.all([
+    loadPublishedResults(extractResultReferences(page.content_markdown)),
+    loadCompetitionCharacters(competitionMarkup.characterIds).catch(error => {
+      console.error("[markdown-competition] character lookup failed", error);
+      return {};
+    }),
+  ]);
 
   return (
     <div className="mx-auto w-full max-w-7xl px-4 py-10 sm:px-6 sm:py-14">
@@ -90,7 +99,7 @@ export default async function SitePageRoute({
               </p>
             ) : null}
           </header>
-          <MarkdownRenderer source={page.content_markdown} results={results} />
+          <MarkdownRenderer source={page.content_markdown} results={results} competitionMarkup={competitionMarkup} competitionCharacters={competitionCharacters} />
         </article>
       </div>
     </div>
