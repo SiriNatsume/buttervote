@@ -59,7 +59,7 @@ async function updateImage(request: Request, { params }: RouteContext) {
   const id = parsed.data;
   // The form only contains a cropped JPEG and a revision.
   if (Number(request.headers.get("content-length")) > RESULT_IMAGE_MAX_BYTES + 4096) {
-    return jsonError("裁剪后的图片不能超过 1 MB。", 413);
+    return jsonError(`裁剪后的图片不能超过 ${RESULT_IMAGE_MAX_BYTES / (1024 * 1024)} MB。`, 413);
   }
   const form = await request.formData().catch(() => null);
   const revision = revisionNumber.safeParse(form?.get("revision"));
@@ -87,9 +87,12 @@ async function updateImage(request: Request, { params }: RouteContext) {
 
   let newPath: string | null = null;
   if (!removing) {
-    if (!(file instanceof File) || file.type !== "image/jpeg" || file.size > RESULT_IMAGE_MAX_BYTES ||
+    if (file instanceof File && file.size > RESULT_IMAGE_MAX_BYTES) {
+      return jsonError(`裁剪后的图片不能超过 ${RESULT_IMAGE_MAX_BYTES / (1024 * 1024)} MB。`, 413);
+    }
+    if (!(file instanceof File) || file.type !== "image/jpeg" ||
         !matchesJpegFrame(new Uint8Array(await file.arrayBuffer()), RESULT_IMAGE_WIDTH, RESULT_IMAGE_HEIGHT)) {
-      return jsonError("请上传裁剪为 3:4 的赛事图片。", 400);
+      return jsonError(`请上传裁剪为 ${RESULT_IMAGE_WIDTH} × ${RESULT_IMAGE_HEIGHT} 的 JPEG 赛事图片。`, 400);
     }
     newPath = id + "/" + crypto.randomUUID() + ".jpg";
     const { error } = await storage.upload(newPath, file, { contentType: "image/jpeg", upsert: false });
