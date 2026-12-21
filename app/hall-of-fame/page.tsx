@@ -37,7 +37,6 @@ export default async function HallOfFamePage() {
       eventTitle: entry.event_title,
       winnerName: entry.winner_name,
       nameOriginal: entry.name_original,
-      workName: entry.work_name,
       workNames: entry.work_names,
       championCommentary: entry.champion_commentary,
       historicalJourney: resolveJourneyOpponents(hallOfFameJourneySchema.catch([]).parse(entry.historical_journey), opponentNames).reverse(),

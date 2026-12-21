@@ -23,6 +23,7 @@ function profileFields(form: FormData) {
       metadata: {
         description: String(form.get("description") ?? "").trim() || undefined,
         works: selection.works,
+        custom_display_works: selection.custom_display_works,
         voice_actors: selection.voice_actors ?? [],
       },
       external_refs: selection.refs,

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { CHARACTER_SOURCES } from "@/lib/character-search/types";
+import { displayWorkConfigError } from "@/lib/character-display-works";
 import type { CharacterExternalRef } from "@/lib/types";
 
 const positiveId = /^[1-9][0-9]*$/;
@@ -38,9 +39,13 @@ export const characterProfileEdit = z.object({
   avatar_path: z.string().nullable(),
   metadata: z.object({
     description: z.string().trim().optional(),
-    works: z.array(namedReference(/^v[1-9][0-9]*$/, "作品 ID 应为 v 加正整数。"))
+    works: z.array(namedReference(/^v[1-9][0-9]*$/, "作品 ID 应为 v 加正整数。").extend({ display_order: z.union([z.literal(1), z.literal(2), z.null()]).optional() }))
       .min(1, "请至少填写一个所属作品。"),
+    custom_display_works: z.array(z.object({ name: z.string().trim().min(1).max(300), display_order: z.union([z.literal(1), z.literal(2)]) })).max(2).optional(),
     voice_actors: z.array(namedReference(/^s[1-9][0-9]*$/, "声优 ID 应为 s 加正整数。")),
+  }).superRefine((metadata, ctx) => {
+    const error = displayWorkConfigError(metadata);
+    if (error) ctx.addIssue({ code: "custom", message: error });
   }),
   external_refs: z.array(z.object({
     provider: z.enum(CHARACTER_SOURCES),

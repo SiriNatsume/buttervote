@@ -25,6 +25,9 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
+import { CharacterNamedReferencePicker } from "@/components/character-named-reference-picker";
+import { DisplayWorksEditor } from "@/components/display-works-editor";
+import { normalizeDisplayWorks, type DisplayWorksConfig } from "@/lib/character-display-works";
 import { SiteCharacterPicker } from "@/components/nomination-character-fields";
 import { readNominationCharacter, type ContestCharacterPolicy, type NominationCharacterSelection } from "@/lib/validation/nomination-character";
 import {
@@ -102,7 +105,7 @@ export function NominationReviewTable({
     useState<ReviewNomination | null>(null);
   const [singleRejectReason, setSingleRejectReason] = useState("");
   const [approveTarget, setApproveTarget] = useState<ReviewNomination | null>(null);
-  const [approveWorks, setApproveWorks] = useState("");
+  const [approveWorks, setApproveWorks] = useState<DisplayWorksConfig>({ works: [] });
   const [approveCharacter, setApproveCharacter] = useState<Extract<NominationCharacterSelection, { kind: "existing" }>>();
   const [chooseCharacter, setChooseCharacter] = useState(false);
   const [discardRefs, setDiscardRefs] = useState(false);
@@ -149,8 +152,9 @@ export function NominationReviewTable({
     formData.set("reviewAction", reviewAction);
     formData.set("version", nomination.updated_at);
     if (reviewAction === "approve" && approveTarget?.id === nominationId) {
-      const originalWorks = activeProposal?.kind === "new" ? activeProposal.works.map(work => work.name).join("\n") : "";
-      if (approveTarget.characterPolicy === "formal" && approveWorks !== originalWorks) formData.set("works", approveWorks);
+      if (approveTarget.characterPolicy === "formal" && !approveCharacter && !approveTarget.selected_character_id) {
+        formData.set("displayWorks", JSON.stringify(normalizeDisplayWorks(approveWorks)));
+      }
       if (approveCharacter) formData.set("characterId", approveCharacter.id);
       if (discardRefs) formData.set("discardRefs", "on");
     }
@@ -187,7 +191,7 @@ export function NominationReviewTable({
 
   function openApproval(nomination: ReviewNomination) {
     const selection = readNominationCharacter(nomination);
-    setApproveWorks(selection?.kind === "new" ? selection.works.map(work => work.name).join("\n") : "");
+    setApproveWorks(selection?.kind === "new" ? normalizeDisplayWorks(selection) : { works: [] });
     setApproveCharacter(undefined);
     setDiscardRefs(false);
     setApproveTarget(nomination);
@@ -528,10 +532,13 @@ export function NominationReviewTable({
               清除这次提名提供的外部引用
             </label>
           )}
-          {approveTarget?.characterPolicy === "formal" && <label className="space-y-1 text-sm">
-            <span>新角色所属作品（每行一个）</span>
-            <Textarea value={approveWorks} onChange={event => setApproveWorks(event.target.value)} />
-          </label>}
+          {approveTarget?.characterPolicy === "formal" && !approveCharacter && !approveTarget.selected_character_id && (
+            <div className="space-y-3">
+              <CharacterNamedReferencePicker kind="work" values={normalizeDisplayWorks(approveWorks).works}
+                onChange={works => setApproveWorks(current => ({ ...current, works }))} />
+              <DisplayWorksEditor value={approveWorks} onChange={setApproveWorks} />
+            </div>
+          )}
           <LoadingButton type="button" loading={pendingReview !== null}
             disabled={approveTarget?.characterPolicy === "required" && !approveTarget.selected_character_id && !approveCharacter}
             onClick={() => approveTarget && handleReview(approveTarget.id, "approve")}>确认通过</LoadingButton>

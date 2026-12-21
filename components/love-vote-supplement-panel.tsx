@@ -1,5 +1,6 @@
 "use client";
 
+import { CandidateDisplayWorks } from "@/components/candidate-display-works";
 import { useId, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Heart } from "lucide-react";
@@ -13,7 +14,7 @@ import type { Candidate } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { LOVE_VOTE_SUPPLEMENT_ID } from "@/lib/vote-entry";
 
-type SupplementCandidate = Pick<Candidate, "id" | "name" | "image_path">;
+type SupplementCandidate = Pick<Candidate, "id" | "name" | "image_path"> & { displayWorks?: string[] };
 
 type SupplementContest = {
   id: string;
@@ -162,7 +163,10 @@ export function LoveVoteSupplementPanel({
             const identity = (
               <>
                 <VoteCandidateThumb candidate={candidate} show={contest.show_candidate_image} compact className="size-9 rounded-xl" />
-                <span className="min-w-0 flex-1 break-words text-sm font-medium">{candidate.name}</span>
+                <span className="min-w-0 flex-1 break-words text-sm font-medium">
+                  {candidate.name}
+                  <CandidateDisplayWorks works={candidate.displayWorks} />
+                </span>
               </>
             );
             if (soleCandidate) {

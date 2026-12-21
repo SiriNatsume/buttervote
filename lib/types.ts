@@ -179,7 +179,8 @@ export type Contest = {
 
 export type CharacterMetadata = {
   description?: string;
-  works: { name: string; vndb_id?: string }[];
+  works: { name: string; vndb_id?: string; display_order?: 1 | 2 | null }[];
+  custom_display_works?: { name: string; display_order: 1 | 2 }[];
   voice_actors: { name: string; vndb_id?: string }[];
 };
 

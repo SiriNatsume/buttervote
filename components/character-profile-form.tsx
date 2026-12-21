@@ -28,6 +28,7 @@ export function CharacterProfileForm({ character, uploadPath }: { character: Cha
     name_original: character.name_original ?? undefined,
     name_variants: character.name_variants,
     works: character.metadata.works,
+    custom_display_works: character.metadata.custom_display_works,
     voice_actors: character.metadata.voice_actors,
     refs: character.character_external_refs,
   });

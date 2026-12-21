@@ -1,3 +1,4 @@
+import { getDisplayWorkNames } from "@/lib/character-display-works";
 import Link from "next/link";
 import { ArrowLeft, Plus, UserRound } from "lucide-react";
 import { TablePagination } from "@/components/table-pagination";
@@ -62,8 +63,8 @@ export default async function CharacterAdminPage({ searchParams }: {
                     <p className="break-all font-mono text-xs text-muted-foreground">{item.id}</p>
                   </div>
                   <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
-                    <dt className="text-muted-foreground">所属作品</dt>
-                    <dd>{item.metadata.works.map(work => work.name).join("、")}</dd>
+                    <dt className="text-muted-foreground">主显示作品</dt>
+                    <dd>{getDisplayWorkNames(item.metadata).join("、")}</dd>
                     <dt className="text-muted-foreground">角色来源</dt>
                     <dd className="flex flex-wrap gap-x-3 gap-y-1">
                       {item.character_external_refs.length ? [...item.character_external_refs]

@@ -15,7 +15,7 @@ export default async function HallOfFameAdminPage() {
   const supabase = createRequiredServiceClient();
   const [entriesResult, optionsResult, posterOptions] = await Promise.all([
     fetchAllRows(() => supabase.from("hall_of_fame_entries")
-      .select("id,result_id,reviewed_character_id,title_override,work_name,champion_commentary,historical_journey,poster_path,thumbnail_path", { count: "exact" })
+      .select("id,result_id,reviewed_character_id,title_override,champion_commentary,historical_journey,poster_path,thumbnail_path", { count: "exact" })
       .order("sort_order").order("created_at").order("id")),
     fetchAllRows(() => supabase.rpc("get_hall_of_fame_result_options", {}, { count: "exact" })
       .order("result_title").order("result_id")),
@@ -43,7 +43,7 @@ export default async function HallOfFameAdminPage() {
       titleOverride: entry.title_override,
       eventTitle: entry.title_override ?? result?.result_title ?? "未关联最终排名",
       winnerName: result?.winner_name ?? "冠军待确定",
-      workName: entry.work_name,
+      workNames: result?.work_names ?? [],
       championCommentary: entry.champion_commentary,
       historicalJourney: resolveJourneyOpponents(entry.historical_journey, opponentNames),
       manualPosterUrl: getHallOfFamePosterUrl(posterPath),
@@ -53,7 +53,6 @@ export default async function HallOfFameAdminPage() {
       posterWarning: entry.poster_path && !posterPath ? "手动海报文件缺失，请重新上传或使用赛事海报" : null,
       journeyHref: resultDestinationHref(result?.page_slug, result?.homepage_group_id ?? null),
       issues: hallOfFameIssues(result, {
-        workName: entry.work_name,
         hasManualPoster: Boolean(posterPath),
         reviewedCharacterId: entry.reviewed_character_id,
         hasCuratedContent: Boolean(entry.champion_commentary || (!result?.tournament_id && entry.historical_journey.length)),

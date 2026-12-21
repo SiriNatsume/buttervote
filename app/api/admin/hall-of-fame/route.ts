@@ -83,7 +83,6 @@ export async function POST(request: Request) {
     resultId: getFormText(formData, "resultId"),
     reviewedCharacterId: getFormText(formData, "reviewedCharacterId"),
     titleOverride: getFormText(formData, "titleOverride"),
-    workName: getFormText(formData, "workName"),
     championCommentary: formData.has("championCommentary") ? getFormText(formData, "championCommentary") : undefined,
     historicalJourney,
     useResultPoster: getFormText(formData, "useResultPoster"),
@@ -92,7 +91,7 @@ export async function POST(request: Request) {
     return jsonError(getValidationMessage(parsed.error), 400);
   }
 
-  const { entryId, resultId, reviewedCharacterId, titleOverride, workName, useResultPoster } = parsed.data;
+  const { entryId, resultId, reviewedCharacterId, titleOverride, useResultPoster } = parsed.data;
   const fileValue = formData.get("poster");
   const file = fileValue instanceof File && fileValue.size > 0 ? fileValue : null;
   const thumbnailValue = formData.get("thumbnail");
@@ -139,7 +138,7 @@ export async function POST(request: Request) {
     }
   }
   if (result.character_id !== reviewedCharacterId) {
-    return jsonError("冠军已变更，请刷新后重新核实作品及海报。", 409);
+    return jsonError("冠军已变更，请刷新后重新核实海报及夺冠资料。", 409);
   }
 
   const { data: duplicate, error: duplicateError } = await supabase.from("hall_of_fame_entries")
@@ -220,7 +219,6 @@ export async function POST(request: Request) {
     result_id: resultId,
     reviewed_character_id: reviewedCharacterId,
     title_override: titleOverride,
-    work_name: workName,
     champion_commentary: championCommentary,
     historical_journey: journey,
     poster_path: posterPath,
@@ -280,7 +278,7 @@ export async function POST(request: Request) {
     ? await supabase.rpc("get_hall_of_fame_poster_options", { p_entry_id: targetEntryId })
     : { data: [], error: null };
   const warnings = hallOfFameIssues(result, {
-    workName, hasManualPoster: Boolean(manualAvailability.data?.[0]?.poster_path), reviewedCharacterId,
+    hasManualPoster: Boolean(manualAvailability.data?.[0]?.poster_path), reviewedCharacterId,
     hasCuratedContent: Boolean(championCommentary || journey.length),
   });
   if (manualAvailability.error) {

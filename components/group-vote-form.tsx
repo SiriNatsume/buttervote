@@ -1,5 +1,6 @@
 "use client";
 
+import { CandidateDisplayWorks } from "@/components/candidate-display-works";
 import { SingleChoiceBallot } from "@/components/single-choice-ballot";
 import { BOTH_SUPPORT_CHOICE, canUseBothSupport } from "@/lib/both-support";
 import { MultipleChoiceBallot } from "@/components/multiple-choice-ballot";
@@ -62,7 +63,7 @@ type GroupVoteContest = Pick<
 type GroupVoteCandidate = Pick<
   Candidate,
   "id" | "contest_id" | "name" | "description" | "image_path" | "nominator_display_name"
->;
+> & { displayWorks?: string[] };
 
 type ContestWithCandidates = GroupVoteContest & {
   candidates: GroupVoteCandidate[];
@@ -89,6 +90,7 @@ function CandidateInfo({
   return (
     <div className="min-w-0 flex-1">
       <div className="font-medium">{candidate.name}</div>
+      <CandidateDisplayWorks works={candidate.displayWorks} />
       {contest.show_candidate_description ? (
         <div
           className={

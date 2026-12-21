@@ -1,3 +1,4 @@
+import { CandidateDisplayWorks } from "@/components/candidate-display-works";
 import { useId, useState } from "react";
 import { ArrowLeftRight, Check, ChevronDown, Heart, Plus } from "lucide-react";
 import type { CandidateCardCandidate } from "@/components/candidate-card";
@@ -33,6 +34,7 @@ export function BallotCandidateRow({ candidate, contest, selected, hasLove, scor
       <span className="min-w-0 flex-1">
         <span className="break-words font-medium leading-snug">{candidate.name}</span>
         {hasLove ? <Heart className="ml-1 inline size-3.5 fill-current text-[#C73555]" aria-label="已用真爱票" /> : null}
+        <CandidateDisplayWorks works={candidate.displayWorks} />
         {description && !expanded ? <span className="block truncate text-xs leading-5 text-muted-foreground">{description}</span> : null}
         {!description && nominator ? <span className="block break-words text-xs text-muted-foreground">提名者：{nominator}</span> : null}
         {typeof score === "number" ? <span className="block text-xs tabular-nums text-muted-foreground">实时 {score} 分</span> : null}

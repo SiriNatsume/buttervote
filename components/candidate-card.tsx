@@ -1,3 +1,4 @@
+import { CandidateDisplayWorks } from "@/components/candidate-display-works";
 import { VoteImage } from "@/components/vote-image";
 import { CharacterName } from "@/components/character-name";
 import { ImageIcon } from "lucide-react";
@@ -13,7 +14,7 @@ import {
 export type CandidateCardCandidate = Pick<
   Candidate,
   "id" | "name" | "description" | "image_path" | "nominator_display_name"
-> & { characterId?: string | null };
+> & { characterId?: string | null; displayWorks?: string[] };
 
 export function CandidateCard({
   candidate,
@@ -53,6 +54,7 @@ export function CandidateCard({
             <CardTitle className="text-base leading-snug">
               <CharacterName name={candidate.name} characterId={candidate.characterId} />
             </CardTitle>
+            <CandidateDisplayWorks works={candidate.displayWorks} />
           </CardHeader>
           {showDescription ? (
             <CardContent className="p-0">

@@ -1,3 +1,4 @@
+import { withCandidateDisplayWorks } from "@/lib/character-links";
 import { VoteImage } from "@/components/vote-image";
 import Link from "next/link";
 import { ActivityBreadcrumb } from "@/components/activity-breadcrumb";
@@ -75,7 +76,7 @@ export default async function GroupVotePage({
     { includeAdminOverride: user.role === "admin" },
   );
   const [
-    { data: candidates },
+    { data: rawCandidates },
     { data: existingVotes },
     { data: existingLoveRows },
     { count: usedLoveVotes },
@@ -107,6 +108,7 @@ export default async function GroupVotePage({
         ])
       : [{ data: [] }, { data: [] }, { data: [] }, { count: 0 }];
 
+  const candidates = await withCandidateDisplayWorks(rawCandidates ?? []);
   const candidatesByContest = new Map(
     contestIds.map((contestId) => [
       contestId,
