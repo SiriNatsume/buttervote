@@ -39,13 +39,13 @@ function StandingsTable({ placements }: { placements: ResultDetail["placements"]
                       </div>
                     )}
                   </div>
-                  <div className="min-w-0 space-y-0.5">
+                  <div className="min-w-0 flex-1 space-y-0.5">
                     {row.character_id ? (
                       <Link href={"/characters/" + row.character_id} className="block break-words text-[15px] font-semibold leading-snug hover:underline sm:text-base">
                         {row.name}
                       </Link>
                     ) : <span className="block break-words text-[15px] font-semibold leading-snug sm:text-base">{row.name}</span>}
-                    {works && <span title={works} className="line-clamp-2 break-words text-xs leading-tight text-muted-foreground">{works}</span>}
+                    {works && <span title={works} className="block truncate text-xs leading-tight text-muted-foreground">{works}</span>}
                   </div>
                 </div>
               </td>
