@@ -438,12 +438,22 @@ export type ContestCallingEvent = {
   created_at: string;
 } & Record<string, unknown>;
 
+export type HistoricalHallOfFameJourneyRow = {
+  stage: string;
+  opponentCharacterId: string | null;
+  score: string;
+};
+
+export type HallOfFameJourneyRow = HistoricalHallOfFameJourneyRow & { opponent: string };
+
 export type HallOfFameEntry = {
   id: string;
   result_id: string | null;
   reviewed_character_id: string | null;
   title_override: string | null;
   work_name: string;
+  champion_commentary: string;
+  historical_journey: HistoricalHallOfFameJourneyRow[];
   poster_path: string | null;
   poster_mime_type: "image/jpeg" | "image/png" | "image/webp" | null;
   poster_size: number | null;
@@ -469,6 +479,7 @@ export type HallOfFameResultOption = {
   work_names: string[];
   page_slug: string | null;
   homepage_group_id: string | null;
+  tournament_id: string | null;
 };
 
 export type PublicHallOfFameEntry = {
@@ -484,6 +495,12 @@ export type PublicHallOfFameEntry = {
   result_has_image: boolean;
   page_slug: string | null;
   homepage_group_id: string | null;
+  name_original: string | null;
+  work_names: string[];
+  champion_commentary: string;
+  historical_journey: HistoricalHallOfFameJourneyRow[];
+  tournament_id: string | null;
+  tournament_entry_id: string | null;
 };
 
 export type ContestGroupHomepageSettings = {
@@ -1225,7 +1242,7 @@ export type Database = {
         Returns: HallOfFameResultOption[];
       };
       get_public_hall_of_fame: {
-        Args: Record<PropertyKey, never>;
+        Args: { p_entry_id?: string };
         Returns: PublicHallOfFameEntry[];
       };
       get_hall_of_fame_poster_options: {

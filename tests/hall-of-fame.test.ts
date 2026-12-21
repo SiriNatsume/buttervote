@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { HallOfFameGallery, type HallOfFameGalleryItem } from "../components/hall-of-fame-gallery";
+import { formatChampionJourney } from "../lib/hall-of-fame-journey";
 import {
   HALL_OF_FAME_IMAGE_TYPES,
   HALL_OF_FAME_MAX_FILE_SIZE,
@@ -11,6 +15,7 @@ import {
 import {
   hallOfFameEntryIdSchema,
   hallOfFameEntryInputSchema,
+  hallOfFameJourneySchema,
   hallOfFameOrderSchema,
 } from "../lib/validation/hall-of-fame";
 import type { HallOfFameResultOption } from "../lib/types";
@@ -32,6 +37,7 @@ const result: HallOfFameResultOption = {
   work_names: ["作品"],
   page_slug: "history",
   homepage_group_id: null,
+  tournament_id: null,
 };
 const config = { workName: "作品", hasManualPoster: false, reviewedCharacterId: characterId };
 const input = { entryId: "", resultId, reviewedCharacterId: characterId, titleOverride: "", workName: "", useResultPoster: "true" };
@@ -86,6 +92,46 @@ test("a result image is reused when a manually uploaded poster is absent", () =>
 test("hall of fame ordering rejects duplicate ids", () => {
   assert.equal(hallOfFameOrderSchema.safeParse([entryId, entryId]).success, false);
   assert.equal(hallOfFameOrderSchema.safeParse([entryId, resultId]).success, true);
+});
+
+test("historical journeys accept ordered single-line matches and reject incomplete rows", () => {
+  const journey = [{ stage: " 海选 ", opponentCharacterId: null, score: "30 分 · 1st/50" }, { stage: "决赛", opponentCharacterId: characterId, score: "64 : 32" }];
+  assert.deepEqual(hallOfFameJourneySchema.parse(journey), [{ ...journey[0], stage: "海选" }, journey[1]]);
+  assert.equal(hallOfFameJourneySchema.safeParse([{ ...journey[1], score: "" }]).success, false);
+  assert.equal(hallOfFameJourneySchema.safeParse([{ ...journey[1], opponentCharacterId: "对手" }]).success, false);
+  assert.match(hallOfFameIssues(result, { workName: "", reviewedCharacterId: null, hasManualPoster: false, hasCuratedContent: true }).join(), /核实/);
+});
+
+test("champion journeys use champion-first duel scores and the complete field size for group stages", () => {
+  const candidate = { id: entryId, name: "Champion", score: 28, rank: 3 };
+  assert.deepEqual(formatChampionJourney([
+    { title: "Fixture screening", stage: { kind: "screening", metadata: {} }, candidates: [candidate], opponent: null, participantCount: 55 },
+    { title: "Fixture final", stage: { kind: "knockout", metadata: { round: "final" } }, candidates: [{ ...candidate, score: 80, rank: 1 }], opponent: { name: "Opponent", score: 60, characterId }, participantCount: 2 },
+  ]), [
+    { stage: "海选赛", opponent: "", opponentCharacterId: null, score: "28 分 · 3rd/55" },
+    { stage: "冠军赛", opponent: "Opponent", opponentCharacterId: characterId, score: "80 : 60" },
+  ]);
+});
+
+test("only the active champion card displays commentary, original name and journey details", () => {
+  const champion: HallOfFameGalleryItem = {
+    id: entryId, resultId, resultRevision: 1, characterId, eventTitle: "Fixture tournament", winnerName: "Champion", nameOriginal: "チャンピオン",
+    workName: "", workNames: ["Fixture work"], championCommentary: "Curated victory story",
+    historicalJourney: [{ stage: "Final", opponent: "Opponent", opponentCharacterId: resultId, score: "66 : 32" }], isSystemTournament: false,
+    posterUrl: "/poster.jpg", thumbnailUrl: "/thumb.jpg", journeyHref: "/pages/fixture",
+  };
+  const other = { ...champion, id: resultId, winnerName: "Other", nameOriginal: "その他", championCommentary: "Other commentary", journeyHref: "/pages/other" };
+  const html = renderToStaticMarkup(createElement(HallOfFameGallery, { items: [champion, other] }));
+  assert.match(html, /data-active="true"/);
+  assert.match(html, /data-active="false"/);
+  assert.match(html, /チャンピオン/);
+  assert.match(html, /Fixture work/);
+  assert.match(html, /Curated victory story/);
+  assert.match(html, /Opponent/);
+  assert.match(html, new RegExp(`href="/characters/${resultId}"[^>]*>Opponent</a>`));
+  assert.match(html, /66 : 32/);
+  assert.match(html, /href="\/pages\/fixture"[^>]*>查看完整赛事<\/a>/);
+  assert.doesNotMatch(html, /Other commentary|その他|href="\/pages\/other"/);
 });
 
 test("hall of fame keeps originals while constraining thumbnails", () => {

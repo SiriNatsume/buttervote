@@ -28,6 +28,8 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { moveItem, ReorderButtons } from "@/components/reorder-buttons";
 import { LoadingButton } from "@/components/loading-button";
 import {
   HALL_OF_FAME_IMAGE_TYPES,
@@ -36,10 +38,11 @@ import {
   hallOfFameIssues,
 } from "@/lib/hall-of-fame";
 import { getImageThumbnailBlob } from "@/lib/image/crop-image";
-import type { HallOfFameResultOption } from "@/lib/types";
+import type { HallOfFameJourneyRow, HallOfFameResultOption } from "@/lib/types";
 import { resultDestinationHref } from "@/lib/competition-results";
 import { resultImageHref } from "@/lib/result-image";
 import { CharacterName } from "@/components/character-name";
+import { NominationCharacterAutocomplete } from "@/components/nomination-character-autocomplete";
 
 export type HallOfFameAdminEntry = {
   id: string;
@@ -49,6 +52,8 @@ export type HallOfFameAdminEntry = {
   eventTitle: string;
   winnerName: string;
   workName: string;
+  championCommentary: string;
+  historicalJourney: HallOfFameJourneyRow[];
   manualPosterUrl: string | null;
   posterUrl: string | null;
   thumbnailUrl: string | null;
@@ -63,6 +68,8 @@ type EditorValue = {
   resultId: string;
   titleOverride: string;
   workName: string;
+  championCommentary: string;
+  historicalJourney: HallOfFameJourneyRow[];
   manualPosterUrl: string | null;
   useResultPoster: boolean;
   hasNewPoster: boolean;
@@ -73,6 +80,8 @@ const emptyEditor: EditorValue = {
   resultId: "",
   titleOverride: "",
   workName: "",
+  championCommentary: "",
+  historicalJourney: [],
   manualPosterUrl: null,
   useResultPoster: true,
   hasNewPoster: false,
@@ -114,6 +123,7 @@ export function HallOfFameAdmin({
     workName: editor.workName,
     hasManualPoster: manualPoster,
     reviewedCharacterId: selectedResult?.character_id ?? null,
+    hasCuratedContent: Boolean(editor.championCommentary.trim() || editor.historicalJourney.length),
   }) : [];
 
   function editEntry(entry: HallOfFameAdminEntry) {
@@ -123,6 +133,8 @@ export function HallOfFameAdmin({
       resultId: entry.resultId ?? "",
       titleOverride: entry.titleOverride ?? "",
       workName: entry.workName,
+      championCommentary: entry.championCommentary,
+      historicalJourney: entry.historicalJourney,
       manualPosterUrl: entry.manualPosterUrl,
       useResultPoster: !entry.manualPosterUrl,
     });
@@ -134,6 +146,11 @@ export function HallOfFameAdmin({
     const next = [...orderedEntries];
     [next[index], next[destination]] = [next[destination], next[index]];
     setOrderDraft({ ids: next.map((entry) => entry.id), source: entries, saved: false });
+  }
+
+  function updateJourneyRow(index: number, change: Partial<HallOfFameJourneyRow>) {
+    setEditor(current => current ? { ...current, historicalJourney: current.historicalJourney.map((row, position) =>
+      position === index ? { ...row, ...change } : row) } : current);
   }
 
   function dropBefore(targetId: string) {
@@ -193,6 +210,10 @@ export function HallOfFameAdmin({
       if (editor.entryId) formData.set("entryId", editor.entryId);
       formData.set("reviewedCharacterId", selectedResult?.character_id ?? "");
       formData.set("useResultPoster", String(editor.useResultPoster));
+      if (!selectedResult?.tournament_id && editor.historicalJourney.some(row => row.opponent.trim() && !row.opponentCharacterId)) {
+        throw new Error("请从本站角色搜索结果中选择对手，或清空多人比赛的对手栏。");
+      }
+      formData.set("historicalJourney", JSON.stringify(selectedResult?.tournament_id ? [] : editor.historicalJourney.map(({ stage, opponentCharacterId, score }) => ({ stage, opponentCharacterId, score }))));
       if (editor.useResultPoster) formData.delete("poster");
       const poster = formData.get("poster");
       if (poster instanceof File && poster.size > 0) {
@@ -281,7 +302,7 @@ export function HallOfFameAdmin({
                 <div className="truncate text-xs text-muted-foreground">{entry.eventTitle}</div>
                 <div className="truncate font-semibold text-[#5C321E]">{entry.winnerName}</div>
                 {entry.workName ? <div className="truncate text-sm text-muted-foreground">{entry.workName}</div> : null}
-                {entry.journeyHref ? <Link href={entry.journeyHref} className="mt-1 block text-xs text-primary hover:underline">夺冠历程</Link> : null}
+                {entry.journeyHref ? <Link href={entry.journeyHref} className="mt-1 block text-xs text-primary hover:underline">查看完整赛事</Link> : null}
                 {entry.posterSource ? <div className="mt-1 text-xs text-muted-foreground">{entry.posterSource === "manual" ? "手动海报" : "赛事海报"}</div> : null}
                 {entry.posterWarning ? <div className="mt-1 text-xs text-[#A64545]">{entry.posterWarning}</div> : null}
                 {entry.issues.length ? (
@@ -332,6 +353,8 @@ export function HallOfFameAdmin({
                       resultId,
                       titleOverride: current.resultId ? "" : current.titleOverride,
                       workName: current.resultId ? "" : current.workName,
+                      championCommentary: current.resultId ? "" : current.championCommentary,
+                      historicalJourney: current.resultId ? [] : current.historicalJourney,
                       useResultPoster: current.resultId ? true : current.useResultPoster,
                       hasNewPoster: false,
                     } : current);
@@ -353,8 +376,8 @@ export function HallOfFameAdmin({
                   <div className="text-xs text-muted-foreground">冠军</div>
                   <CharacterName name={selectedResult.winner_name ?? "尚未确定"} characterId={selectedResult.character_id} className="font-semibold" />
                   {resultDestinationHref(selectedResult.page_slug, selectedResult.homepage_group_id) ? (
-                    <Link href={resultDestinationHref(selectedResult.page_slug, selectedResult.homepage_group_id)!} className="mt-1 block text-xs text-primary hover:underline">夺冠历程</Link>
-                  ) : <div className="mt-1 text-xs text-muted-foreground">暂无公开的夺冠历程入口</div>}
+                    <Link href={resultDestinationHref(selectedResult.page_slug, selectedResult.homepage_group_id)!} className="mt-1 block text-xs text-primary hover:underline">查看完整赛事</Link>
+                  ) : <div className="mt-1 text-xs text-muted-foreground">暂无公开的赛事结果入口</div>}
                 </div>
               ) : null}
               <div className="grid gap-2">
@@ -372,6 +395,45 @@ export function HallOfFameAdmin({
                   {selectedResult?.work_names.map((work, index) => <option key={`${work}-${index}`} value={work} />)}
                 </datalist>
               </div>
+              <div className="grid gap-2">
+                <Label htmlFor="hall-commentary">夺冠评述</Label>
+                <Textarea id="hall-commentary" name="championCommentary" maxLength={2000} rows={4}
+                  value={editor.championCommentary} onChange={event => setEditor({ ...editor, championCommentary: event.target.value })}
+                  placeholder="填写本届夺冠评述（可选）" />
+              </div>
+              {selectedResult && (
+                <section className="space-y-3 rounded-xl border p-3">
+                  <h3 className="font-medium">夺冠历程</h3>
+                  {selectedResult.tournament_id ? (
+                    <p className="text-sm text-muted-foreground">自动展示本届已公开的比赛成绩。</p>
+                  ) : (
+                    <>
+                      <p className="text-xs text-muted-foreground">按比赛发生顺序填写，公开页倒序展示。多人比赛可将对手留空。</p>
+                      {editor.historicalJourney.map((row, index) => (
+                        <div key={index} className="space-y-2 rounded-lg border p-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-medium">第 {index + 1} 场</span>
+                            <div className="flex gap-1">
+                              <ReorderButtons index={index} count={editor.historicalJourney.length} label={`第${index + 1}场比赛`}
+                                onMove={offset => setEditor(current => current ? { ...current, historicalJourney: moveItem(current.historicalJourney, index, offset) } : current)} />
+                              <Button type="button" variant="outline" size="icon" aria-label={`移除第${index + 1}场比赛`}
+                                onClick={() => setEditor(current => current ? { ...current, historicalJourney: current.historicalJourney.filter((_, position) => position !== index) } : current)}><Trash2 className="size-4 text-destructive" /></Button>
+                            </div>
+                          </div>
+                          <Input aria-label={`第${index + 1}场比赛阶段`} required maxLength={160} value={row.stage} placeholder="比赛阶段（例如：决赛）" onChange={event => updateJourneyRow(index, { stage: event.target.value })} />
+                          <div className="grid gap-2">
+                            <NominationCharacterAutocomplete label={`第 ${index + 1} 场对手（可选）`} text={row.opponent}
+                              onTextChange={text => updateJourneyRow(index, { opponent: text, opponentCharacterId: null })}
+                              onSelect={character => updateJourneyRow(index, { opponent: character.name, opponentCharacterId: character.id })} />
+                            <Input aria-label={`第${index + 1}场比分`} required maxLength={100} value={row.score} placeholder="比分 / 得分、名次" onChange={event => updateJourneyRow(index, { score: event.target.value })} />
+                          </div>
+                        </div>
+                      ))}
+                      <Button type="button" variant="outline" size="sm" onClick={() => setEditor(current => current ? { ...current, historicalJourney: [...current.historicalJourney, { stage: "", opponent: "", opponentCharacterId: null, score: "" }] } : current)}><Plus className="size-4" />添加比赛</Button>
+                    </>
+                  )}
+                </section>
+              )}
               <div className="grid gap-2">
                 <Label htmlFor="hall-poster-source">海报来源</Label>
                 <select id="hall-poster-source" value={editor.useResultPoster ? "result" : "manual"}
@@ -395,7 +457,7 @@ export function HallOfFameAdmin({
                 ) : null}
               </div>
               {editedEntry?.issues.some(issue => issue.includes("核实")) && selectedResult?.character_id ? (
-                <p className="rounded-xl bg-[#FBE4E3] p-3 text-sm text-[#A64545]">冠军已变更或尚未核实，请重新检查作品及海报。保存即确认当前冠军。</p>
+                <p className="rounded-xl bg-[#FBE4E3] p-3 text-sm text-[#A64545]">冠军已变更或尚未核实，请重新检查作品、海报及夺冠资料。保存即确认当前冠军。</p>
               ) : null}
               {editorIssues.length ? (
                 <div className="rounded-xl bg-[#FFF0D7] p-3 text-sm text-[#A65327]">

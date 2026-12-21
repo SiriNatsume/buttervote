@@ -10,6 +10,7 @@ import {
   hallOfFameIssues,
 } from "@/lib/hall-of-fame";
 import { createRequiredServiceClient } from "@/lib/supabase/service";
+import { loadJourneyOpponentNames } from "@/lib/hall-of-fame-opponents";
 import {
   getValidationMessage,
   hallOfFameEntryInputSchema,
@@ -72,12 +73,19 @@ export async function POST(request: Request) {
   if (!admin.ok) return jsonError(admin.error, 403);
 
   const formData = await request.formData();
+  let historicalJourney: unknown;
+  if (formData.has("historicalJourney")) {
+    try { historicalJourney = JSON.parse(getFormText(formData, "historicalJourney")); }
+    catch { return jsonError("夺冠历程数据无效。", 400); }
+  }
   const parsed = hallOfFameEntryInputSchema.safeParse({
     entryId: getFormText(formData, "entryId"),
     resultId: getFormText(formData, "resultId"),
     reviewedCharacterId: getFormText(formData, "reviewedCharacterId"),
     titleOverride: getFormText(formData, "titleOverride"),
     workName: getFormText(formData, "workName"),
+    championCommentary: formData.has("championCommentary") ? getFormText(formData, "championCommentary") : undefined,
+    historicalJourney,
     useResultPoster: getFormText(formData, "useResultPoster"),
   });
   if (!parsed.success) {
@@ -122,6 +130,14 @@ export async function POST(request: Request) {
   }
   const result = options?.[0];
   if (!result) return jsonError("关联的最终排名不存在。", 400);
+  if (result.tournament_id && parsed.data.historicalJourney?.length) return jsonError("站内赛事的夺冠历程由比赛记录生成。", 400);
+  if (parsed.data.historicalJourney) {
+    const opponentNames = await loadJourneyOpponentNames([parsed.data.historicalJourney]).catch(() => null);
+    if (!opponentNames) return jsonError("读取对手角色失败，请稍后重试。", 500);
+    if (parsed.data.historicalJourney.some(row => row.opponentCharacterId && !opponentNames.has(row.opponentCharacterId))) {
+      return jsonError("请选择有效的本站对手角色。", 400);
+    }
+  }
   if (result.character_id !== reviewedCharacterId) {
     return jsonError("冠军已变更，请刷新后重新核实作品及海报。", 409);
   }
@@ -138,7 +154,7 @@ export async function POST(request: Request) {
     ? await supabase
         .from("hall_of_fame_entries")
         .select(
-          "id,updated_at,poster_path,poster_mime_type,poster_size,thumbnail_path,thumbnail_mime_type,thumbnail_size",
+          "id,updated_at,result_id,reviewed_character_id,champion_commentary,historical_journey,poster_path,poster_mime_type,poster_size,thumbnail_path,thumbnail_mime_type,thumbnail_size",
         )
         .eq("id", entryId)
         .maybeSingle()
@@ -197,11 +213,16 @@ export async function POST(request: Request) {
 
   const posterPath = useResultPoster ? null : newPosterPath ?? existing?.poster_path ?? null;
   const thumbnailPath = useResultPoster ? null : newThumbnailPath ?? existing?.thumbnail_path ?? null;
+  const sameChampion = existing?.result_id === resultId && existing?.reviewed_character_id === reviewedCharacterId;
+  const championCommentary = parsed.data.championCommentary ?? (sameChampion ? existing?.champion_commentary ?? "" : "");
+  const journey = result.tournament_id ? [] : parsed.data.historicalJourney ?? (sameChampion ? existing?.historical_journey ?? [] : []);
   const fields = {
     result_id: resultId,
     reviewed_character_id: reviewedCharacterId,
     title_override: titleOverride,
     work_name: workName,
+    champion_commentary: championCommentary,
+    historical_journey: journey,
     poster_path: posterPath,
     poster_mime_type: posterPath
       ? (file?.type ?? existing?.poster_mime_type) as "image/jpeg" | "image/png" | "image/webp"
@@ -260,6 +281,7 @@ export async function POST(request: Request) {
     : { data: [], error: null };
   const warnings = hallOfFameIssues(result, {
     workName, hasManualPoster: Boolean(manualAvailability.data?.[0]?.poster_path), reviewedCharacterId,
+    hasCuratedContent: Boolean(championCommentary || journey.length),
   });
   if (manualAvailability.error) {
     logServerError("poster availability lookup failed", manualAvailability.error);
