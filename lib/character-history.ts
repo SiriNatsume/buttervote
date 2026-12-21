@@ -1,13 +1,18 @@
 import "server-only";
 
 import { tallyResultsFromAggregates } from "@/lib/aggregate-tallies";
+import { loadCandidateCharacterLinks } from "@/lib/character-links";
+import { resolveDuelWinnerCandidateId } from "@/lib/character-history-winner";
+import { getPublicImageUrl } from "@/lib/image/image-url";
 import { loadResultCandidates } from "@/lib/result-candidates";
 import { loadContestResultVisibilityByContest } from "@/lib/result-visibility";
 import { createPublicClient } from "@/lib/supabase/public";
 import { createRequiredServiceClient } from "@/lib/supabase/service";
 import { fetchAllRows, fetchRowsByIds } from "@/lib/supabase-pagination";
 import { loadVisibleContestTallies } from "@/lib/visible-result-tallies";
+import { contestVoteHref } from "@/lib/vote-entry";
 import type { Candidate, Contest } from "@/lib/types";
+import type { TournamentMatchTooltipData, TournamentMatchTooltipParticipant } from "@/components/tournament-match-tooltip";
 
 const CONTESTS_PER_PAGE = 20;
 
@@ -21,8 +26,10 @@ type ContestHistoryLink = {
   title: string;
   date: string;
 };
-type ContestHistoryItem = ContestHistoryLink & {
+export type ContestHistoryItem = ContestHistoryLink & {
   candidates: { id: string; name: string; score: number; rank: number }[];
+  participantCount: number;
+  tooltip: TournamentMatchTooltipData;
 };
 
 function contestDate(contest: HistoryContest) {
@@ -101,10 +108,11 @@ export async function loadPublicCharacterContestHistory(characterId: string, req
     return status?.resultPageVisible && status.callingProgressVisible;
   }) : [];
   const fullIds = fullContests.map(contest => contest.id);
+  const publishedIds = fullContests.filter(contest => contest.status === "published").map(contest => contest.id);
   const groupIds = fullContests.flatMap(contest => contest.group_id ? [contest.group_id] : []);
   const [candidates, tallies, groups] = await Promise.all([
-    loadResultCandidates(db, fullIds),
-    loadVisibleContestTallies(db, fullIds, { includeAdminOverride: false }),
+    loadResultCandidates(db, fullIds, { publishedContestIds: publishedIds }),
+    loadVisibleContestTallies(db, fullIds, { includeAdminOverride: false, publishedContestIds: publishedIds }),
     fetchRowsByIds<{ id: string; love_vote_weight: number }>(groupIds, ids => db.from("contest_groups")
       .select("id,love_vote_weight", { count: "exact" }).in("id", ids).order("id")),
   ]);
@@ -112,11 +120,21 @@ export async function loadPublicCharacterContestHistory(characterId: string, req
     throw new Error("读取角色公开成绩失败。", { cause: candidates.error ?? tallies.error ?? groups.error });
   }
 
+  const candidatesByContest = byContest(candidates.data ?? []);
+  const settledDuelIds = fullContests.filter(contest =>
+    (contest.status === "closed" || contest.status === "published") && candidatesByContest.get(contest.id)?.length === 2,
+  ).map(contest => contest.id);
+  const [characterLinks, matchResult] = await Promise.all([
+    loadCandidateCharacterLinks((candidates.data ?? []).map(candidate => candidate.id)),
+    fetchRowsByIds(settledDuelIds, ids => createRequiredServiceClient().from("tournament_matches")
+      .select("contest_id,winner_entry_id,loser_entry_id", { count: "exact" }).in("contest_id", ids).order("id")),
+  ]);
+  if (matchResult.error) console.error("读取角色淘汰赛结算胜者失败。", matchResult.error.message);
+
   // Recheck after loading scores so a publication or calling change cannot
   // leave a weighted score associated with an older visibility decision.
   const currentContests = [...fullContests, ...callingContests];
   const currentVisibility = await loadContestResultVisibilityByContest(db, currentContests, { includeAdminOverride: false });
-  const candidatesByContest = byContest(candidates.data ?? []);
   const talliesByContest = byContest(tallies.tallies);
   const weightByGroup = new Map((groups.data ?? []).map(group => [group.id, Number(group.love_vote_weight)]));
 
@@ -134,18 +152,64 @@ export async function loadPublicCharacterContestHistory(characterId: string, req
     const weight = contest.group_id ? weightByGroup.get(contest.group_id) : 1;
     if (!weight || !Number.isFinite(weight)) return [];
     const targetIds = new Set(targetsByContest.get(contest.id)?.map(candidate => candidate.id));
+    const contestCandidates = candidatesByContest.get(contest.id) ?? [];
+    const showWeightedLoveScore = initialRule.showWeightedLoveScore && currentRule.showWeightedLoveScore;
     const visibleScores = tallyResultsFromAggregates({
-      candidates: candidatesByContest.get(contest.id) ?? [],
+      candidates: contestCandidates,
       tallies: talliesByContest.get(contest.id) ?? [],
       loveVoteWeight: weight,
-      showWeightedLoveScore: initialRule.showWeightedLoveScore && currentRule.showWeightedLoveScore,
-    }).filter(result => targetIds.has(result.candidateId));
-    return visibleScores.length > 0 ? [{
+      showWeightedLoveScore,
+    });
+    const targetScores = visibleScores.filter(result => targetIds.has(result.candidateId));
+    if (targetScores.length === 0) return [];
+
+    const isDuel = visibleScores.length === 2;
+    const settled = contest.status === "closed" || contest.status === "published";
+    const breakdownVisible = settled && showWeightedLoveScore;
+    const matches = matchResult.data?.filter(match => match.contest_id === contest.id);
+    const match = matches?.length === 1 ? matches[0] : matches?.length === 0 ? null : undefined;
+    const duelWinnerId = isDuel && settled ? resolveDuelWinnerCandidateId(visibleScores.map(result => ({
+      candidateId: result.candidateId,
+      position: result.position,
+      tournamentEntryId: characterLinks.get(result.candidateId)?.tournamentEntryId,
+    })), match) : null;
+    // Use the same participant order and 16-participant preview as GroupContestControl.
+    const displayedScores = isDuel
+      ? contestCandidates.map(candidate => visibleScores.find(result => result.candidateId === candidate.id)!)
+      : visibleScores.slice(0, 16);
+    const participants = displayedScores.map((result): TournamentMatchTooltipParticipant => ({
+      name: result.name,
+      characterId: characterLinks.get(result.candidateId)?.characterId ?? null,
+      imageUrl: getPublicImageUrl(result.imagePath),
+      score: result.score,
+      normalScore: isDuel && breakdownVisible ? result.normalScore : null,
+      loveScore: isDuel && breakdownVisible ? result.loveScore : null,
+      loveVoteCount: isDuel && breakdownVisible ? result.loveVoteCount : null,
+      isWinner: isDuel ? result.candidateId === duelWinnerId : settled && result.position === 1,
+    }));
+    const tooltip: TournamentMatchTooltipData = {
+      contestId: contest.id,
+      voteHref: contestVoteHref(contest.id, contest.group_id),
+      contestTitle: contest.title,
+      status: contest.status,
+      scheduledStartsAt: contest.voting_starts_at,
+      scheduledEndsAt: contest.voting_ends_at,
+      resultVisible: true,
+      breakdownVisible,
+      loveVoteWeight: breakdownVisible ? weight : null,
+      tiebreakExplanation: null,
+      left: isDuel ? participants[0] : null,
+      right: isDuel ? participants[1] : null,
+      ...(isDuel ? {} : { participants }),
+    };
+    return [{
       ...base,
-      candidates: visibleScores.map(result => ({
+      tooltip,
+      participantCount: visibleScores.length,
+      candidates: targetScores.map(result => ({
         id: result.candidateId, name: result.name, score: result.score, rank: result.rank,
       })),
-    }] : [];
+    }];
   });
   return { items, calling, page, totalPages, totalCount };
 }
