@@ -16,7 +16,7 @@ export default async function EditSitePagePage({
   const supabase = createRequiredServiceClient();
   const { data: page, error } = await supabase
     .from("site_pages")
-    .select("id,title,description,slug,content_markdown,visibility,updated_at")
+    .select("id,title,description,slug,content_markdown,content_width,visibility,updated_at")
     .eq("id", id)
     .maybeSingle();
 
@@ -41,6 +41,7 @@ export default async function EditSitePagePage({
           description: page.description ?? "",
           slug: page.slug,
           contentMarkdown: page.content_markdown,
+          contentWidth: page.content_width,
           visibility: page.visibility,
           updatedAt: page.updated_at,
         }}

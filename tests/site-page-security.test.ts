@@ -136,6 +136,14 @@ test("site page concurrency timestamp accepts Supabase timezone offsets", () => 
   assert.equal(parsed.success, true);
 });
 
+test("site pages accept regular and wide display widths while older callers may omit the setting", () => {
+  const base = { title: "Historical results", slug: "history", contentMarkdown: "# Results", visibility: "public" };
+  assert.equal(sitePageInputSchema.parse(base).contentWidth, undefined);
+  assert.equal(sitePageInputSchema.parse({ ...base, contentWidth: "regular" }).contentWidth, "regular");
+  assert.equal(sitePageInputSchema.parse({ ...base, contentWidth: "wide" }).contentWidth, "wide");
+  assert.equal(sitePageInputSchema.safeParse({ ...base, contentWidth: "full" }).success, false);
+});
+
 test("page editor attachments inherit the page visibility and fail closed", () => {
   assert.equal(PAGE_ASSET_DEFAULT_VISIBILITY, "admin_only");
   assert.equal(defaultPageAssetVisibilityForPage("admin_only"), "admin_only");

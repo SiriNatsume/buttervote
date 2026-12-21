@@ -52,6 +52,7 @@ test("a full historical bracket resolves forward references and renders the same
   assert.match(html, /冠军/);
   assert.match(html, /季军赛/);
   assert.match(html, /data-bracket-round="round_of_16"/);
+  assert.match(html, /var\(--bracket-match-column-width, 232px\)/);
   assert.equal((html.match(/aria-label="final"/g) ?? []).length, 2);
   assert.match(html, new RegExp("/characters/" + ids[0]));
   assert.doesNotMatch(html, /历史赛果暂不可用|\/contests\//);

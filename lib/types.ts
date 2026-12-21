@@ -46,6 +46,7 @@ export type ContestResultVisibilityState =
   | "calling_progress"
   | "full";
 export type PageVisibility = "admin_only" | "public";
+export type PageContentWidth = "regular" | "wide";
 export type PageAssetType = "image" | "attachment";
 export type PageAssetExtension =
   | "jpg"
@@ -508,6 +509,7 @@ export type SitePage = {
   description: string | null;
   slug: string;
   content_markdown: string;
+  content_width: PageContentWidth;
   visibility: PageVisibility;
   published_at: string | null;
   created_by: string | null;
@@ -599,6 +601,7 @@ type Tables = {
       description?: string | null;
       slug: string;
       content_markdown?: string;
+      content_width?: PageContentWidth;
       visibility?: PageVisibility;
       published_at?: string | null;
       created_by?: string | null;

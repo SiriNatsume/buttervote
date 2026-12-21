@@ -171,6 +171,15 @@ body:has([data-site-bottom-nav-empty]) {
   margin-block: 1em;
 }
 
+@media (min-width: 1024px) {
+  .markdown-page-wide .historical-competition [data-bracket-share-grid] {
+    --bracket-match-column-width: minmax(0, 1fr);
+    --bracket-header-inset: calc((100% - 84px) / 8);
+    width: 100%;
+    max-width: 100%;
+  }
+}
+
 .markdown-content h1:where(:not(.historical-competition *)),
 .markdown-content h2:where(:not(.historical-competition *)),
 .markdown-content h3:where(:not(.historical-competition *)),

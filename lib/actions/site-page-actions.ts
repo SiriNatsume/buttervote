@@ -73,6 +73,7 @@ export async function createSitePageAction(
       description: value.description || null,
       slug: value.slug,
       content_markdown: value.contentMarkdown,
+      content_width: value.contentWidth ?? "regular",
       visibility: value.visibility,
       created_by: admin.profile.id,
       updated_by: admin.profile.id,
@@ -157,6 +158,7 @@ export async function updateSitePageAction(
       description: value.description || null,
       slug: value.slug,
       content_markdown: value.contentMarkdown,
+      ...(value.contentWidth !== undefined ? { content_width: value.contentWidth } : {}),
       visibility: value.visibility,
       updated_by: admin.profile.id,
     })

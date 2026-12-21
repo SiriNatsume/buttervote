@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   pageVisibilities,
+  pageContentWidths,
   SITE_PAGE_CONTENT_MAX_LENGTH,
   SITE_PAGE_DESCRIPTION_MAX_LENGTH,
   SITE_PAGE_SLUG_MAX_LENGTH,
@@ -39,6 +40,7 @@ export const sitePageInputSchema = z.object({
       `Markdown 不能超过 ${SITE_PAGE_CONTENT_MAX_LENGTH} 字符。`,
     ),
   visibility: z.enum(pageVisibilities),
+  contentWidth: z.enum(pageContentWidths).optional(),
   expectedUpdatedAt: z.string().datetime({ offset: true }).optional(),
 });
 

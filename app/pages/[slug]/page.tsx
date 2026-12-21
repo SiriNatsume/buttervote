@@ -15,6 +15,7 @@ import { pageVisibilityLabel } from "@/lib/site-pages";
 import { getSiteNavigationData } from "@/lib/site-navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createRequiredServiceClient } from "@/lib/supabase/service";
+import { cn } from "@/lib/utils";
 
 const loadPage = cache(async (slug: string) => {
   const profile = await getCurrentProfile();
@@ -27,7 +28,7 @@ const loadPage = cache(async (slug: string) => {
   const { data, error } = await supabase
     .from("site_pages")
     .select(
-      "id,title,description,slug,content_markdown,visibility,published_at,updated_at",
+      "id,title,description,slug,content_markdown,content_width,visibility,published_at,updated_at",
     )
     .eq("slug", slug)
     .maybeSingle();
@@ -70,24 +71,29 @@ export default async function SitePageRoute({
     getSiteNavigationData(),
   ]);
   const historical = navigation.historyLinks.some(item => item.targetType === "page" && item.targetId === page.id);
+  const wide = page.content_width === "wide";
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-4 py-10 sm:px-6 sm:py-14">
+    <div className={cn("mx-auto w-full px-4 py-10 sm:px-6 sm:py-14", wide ? "max-w-[96rem]" : "max-w-7xl")}>
       <div
         className={
-          headings.length > 0
-            ? "lg:grid lg:grid-cols-[12rem_minmax(0,56rem)] lg:justify-center lg:gap-10"
-            : "mx-auto max-w-4xl"
+          wide
+            ? headings.length > 0
+              ? "mx-auto max-w-[80rem] min-[1400px]:grid min-[1400px]:max-w-none min-[1400px]:grid-cols-[12rem_minmax(0,80rem)] min-[1400px]:justify-center min-[1400px]:gap-8"
+              : "mx-auto max-w-[80rem]"
+            : headings.length > 0
+              ? "lg:grid lg:grid-cols-[12rem_minmax(0,56rem)] lg:justify-center lg:gap-10"
+              : "mx-auto max-w-4xl"
         }
       >
         {headings.length > 0 ? (
-          <aside className="hidden lg:block">
+          <aside className={cn("hidden", wide ? "min-[1400px]:block" : "lg:block")}>
             <div className="sticky top-24">
               <PageTableOfContents headings={headings} />
             </div>
           </aside>
         ) : null}
-        <article className="min-w-0">
+        <article className={cn("min-w-0", wide && "markdown-page-wide")}>
           {historical && <PageBreadcrumb section="history" items={[{ label: "历史赛事" }, { label: page.title }]} />}
           <header className="mb-8 border-b border-[#E8DCC3] pb-6">
             <div className="mb-3 flex flex-wrap items-center gap-2">
