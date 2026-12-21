@@ -46,16 +46,29 @@ test("the shared standings keeps all rows when grouping is disabled", () => {
   assert.match(html, new RegExp("/characters/" + characterId));
 });
 
-test("compact standings show character then suffixed rank, and omit repeated titles and finish stages", () => {
+test("compact standings show character then the ordinal rank, and omit repeated titles and finish stages", () => {
   const data = { ...result, placements: placements.map(row => ({ ...row, finish_stage: "Historic stage" })) };
   const html = renderToStaticMarkup(createElement(ResultStandings, { result: data }));
   assert.match(html, /aria-orientation="horizontal"[^>]*class="[^"]*overflow-x-auto[^"]*border-b/);
   assert.match(html, /max-h-96[^"]*flex-col/);
   assert.match(html, /role="tabpanel"[^>]*class="[^"]*overflow-y-auto/);
   assert.match(html, /Champion<\/a>[\s\S]*?Work of Champion/);
-  assert.match(html, /2-3<\/span><span[^>]*>名<\/span>/);
-  assert.match(html, /text-primary[^"]*"><span[^>]*>1<\/span>/);
+  assert.match(html, /2nd – 3rd<\/span>/);
+  assert.match(html, /bg-\[#D4A72C\][^"]*">1st<\/span>/);
   assert.doesNotMatch(html, /Fixture Result|Historic stage|止步阶段/);
+});
+
+test("final standings share the character profile ordinal palette and retain plain later ranks", () => {
+  const ranks = [1, 2, 3, 4, 5, 11, 21];
+  const rows = ranks.map(rank => ({ ...placements[0], id: "rank-" + rank, rank_from: rank, rank_to: rank }));
+  const html = renderToStaticMarkup(createElement(ResultStandings, { result: { ...result, display_groups: [], placements: rows } }));
+  assert.match(html, /bg-\[#D4A72C\][^"]*">1st<\/span>/);
+  assert.match(html, /bg-\[#B8BDC4\][^"]*">2nd<\/span>/);
+  assert.match(html, /bg-\[#B8733F\][^"]*">3rd<\/span>/);
+  assert.match(html, /bg-\[#BFDDBF\][^"]*">4th<\/span>/);
+  assert.match(html, /class="[^"]*text-primary[^"]*">5th<\/span>/);
+  assert.match(html, />11th<\/span>/);
+  assert.match(html, />21st<\/span>/);
 });
 
 test("standings render a desktop-only poster beside an independent ranking container", () => {

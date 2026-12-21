@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useId, useState, type KeyboardEvent } from "react";
 import { UserRound } from "lucide-react";
 import { VoteImage } from "@/components/vote-image";
-import { formatResultRank, type ResultDetail } from "@/lib/competition-results";
+import type { ResultDetail } from "@/lib/competition-results";
+import { ResultRank } from "@/components/result-rank";
 import { getPublicImageUrl } from "@/lib/image/image-url";
 import { groupResultPlacements } from "@/lib/result-display-groups";
 import { RESULT_IMAGE_HEIGHT, RESULT_IMAGE_WIDTH, resultImageHref } from "@/lib/result-image";
@@ -16,7 +17,7 @@ function StandingsTable({ placements }: { placements: ResultDetail["placements"]
   }
   return (
     <table aria-label="排名明细" className="w-full table-fixed text-left text-sm leading-tight">
-      <colgroup><col /><col className="w-20 sm:w-28" /></colgroup>
+      <colgroup><col /><col className="w-28 sm:w-32" /></colgroup>
       <thead className="sr-only">
         <tr><th scope="col">角色</th><th scope="col">名次</th></tr>
       </thead>
@@ -48,9 +49,8 @@ function StandingsTable({ placements }: { placements: ResultDetail["placements"]
                   </div>
                 </div>
               </td>
-              <td className="whitespace-nowrap px-1.5 py-1.5 text-right font-semibold tabular-nums text-primary sm:px-3">
-                <span className="text-base sm:text-lg">{formatResultRank(row.rank_from, row.rank_to)}</span>
-                <span className="ml-1 text-xs">名</span>
+              <td className="px-1.5 py-1.5 text-right sm:px-3">
+                <ResultRank from={row.rank_from} to={row.rank_to} className={row.rank_from === row.rank_to ? "text-base sm:text-lg" : "text-sm sm:text-base"} />
               </td>
             </tr>
           );
