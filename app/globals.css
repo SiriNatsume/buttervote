@@ -7,6 +7,10 @@
   --site-bottom-nav-height: 4rem;
 }
 
+body:has([data-site-bottom-nav-empty]) {
+  --site-bottom-nav-height: 0px;
+}
+
 /* Desktop overview columns scroll behind the shared translucent header.
    Other routes and small screens keep the normal document scroll. */
 @media (min-width: 1024px) {

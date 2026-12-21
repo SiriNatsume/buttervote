@@ -1,7 +1,7 @@
 import { cache } from "react";
 import { PageBreadcrumb } from "@/components/page-breadcrumb";
-import { buildActivityBreadcrumbs, getActivitySection, getResultsMembership, type NavigationContest, type NavigationGroup } from "@/lib/page-navigation";
-import { getSiteNavigationSettings } from "@/lib/site-navigation";
+import { buildActivityBreadcrumbs, getActivitySection, type NavigationContest, type NavigationGroup } from "@/lib/page-navigation";
+import { getSiteNavigationData } from "@/lib/site-navigation";
 import { createClient } from "@/lib/supabase/server";
 
 const getBreadcrumbGroup = cache(async (id: string) => {
@@ -17,13 +17,13 @@ export async function ActivityBreadcrumb({ group, contest, current, className }:
   current?: string;
   className?: string;
 }) {
-  const [settings, parent] = await Promise.all([
-    getSiteNavigationSettings(),
+  const [navigation, parent] = await Promise.all([
+    getSiteNavigationData(),
     group === undefined && contest?.group_id ? getBreadcrumbGroup(contest.group_id) : group,
   ]);
-  const section = getActivitySection(getResultsMembership(settings), {
+  const section = getActivitySection(navigation, {
     groupId: contest?.group_id ?? parent?.id,
     contestId: contest?.id,
   });
-  return <PageBreadcrumb items={buildActivityBreadcrumbs(settings, { group: parent, contest, current })} section={section} className={className} />;
+  return <PageBreadcrumb items={buildActivityBreadcrumbs(navigation, { group: parent, contest, current })} section={section} className={className} />;
 }

@@ -4,7 +4,7 @@ import { cache } from "react";
 import { revalidateTag, unstable_cache } from "next/cache";
 import { createPublicClient } from "@/lib/supabase/public";
 
-const PUBLIC_SETTINGS_TAG = "public-site-settings";
+export const PUBLIC_SETTINGS_TAG = "public-site-settings";
 
 // Only this explicit allowlist is shared between visitors. Session, permission,
 // activity state and voting data are never read inside the persistent cache.

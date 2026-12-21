@@ -93,6 +93,7 @@ export async function createSitePageAction(
     value.visibility,
   );
   revalidatePath("/admin/pages");
+  revalidatePath("/admin/navigation");
   revalidatePath("/admin/hall-of-fame");
   revalidatePath(sitePageHref(data.slug));
   return {
@@ -130,7 +131,7 @@ export async function updateSitePageAction(
   const supabase = createRequiredServiceClient();
   const { data: existing, error: lookupError } = await supabase
     .from("site_pages")
-    .select("id,slug,updated_at")
+    .select("id,title,slug,visibility,updated_at")
     .eq("id", pageId)
     .maybeSingle();
 
@@ -182,6 +183,10 @@ export async function updateSitePageAction(
   ].filter((warning): warning is string => Boolean(warning));
 
   revalidatePath("/admin/pages");
+  if (existing.title !== value.title || existing.slug !== value.slug || existing.visibility !== value.visibility) {
+    revalidatePath("/", "layout");
+    revalidatePath("/admin/navigation");
+  }
   revalidatePath("/hall-of-fame");
   revalidatePath("/admin/hall-of-fame");
   revalidatePath(sitePageHref(existing.slug));
