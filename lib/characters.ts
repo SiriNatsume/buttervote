@@ -17,6 +17,13 @@ export async function searchCharacterDirectory(name: string, work: string, page:
   return data;
 }
 
+export async function searchCharacters(searchText: string, page: number) {
+  const { data, error } = await createPublicClient()
+    .rpc("search_characters", { p_search_text: searchText, p_page: page });
+  if (error) throw new Error("查询角色失败。", { cause: error });
+  return data;
+}
+
 const characterProfileFields = "id,name_zh,name_original,name_variants,avatar_path,metadata,updated_at,character_external_refs(provider,external_id)";
 
 export async function listAdminCharacterProfiles(query: string, page: number) {

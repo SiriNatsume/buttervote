@@ -38,7 +38,7 @@ async function SiteAccount() {
 export function SiteHeader({ navigation }: { navigation: Promise<SiteNavigationData> }) {
   return (
     <header className="sticky top-0 z-40 h-[var(--site-header-height)] shrink-0 border-b border-[#E9E1D2] bg-[#FFFEFA]/95 backdrop-blur lg:bg-[#FFFEFA]/80 lg:backdrop-blur-[10px]">
-      <div className="mx-auto flex h-full max-w-[1536px] items-center gap-4 px-4 sm:px-6 lg:gap-6 xl:gap-[58px]">
+      <div className="mx-auto flex h-full max-w-[1536px] items-center gap-4 px-4 sm:px-6 lg:gap-5 xl:gap-8 2xl:gap-[58px]">
         <Link href="/" className="min-w-0 lg:shrink-0" aria-label="Butter Vote 首页">
           <Image
             src={logo}

@@ -1117,6 +1117,10 @@ export type Database = {
           totalPages: number;
         };
       };
+      search_characters: {
+        Args: { p_search_text: string; p_page?: number };
+        Returns: Database["public"]["Functions"]["list_character_directory_page"]["Returns"];
+      };
       update_character_profile: {
         Args: {
           p_id: string;

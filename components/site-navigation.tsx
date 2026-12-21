@@ -9,6 +9,7 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, Dia
 import { SITE_SECTION_LABELS, type HistoryNavigationLink, type SiteSection } from "@/lib/navigation-layout";
 import type { SiteNavigationData } from "@/lib/page-navigation";
 import { cn } from "@/lib/utils";
+import { DesktopCharacterSearch } from "@/components/desktop-character-search";
 
 const icons = { home: LayoutGrid, results: GitFork, history: History, "hall-of-fame": Trophy, characters: Search };
 const staticHrefs = { home: "/", "hall-of-fame": "/hall-of-fame", characters: "/characters" };
@@ -91,7 +92,7 @@ export function SiteNavigation({ mobile = false, navigation }: { mobile?: boolea
   }
 
   return <nav aria-label={mobile ? "底部导航" : "主导航"}
-    className={mobile ? "fixed inset-x-0 bottom-0 z-40 grid border-t border-[#E9E1D2] bg-[#FFFDF7]/95 px-2 backdrop-blur-[10px] sm:px-4 lg:hidden" : "hidden h-full items-stretch gap-5 lg:flex xl:gap-8"}
+    className={mobile ? "fixed inset-x-0 bottom-0 z-40 grid border-t border-[#E9E1D2] bg-[#FFFDF7]/95 px-2 backdrop-blur-[10px] sm:px-4 lg:hidden" : "hidden h-full min-w-0 items-stretch gap-3 lg:flex xl:gap-6 2xl:gap-8"}
     style={mobile ? { gridTemplateColumns: `repeat(${navigation.items.length}, minmax(0, 1fr))`, height: "calc(var(--site-bottom-nav-height) + env(safe-area-inset-bottom, 0px))", paddingBottom: "env(safe-area-inset-bottom, 0px)" } : undefined}>
     {navigation.items.map(section => {
       const active = section === activeSection;
@@ -102,6 +103,7 @@ export function SiteNavigation({ mobile = false, navigation }: { mobile?: boolea
         const Menu = mobile ? MobileHistoryMenu : DesktopHistoryMenu;
         return <Menu key={`${section}:${pathname}`} links={navigation.historyLinks} pathname={pathname} active={active} className={className}>{content}</Menu>;
       }
+      if (section === "characters" && !mobile) return <DesktopCharacterSearch key={`${section}:${pathname}`} active={active} />;
       const href = section === "results" ? navigation.resultsHref : staticHrefs[section];
       return href ? <Link key={section} href={href} aria-current={active ? (pathname === href ? "page" : "true") : undefined} className={className}>{content}</Link>
         : <button key={section} type="button" disabled title="暂未配置默认入口" className={`${className} cursor-default opacity-50`}>{content}</button>;
