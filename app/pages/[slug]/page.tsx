@@ -13,6 +13,7 @@ import { extractResultReferences } from "@/lib/markdown-result-references";
 import { loadPublishedResults } from "@/lib/published-results";
 import { pageVisibilityLabel } from "@/lib/site-pages";
 import { getSiteNavigationData } from "@/lib/site-navigation";
+import { HISTORY_OVERVIEW_HREF, SITE_SECTION_LABELS } from "@/lib/navigation-layout";
 import { createClient } from "@/lib/supabase/server";
 import { createRequiredServiceClient } from "@/lib/supabase/service";
 import { cn } from "@/lib/utils";
@@ -94,7 +95,7 @@ export default async function SitePageRoute({
           </aside>
         ) : null}
         <article className={cn("min-w-0", wide && "markdown-page-wide")}>
-          {historical && <PageBreadcrumb section="history" items={[{ label: "历史赛事" }, { label: page.title }]} />}
+          {historical && <PageBreadcrumb section="history" items={[{ label: SITE_SECTION_LABELS.history, href: HISTORY_OVERVIEW_HREF }, { label: page.title }]} />}
           <header className="mb-8 border-b border-[#E8DCC3] pb-6">
             <div className="mb-3 flex flex-wrap items-center gap-2">
               {page.visibility === "admin_only" ? (

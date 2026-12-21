@@ -30,7 +30,7 @@ const loadNavigationLayout = unstable_cache(async (): Promise<NavigationLayout> 
   if (error) throw new Error(`Failed to load navigation layout: ${error.message}`);
   const parsed = navigationLayoutSchema.safeParse(data?.value);
   return parsed.success ? parsed.data : DEFAULT_NAVIGATION_LAYOUT;
-}, ["site-navigation-layout-v1", process.env.NEXT_PUBLIC_SUPABASE_URL ?? ""], { revalidate: 60, tags: [PUBLIC_SETTINGS_TAG] });
+}, ["site-navigation-layout-v2", process.env.NEXT_PUBLIC_SUPABASE_URL ?? ""], { revalidate: 60, tags: [PUBLIC_SETTINGS_TAG] });
 
 const getSiteNavigationLayout = cache(loadNavigationLayout);
 
@@ -74,7 +74,7 @@ export const getSiteNavigationData = cache(async (): Promise<SiteNavigationData>
   }
 
   return {
-    items: visibleSections.filter(section => section !== "history" || historyLinks.length > 0),
+    items: visibleSections,
     resultsHref,
     resultsGroupIds: resultGroupIds,
     resultsContestIds: [...new Set(resultContestIds)],

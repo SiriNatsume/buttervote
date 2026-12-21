@@ -4,6 +4,8 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MarkdownRenderer } from "../components/markdown-renderer";
 import { ResultStandings } from "../components/result-standings";
+import { TournamentHistoryCard } from "../components/tournament-history-card";
+import { historyOverviewSchema } from "../lib/history-overview";
 import type { ResultDetail } from "../lib/competition-results";
 import { extractResultReferences } from "../lib/markdown-result-references";
 import { groupResultPlacements, resultDisplayGroupsSchema } from "../lib/result-display-groups";
@@ -83,6 +85,34 @@ test("standings render a desktop-only poster beside an independent ranking conta
   }
   const html = renderToStaticMarkup(createElement(ResultStandings, { result }));
   assert.doesNotMatch(html, /\/image\?v=1/);
+});
+
+test("the history overview shows the existing poster, date, top placements and public result destination", () => {
+  const later = { ...placements[0], id: "later", rank_from: 5, rank_to: 5, name: "Fifth place" };
+  const summary = { ...result, has_image: true, event_date: "2026-06-05", placements: [...placements, later],
+    page: { id, title: "History", slug: "fixture-results", visibility: "public" as const } };
+  const html = renderToStaticMarkup(createElement(TournamentHistoryCard, { result: summary }));
+  assert.match(html, /Fixture Result海报/);
+  assert.match(html, /datetime="2026-06-05"/i);
+  assert.match(html, /href="\/pages\/fixture-results"[^>]*>Fixture Result<\/a>/);
+  assert.match(html, /Champion/);
+  assert.match(html, /2nd – 3rd/);
+  assert.match(html, /4th/);
+  assert.match(html, /aria-label="冠军"[\s\S]*?sm:text-3xl[^>]*>Champion<\/a>/);
+  assert.match(html, /aria-label="第二至第四名"[^>]*class="[^"]*grid-cols-3/);
+  for (const name of ["Tied A", "Tied B", "Fourth"]) {
+    assert.match(html, new RegExp(`class="truncate text-\\[11px\\] text-muted-foreground sm:text-xs" title="Work of ${name}">Work of ${name}</p>`));
+  }
+  assert.doesNotMatch(html, /Fifth place|role="tab"|查看完整赛事结果/);
+  const noDestination = renderToStaticMarkup(createElement(TournamentHistoryCard, { result }));
+  assert.doesNotMatch(noDestination, /查看完整赛事结果|\/api\/results\//);
+});
+
+test("the overview selection accepts an explicit empty list and rejects duplicate or invalid result IDs", () => {
+  assert.deepEqual(historyOverviewSchema.parse({ resultIds: [] }), { resultIds: [] });
+  assert.deepEqual(historyOverviewSchema.parse({ resultIds: [id, characterId] }), { resultIds: [id, characterId] });
+  assert.equal(historyOverviewSchema.safeParse({ resultIds: [id, id.toUpperCase()] }).success, false);
+  assert.equal(historyOverviewSchema.safeParse({ resultIds: ["invalid"] }).success, false);
 });
 
 test("Markdown result embeds use validated IDs, deduplicate references and keep code examples literal", () => {

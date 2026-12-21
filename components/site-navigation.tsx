@@ -2,28 +2,31 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronDown, GitFork, History, LayoutGrid, Search, Trophy } from "lucide-react";
+import { ChevronDown, GitFork, History, LayoutGrid, Search } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useActiveSection } from "@/components/page-section-provider";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { SITE_SECTION_LABELS, type HistoryNavigationLink, type SiteSection } from "@/lib/navigation-layout";
+import { HISTORY_FIXED_LINKS, HISTORY_OVERVIEW_HREF, SITE_SECTION_LABELS, type HistoryNavigationLink, type SiteSection } from "@/lib/navigation-layout";
 import type { SiteNavigationData } from "@/lib/page-navigation";
 import { cn } from "@/lib/utils";
 import { DesktopCharacterSearch } from "@/components/desktop-character-search";
 
-const icons = { home: LayoutGrid, results: GitFork, history: History, "hall-of-fame": Trophy, characters: Search };
-const staticHrefs = { home: "/", "hall-of-fame": "/hall-of-fame", characters: "/characters" };
+const icons = { home: LayoutGrid, results: GitFork, history: History, characters: Search };
+const staticHrefs = { home: "/", characters: "/characters" };
 
 function HistoryLinks({ links, pathname, onSelect, mobile = false }: { links: HistoryNavigationLink[]; pathname: string; onSelect?: () => void; mobile?: boolean }) {
+  function renderLink(link: { href: string; label: string }, key: string) {
+    const active = pathname === link.href || pathname.startsWith(`${link.href}/`);
+    const content = <Link href={link.href} prefetch={false} aria-current={active ? "page" : undefined} onClick={onSelect}
+      className={cn("flex min-w-0 items-center rounded-lg px-3 text-sm transition-colors hover:bg-[#FFF0D4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", mobile ? "min-h-12 py-3" : "min-h-10 py-2", active ? "bg-[#FFF0D4] font-semibold text-primary" : "text-[#49372C]")}>
+      <span className="min-w-0 break-words">{link.label}</span>
+    </Link>;
+    return <li key={key}>{mobile ? <DialogClose asChild>{content}</DialogClose> : content}</li>;
+  }
   return <ul className={cn("space-y-0.5", mobile ? "p-2" : "p-1.5")}>
-    {links.map(link => {
-      const active = pathname === link.href || pathname.startsWith(`${link.href}/`);
-      const content = <Link href={link.href} prefetch={false} aria-current={active ? "page" : undefined} onClick={onSelect}
-        className={cn("flex min-w-0 items-center rounded-lg px-3 text-sm transition-colors hover:bg-[#FFF0D4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", mobile ? "min-h-12 py-3" : "min-h-10 py-2", active ? "bg-[#FFF0D4] font-semibold text-primary" : "text-[#49372C]")}>
-        <span className="min-w-0 break-words">{link.label}</span>
-      </Link>;
-      return <li key={`${link.targetType}:${link.targetId}`}>{mobile ? <DialogClose asChild>{content}</DialogClose> : content}</li>;
-    })}
+    {HISTORY_FIXED_LINKS.map(link => renderLink(link, link.href))}
+    {links.length > 0 && <li role="separator" className="mx-2 my-1.5 border-t border-[#E9DBC0]" />}
+    {links.map(link => renderLink(link, `${link.targetType}:${link.targetId}`))}
   </ul>;
 }
 
@@ -45,11 +48,13 @@ function DesktopHistoryMenu({ links, pathname, active, className, children }: { 
     document.addEventListener("keydown", escape);
     return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", escape); };
   }, [open]);
-  return <div ref={container} className="relative flex items-stretch" onPointerEnter={event => { if (event.pointerType === "mouse") setHovered(true); }} onPointerLeave={() => setHovered(false)}
+  return <div ref={container} className={cn(className, "items-stretch gap-0")} onPointerEnter={event => { if (event.pointerType === "mouse") setHovered(true); }} onPointerLeave={() => setHovered(false)}
     onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) close(); }}>
-    <button ref={trigger} type="button" aria-expanded={open} aria-controls={open ? id : undefined} aria-current={active ? "true" : undefined} className={className}
+    <Link href={HISTORY_OVERVIEW_HREF} aria-current={active ? (pathname === HISTORY_OVERVIEW_HREF ? "page" : "true") : undefined} onClick={close}
+      className="flex items-center gap-[7px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{children}</Link>
+    <button ref={trigger} type="button" aria-label="展开赛事历史菜单" aria-expanded={open} aria-controls={open ? id : undefined} className="flex items-center px-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       onClick={() => { if (pinned) close(); else setPinned(true); }}>
-      {children}<ChevronDown className={cn("size-3.5 transition-transform", open && "rotate-180")} aria-hidden="true" />
+      <ChevronDown className={cn("size-3.5 transition-transform", open && "rotate-180")} aria-hidden="true" />
     </button>
     {open && <div id={id} className="absolute left-1/2 top-full z-50 w-max min-w-48 max-w-[min(24rem,calc(100vw-2rem))] -translate-x-1/2 pt-2">
       <div className="max-h-[min(65dvh,28rem)] overflow-y-auto overscroll-contain rounded-xl border border-[#E9DBC0] bg-[#FFFCF4] shadow-lg">
@@ -68,10 +73,13 @@ function MobileHistoryMenu({ links, pathname, active, className, children }: { l
     return () => desktop.removeEventListener("change", closeOnDesktop);
   }, []);
   return <Dialog open={open} onOpenChange={setOpen}>
-    <DialogTrigger asChild><button type="button" aria-current={active ? "true" : undefined} className={className}>{children}</button></DialogTrigger>
+    <div className="flex min-w-0 items-center justify-center">
+      <Link href={HISTORY_OVERVIEW_HREF} aria-current={active ? (pathname === HISTORY_OVERVIEW_HREF ? "page" : "true") : undefined} className={cn(className, "flex-1")}>{children}</Link>
+      <DialogTrigger asChild><button type="button" aria-label="展开赛事历史菜单" className={cn("flex min-h-11 w-7 shrink-0 items-center justify-center", active ? "text-[#AE4621]" : "text-[#88786B]")}><ChevronDown className="size-4" aria-hidden="true" /></button></DialogTrigger>
+    </div>
     <DialogContent className="bottom-0 left-0 top-auto flex max-h-[min(75dvh,36rem)] w-full max-w-none translate-x-0 translate-y-0 flex-col gap-2 overflow-hidden rounded-none rounded-t-2xl p-0 pb-[env(safe-area-inset-bottom,0px)] sm:p-0 sm:pb-[env(safe-area-inset-bottom,0px)] lg:hidden">
       <div className="px-5 pb-2 pt-5">
-        <DialogTitle>历史赛事</DialogTitle>
+        <DialogTitle>赛事历史</DialogTitle>
         <DialogDescription className="sr-only">选择赛事查看历史结果</DialogDescription>
       </div>
       <div className="min-h-0 overflow-y-auto overscroll-contain border-t"><HistoryLinks links={links} pathname={pathname} mobile /></div>

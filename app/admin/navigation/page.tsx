@@ -41,6 +41,7 @@ export default async function AdminNavigationPage() {
         <CardHeader><CardTitle>导航布局</CardTitle></CardHeader>
         <CardContent>
           <NavigationLayoutForm key={layout.data?.updated_at ?? "default"} value={value} revision={layout.data?.updated_at ?? null} options={options} />
+          <Link href="/admin/history" className="mt-5 block text-sm text-primary underline-offset-4 hover:underline">管理历届总览收录的最终排名</Link>
         </CardContent>
       </Card>
       <Card>

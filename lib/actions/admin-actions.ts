@@ -953,6 +953,7 @@ export async function rebindTournamentEntry(formData: FormData) {
   revalidatePath(`/admin/tournaments/${event}/entries`);
   revalidatePath("/hall-of-fame");
   revalidatePath("/admin/hall-of-fame");
+  revalidatePath("/history");
   return actionSuccess("参赛记录已更新。");
 }
 

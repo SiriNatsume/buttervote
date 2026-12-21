@@ -4,6 +4,7 @@ import { HallOfFameGallery } from "@/components/hall-of-fame-gallery";
 import { resolveHallOfFamePoster } from "@/lib/hall-of-fame";
 import { resultDestinationHref } from "@/lib/competition-results";
 import { createPublicClient } from "@/lib/supabase/public";
+import { HISTORY_OVERVIEW_HREF, SITE_SECTION_LABELS } from "@/lib/navigation-layout";
 
 // This page already renders live entries on every request. Declare that before
 // the SDK can catch Next's no-store prerender probe as a database error.
@@ -38,7 +39,7 @@ export default async function HallOfFamePage() {
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6 sm:py-14">
-      <PageBreadcrumb items={[{ label: "冠军殿堂" }]} section="hall-of-fame" />
+      <PageBreadcrumb items={[{ label: SITE_SECTION_LABELS.history, href: HISTORY_OVERVIEW_HREF }, { label: "冠军殿堂" }]} section="history" />
       <div className="mb-8 max-w-2xl">
         <p className="text-sm font-medium text-[#B7792C]">历届冠军</p>
         <h1 className="mt-2 text-4xl font-semibold tracking-normal text-[#5C321E] sm:text-5xl">冠军殿堂</h1>

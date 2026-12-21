@@ -1512,6 +1512,7 @@ export type Database = {
       };
       get_result_admin: { Args: { p_result_id: string }; Returns: Json };
       get_published_result: { Args: { p_result_id: string }; Returns: Json };
+      get_published_tournament_history: { Args: Record<string, never>; Returns: Json };
       get_public_character_tournament_avatar: { Args: { p_character_id: string }; Returns: string | null };
       get_public_character_placements: {
         Args: { p_character_id: string };

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowDown, ArrowUp, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { updateNavigationLayoutAction } from "@/lib/actions/admin-actions";
 import { historyTargetKey, SITE_SECTION_LABELS, type HistoryNavigationItem, type NavigationLayout } from "@/lib/navigation-layout";
 import { Button } from "@/components/ui/button";
@@ -11,24 +11,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { TransitionActionForm } from "@/components/transition-action-form";
 import { FormStatusFieldset } from "@/components/form-status-fieldset";
 import { FormSubmitButton } from "@/components/form-submit-button";
+import { moveItem, ReorderButtons } from "@/components/reorder-buttons";
 
 export type HistoryNavigationOption = Omit<HistoryNavigationItem, "label"> & { label: string };
 const targetLabels = { group: "活动组", contest: "独立活动", page: "Markdown 页面" };
-
-function moveItem<T>(items: T[], index: number, offset: number) {
-  const next = [...items];
-  const target = index + offset;
-  if (target < 0 || target >= next.length) return items;
-  [next[index], next[target]] = [next[target], next[index]];
-  return next;
-}
-
-function ReorderButtons({ index, count, label, onMove }: { index: number; count: number; label: string; onMove: (offset: number) => void }) {
-  return <div className="flex shrink-0 gap-1">
-    <Button type="button" variant="outline" size="icon" disabled={index === 0} aria-label={`上移${label}`} onClick={() => onMove(-1)}><ArrowUp className="size-4" /></Button>
-    <Button type="button" variant="outline" size="icon" disabled={index === count - 1} aria-label={`下移${label}`} onClick={() => onMove(1)}><ArrowDown className="size-4" /></Button>
-  </div>;
-}
 
 export function NavigationLayoutForm({ value, revision, options }: { value: NavigationLayout; revision: string | null; options: HistoryNavigationOption[] }) {
   const [layout, setLayout] = useState(value);
@@ -59,7 +45,8 @@ export function NavigationLayoutForm({ value, revision, options }: { value: Navi
           <p className="text-sm text-muted-foreground">桌面端与移动端使用相同的顺序和可见性。</p>
         </section>
         <section className="space-y-3" aria-labelledby="history-navigation-heading">
-          <h2 id="history-navigation-heading" className="text-lg font-semibold">历史赛事菜单</h2>
+          <h2 id="history-navigation-heading" className="text-lg font-semibold">赛事历史菜单</h2>
+          <p className="text-sm text-muted-foreground">冠军殿堂、历届总览固定显示在菜单顶部，以下配置各届赛事入口。</p>
           {layout.historyItems.length ? <div className="divide-y rounded-xl border bg-background/50">
             {layout.historyItems.map((item, index) => {
               const key = historyTargetKey(item);
@@ -89,7 +76,7 @@ export function NavigationLayoutForm({ value, revision, options }: { value: Navi
             <SelectTrigger id="history-navigation-target"><SelectValue placeholder="选择活动组、独立活动或 Markdown 页面" /></SelectTrigger>
             <SelectContent>{available.map(option => <SelectItem key={historyTargetKey(option)} value={historyTargetKey(option)}>{targetLabels[option.targetType]} · {option.label}</SelectItem>)}</SelectContent>
           </Select>
-          <p className="text-sm text-muted-foreground">显示名称留空时使用目标标题。没有可公开访问的子项时，历史赛事入口自动隐藏。</p>
+          <p className="text-sm text-muted-foreground">显示名称留空时使用目标标题。无法公开访问的赛事入口将自动隐藏。</p>
         </section>
         <FormSubmitButton className="w-full sm:w-auto" loadingText="保存中...">保存导航设置</FormSubmitButton>
       </FormStatusFieldset>

@@ -185,6 +185,9 @@ export default async function AdminPage({
             </Link>
           </Button>
           <Button asChild variant="outline">
+            <Link href="/admin/history">历届赛事总览</Link>
+          </Button>
+          <Button asChild variant="outline">
             <Link href="/admin/pages">
               <FileText className="size-4" />
               页面

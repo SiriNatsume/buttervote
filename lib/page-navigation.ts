@@ -1,5 +1,5 @@
 import type { SiteNavigationValue } from "./types";
-import { SITE_SECTION_LABELS, type HistoryNavigationLink, type SiteSection } from "./navigation-layout";
+import { HISTORY_OVERVIEW_HREF, SITE_SECTION_LABELS, type HistoryNavigationLink, type SiteSection } from "./navigation-layout";
 
 export type { SiteSection } from "./navigation-layout";
 
@@ -61,7 +61,8 @@ export function getActivitySection(
 export function getPageSection(pathname: string, navigation: SiteNavigationData): SiteSection | null {
   const path = pathname.split(/[?#]/, 1)[0].replace(/\/+$/, "") || "/";
   if (path === "/") return "home";
-  if (path === "/hall-of-fame" || path.startsWith("/hall-of-fame/")) return "hall-of-fame";
+  if (path === HISTORY_OVERVIEW_HREF || path.startsWith(`${HISTORY_OVERVIEW_HREF}/`)
+    || path === "/hall-of-fame" || path.startsWith("/hall-of-fame/")) return "history";
   if (path === "/characters" || path.startsWith("/characters/")) return "characters";
   if (navigation.historyLinks.some(link => link.targetType === "page" && link.href === path)) return "history";
   const group = /^\/groups\/([^/]+)(?:\/|$)/.exec(path);
@@ -97,7 +98,8 @@ export function buildActivityBreadcrumbs(
   // directory page. Keep the section label distinct from the resource link.
   const items: BreadcrumbItem[] = [section === "home"
     ? { label: SITE_SECTION_LABELS.home, href: "/" }
-    : { label: SITE_SECTION_LABELS[section] }];
+    : section === "history" ? { label: SITE_SECTION_LABELS.history, href: HISTORY_OVERVIEW_HREF }
+      : { label: SITE_SECTION_LABELS[section] }];
 
   // An individually assigned contest can belong to a different section from
   // its group. Only show parents that belong to the same section.

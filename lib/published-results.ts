@@ -19,6 +19,12 @@ export async function getPublishedTournamentResult(tournamentId: string) {
   return data ? getPublishedResult(data.id) : null;
 }
 
+export async function getPublishedTournamentHistory(): Promise<ResultDetail[]> {
+  const { data, error } = await createPublicClient().rpc("get_published_tournament_history");
+  if (error) throw new Error("读取历届赛事总览失败。", { cause: error });
+  return data as unknown as ResultDetail[];
+}
+
 export async function loadPublishedResults(ids: string[]) {
   const results = await Promise.all(ids.map(async id => {
     const result = await getPublishedResult(id).catch(error => {

@@ -191,6 +191,7 @@ export async function updateSitePageAction(
   }
   revalidatePath("/hall-of-fame");
   revalidatePath("/admin/hall-of-fame");
+  revalidatePath("/history");
   revalidatePath(sitePageHref(existing.slug));
   const { data: linkedGroups } = await supabase
     .from("contest_group_pages")

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { navigationLayoutSchema, siteNavigationFormSchema, siteNavigationSettingsSchema } from "../lib/validation/site-navigation";
-import { DEFAULT_NAVIGATION_LAYOUT, resolveHistoryLinks } from "../lib/navigation-layout";
+import { DEFAULT_NAVIGATION_LAYOUT, HISTORY_FIXED_LINKS, resolveHistoryLinks } from "../lib/navigation-layout";
 import {
   buildActivityBreadcrumbs,
   getPageSection,
@@ -75,7 +75,7 @@ const group = { id: groupId, name: "5th 工萌 · 人外杯" };
 const contest = { id: contestId, title: "半决赛第一场", group_id: groupId };
 const settings = { resultsGroupId: groupId, nominationContestId: null };
 const navigation: SiteNavigationData = {
-  items: ["home", "results", "hall-of-fame", "characters"],
+  items: ["home", "results", "history", "characters"],
   resultsHref: `/groups/${groupId}`,
   resultsGroupIds: [groupId],
   resultsContestIds: [contestId],
@@ -95,10 +95,11 @@ test("all group and contest descendants retain their assigned top-level section"
   assert.equal(getPageSection("/groups/unassigned", navigation), "home");
 });
 
-test("home and hall of fame are peer roots; admin and account pages do not select a public section", () => {
+test("the overview and hall of fame share the history section; admin and account pages do not select a public section", () => {
   assert.equal(getPageSection("/", navigation), "home");
-  assert.equal(getPageSection("/hall-of-fame", navigation), "hall-of-fame");
-  assert.equal(getPageSection("/hall-of-fame/champions", navigation), "hall-of-fame");
+  assert.equal(getPageSection("/history", navigation), "history");
+  assert.equal(getPageSection("/hall-of-fame", navigation), "history");
+  assert.equal(getPageSection("/hall-of-fame/champions", navigation), "history");
   for (const path of ["/admin", "/admin/hall-of-fame", "/me/nominations", "/login", "/hall-of-fame-other"]) {
     assert.equal(getPageSection(path, navigation), null);
   }
@@ -164,14 +165,30 @@ test("missing optional group metadata does not misclassify a contest with a know
 });
 
 test("history targets have their own membership, with results priority for shared destinations", () => {
-  const history = { ...navigation, items: [...navigation.items, "history" as const], historyGroupIds: [groupId, "old-group"], historyContestIds: [contestId, "old-contest"], historyLinks: [{ targetType: "page" as const, targetId: groupId, label: "S1", href: "/pages/s1" }] };
+  const history = { ...navigation, historyGroupIds: [groupId, "old-group"], historyContestIds: [contestId, "old-contest"], historyLinks: [{ targetType: "page" as const, targetId: groupId, label: "S1", href: "/pages/s1" }] };
   assert.equal(getPageSection(`/groups/${groupId}`, history), "results");
   assert.equal(getPageSection(`/contests/${contestId}/results`, history), "results");
   assert.equal(getPageSection("/groups/old-group/vote", history), "history");
   assert.equal(getPageSection("/contests/old-contest/results", history), "history");
   assert.equal(getPageSection("/pages/s1", history), "history");
   assert.equal(getPageSection("/pages/s1-other", history), null);
-  assert.equal(buildActivityBreadcrumbs(history, { group: { id: "old-group", name: "S4" } })[0].label, "历史赛事");
+  assert.deepEqual(buildActivityBreadcrumbs(history, { group: { id: "old-group", name: "S4" } })[0], { label: "赛事历史", href: "/history" });
+});
+
+test("legacy layouts retain their order and targets while merging the old history and hall of fame visibility", () => {
+  const historyItems = [{ targetType: "page", targetId: groupId, label: "S1" }];
+  const legacy = { version: 1, historyItems, items: [
+    { section: "hall-of-fame", visible: true }, { section: "characters", visible: false },
+    { section: "history", visible: false }, { section: "home", visible: true }, { section: "results", visible: true },
+  ] };
+  const normalized = navigationLayoutSchema.parse(legacy);
+  assert.deepEqual(normalized, { version: 2, historyItems, items: [
+    { section: "characters", visible: false }, { section: "history", visible: true },
+    { section: "home", visible: true }, { section: "results", visible: true },
+  ] });
+  legacy.items[0].visible = false;
+  assert.equal(navigationLayoutSchema.parse(legacy).items[1].visible, false);
+  assert.deepEqual(HISTORY_FIXED_LINKS.map(link => link.href), ["/hall-of-fame", "/history"]);
 });
 
 test("layout permits reordered hidden fixed items and rejects duplicate sections or history targets", () => {
@@ -194,7 +211,7 @@ test("current page metadata overrides an older layout snapshot without leaking t
   assert.equal(getPageSection(path, navigation), "home");
   assert.equal(getActiveSection(path, navigation, currentPage), "results");
   assert.equal(getActiveSection("/contests/unassigned", navigation, currentPage), "home");
-  assert.equal(getActiveSection("/hall-of-fame", navigation, currentPage), "hall-of-fame");
+  assert.equal(getActiveSection("/hall-of-fame", navigation, currentPage), "history");
   assert.equal(getActiveSection("/admin", navigation, currentPage), null);
   assert.equal(getActiveSection(path, navigation, null), "home");
 });
