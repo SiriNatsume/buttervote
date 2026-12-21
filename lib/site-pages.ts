@@ -1,10 +1,16 @@
-import type { PageVisibility } from "@/lib/types";
+import type { PageContentWidth, PageVisibility } from "@/lib/types";
 
 export const pageVisibilities = ["admin_only", "public"] as const;
 
 export const pageVisibilityLabel: Record<PageVisibility, string> = {
   admin_only: "管理可见",
   public: "所有人可见",
+};
+
+export const pageContentWidths = ["regular", "wide"] as const;
+export const pageContentWidthLabel: Record<PageContentWidth, string> = {
+  regular: "常规",
+  wide: "宽",
 };
 
 export const SITE_PAGE_TITLE_MAX_LENGTH = 160;

@@ -23,6 +23,7 @@ const relatedPagesSchema = z.object({
 
 function refreshGroupHomepage(groupId: string) {
   revalidatePath("/characters/[id]", "page");
+  revalidatePath("/history");
   revalidatePath(`/groups/${groupId}`);
   revalidatePath(`/groups/${groupId}/vote`);
   revalidatePath(`/groups/${groupId}/nominate`);

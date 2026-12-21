@@ -26,6 +26,8 @@ function refreshResult(id: string) {
   revalidatePath("/admin/results");
   revalidatePath("/hall-of-fame");
   revalidatePath("/admin/hall-of-fame");
+  revalidatePath("/history");
+  revalidatePath("/admin/history");
   revalidatePath("/characters/[id]", "page");
   revalidatePath("/groups/[id]", "page");
   revalidatePath("/pages/[slug]", "page");

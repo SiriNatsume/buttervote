@@ -123,6 +123,9 @@ function TableCell({ row, column, character, showWorks }: {
         </div>
       );
     case "record": return "wins" in row ? `${row.wins}–${row.losses}` : "—";
+    case "pts":
+    case "sdo":
+    case "sao": return "pts" in row ? row[column]?.toFixed(3) ?? "—" : "—";
     case "outcome": return row.outcome
       ? <span className={cn("whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-medium",
         outcomeClass(row.outcome))}>{row.outcome}</span>

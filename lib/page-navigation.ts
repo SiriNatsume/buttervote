@@ -1,6 +1,7 @@
 import type { SiteNavigationValue } from "./types";
+import { HISTORY_OVERVIEW_HREF, SITE_SECTION_LABELS, type HistoryNavigationLink, type SiteSection } from "./navigation-layout";
 
-export type SiteSection = "home" | "results" | "hall-of-fame" | "characters";
+export type { SiteSection } from "./navigation-layout";
 
 export type PageSection = { pathname: string; section: SiteSection };
 
@@ -13,22 +14,23 @@ export type NavigationGroup = { id: string; name: string };
 export type NavigationContest = { id: string; title: string; group_id: string | null };
 
 export type SiteNavigationData = {
+  items: SiteSection[];
   resultsHref: string | null;
   resultsGroupIds: string[];
   // Includes both individually assigned contests and visible children of assigned groups.
   resultsContestIds: string[];
+  historyGroupIds: string[];
+  historyContestIds: string[];
+  historyLinks: HistoryNavigationLink[];
 };
+
+type ActivityMembership = Pick<SiteNavigationData, "resultsGroupIds" | "resultsContestIds"> &
+  Partial<Pick<SiteNavigationData, "historyGroupIds" | "historyContestIds">>;
 
 export function getResultsMembership(settings: SiteNavigationValue) {
   return {
-    resultsGroupIds: [...new Set([
-      ...(settings.resultsGroupIds ?? []),
-      ...(settings.resultsGroupId ? [settings.resultsGroupId] : []),
-    ])],
-    resultsContestIds: [...new Set([
-      ...(settings.resultsContestIds ?? []),
-      ...(settings.resultsContestId ? [settings.resultsContestId] : []),
-    ])],
+    resultsGroupIds: settings.resultsGroupId ? [settings.resultsGroupId] : [],
+    resultsContestIds: settings.resultsContestId ? [settings.resultsContestId] : [],
   };
 }
 
@@ -40,28 +42,29 @@ export function getResultsHref(settings: SiteNavigationValue) {
 
 export function updateNavigationTargets(
   previous: SiteNavigationValue,
-  targets: Pick<SiteNavigationValue, "resultsGroupId" | "resultsContestId" | "nominationContestId">,
+  targets: Pick<SiteNavigationValue, "resultsGroupId" | "resultsContestId"> & Partial<Pick<SiteNavigationValue, "nominationContestId">>,
 ): SiteNavigationValue {
-  const membership = getResultsMembership(previous);
-  const value = { ...targets, ...membership };
-  return { ...value, ...getResultsMembership(value) };
+  return { ...targets, nominationContestId: targets.nominationContestId === undefined ? previous.nominationContestId : targets.nominationContestId };
 }
 
 export function getActivitySection(
-  membership: Pick<SiteNavigationData, "resultsGroupIds" | "resultsContestIds">,
+  membership: ActivityMembership,
   input: { groupId?: string | null; contestId?: string },
 ): SiteSection {
-  return (input.groupId && membership.resultsGroupIds.includes(input.groupId)) ||
-    (input.contestId && membership.resultsContestIds.includes(input.contestId))
-    ? "results"
-    : "home";
+  if ((input.groupId && membership.resultsGroupIds.includes(input.groupId)) ||
+    (input.contestId && membership.resultsContestIds.includes(input.contestId))) return "results";
+  if ((input.groupId && membership.historyGroupIds?.includes(input.groupId)) ||
+    (input.contestId && membership.historyContestIds?.includes(input.contestId))) return "history";
+  return "home";
 }
 
 export function getPageSection(pathname: string, navigation: SiteNavigationData): SiteSection | null {
   const path = pathname.split(/[?#]/, 1)[0].replace(/\/+$/, "") || "/";
   if (path === "/") return "home";
-  if (path === "/hall-of-fame" || path.startsWith("/hall-of-fame/")) return "hall-of-fame";
+  if (path === HISTORY_OVERVIEW_HREF || path.startsWith(`${HISTORY_OVERVIEW_HREF}/`)
+    || path === "/hall-of-fame" || path.startsWith("/hall-of-fame/")) return "history";
   if (path === "/characters" || path.startsWith("/characters/")) return "characters";
+  if (navigation.historyLinks.some(link => link.targetType === "page" && link.href === path)) return "history";
   const group = /^\/groups\/([^/]+)(?:\/|$)/.exec(path);
   if (group) return getActivitySection(navigation, { groupId: group[1] });
   const contest = /^\/contests\/([^/]+)(?:\/|$)/.exec(path);
@@ -80,23 +83,23 @@ export function getActiveSection(
 }
 
 export function buildActivityBreadcrumbs(
-  settings: SiteNavigationValue,
+  membership: ActivityMembership,
   input: {
     group?: NavigationGroup | null;
     contest?: NavigationContest;
     current?: string;
   },
 ): BreadcrumbItem[] {
-  const membership = getResultsMembership(settings);
   const section = getActivitySection(membership, {
     groupId: input.contest?.group_id ?? input.group?.id,
     contestId: input.contest?.id,
   });
   // The results tab opens an assigned resource directly, so it has no separate
   // directory page. Keep the section label distinct from the resource link.
-  const items: BreadcrumbItem[] = [section === "results"
-    ? { label: "赛程结果" }
-    : { label: "活动首页", href: "/" }];
+  const items: BreadcrumbItem[] = [section === "home"
+    ? { label: SITE_SECTION_LABELS.home, href: "/" }
+    : section === "history" ? { label: SITE_SECTION_LABELS.history, href: HISTORY_OVERVIEW_HREF }
+      : { label: SITE_SECTION_LABELS[section] }];
 
   // An individually assigned contest can belong to a different section from
   // its group. Only show parents that belong to the same section.

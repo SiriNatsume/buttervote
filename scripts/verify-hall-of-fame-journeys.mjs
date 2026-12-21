@@ -120,10 +120,15 @@ try {
     insert into public.contest_group_homepage_settings(contest_group_id,featured_tournament_id,show_final_result)
       values ('${ids.group}','${ids.tournament}',true)
       on conflict(contest_group_id) do update set featured_tournament_id=excluded.featured_tournament_id,show_final_result=true;
-    insert into public.contests(id,title,group_id) values ('${ids.poll}','${title} contest','${ids.group}');
+    insert into public.contests(id,title,group_id,status,vote_type,max_choices)
+      values ('${ids.poll}','${title} contest','${ids.group}','published','multiple',3);
+    update public.tournament_stages set contest_id='${ids.poll}' where tournament_id='${ids.tournament}' and kind='screening';
     insert into public.candidates(id,contest_id,name) values ('${ids.candidate}','${ids.poll}','Fixture entrant');
     insert into public.tournament_entries(id,tournament_id,root_candidate_id,character_id,status)
       values ('${ids.entry}','${ids.tournament}','${ids.candidate}','${ids.first}','champion');
+    update public.candidates set tournament_entry_id='${ids.entry}' where id='${ids.candidate}';
+    insert into public.candidates(contest_id,name) values ('${ids.poll}','Fixture opponent A'), ('${ids.poll}','Fixture opponent B');
+    insert into public.votes(contest_id,payload) values ('${ids.poll}',jsonb_build_object('candidateIds',jsonb_build_array('${ids.candidate}')));
     insert into public.results(id,title,tournament_id,status,published_at)
       values ('${ids.groupResult}','${title} group result','${ids.tournament}','published',now());
     insert into public.result_placements(result_id,tournament_entry_id,rank_from,rank_to)
@@ -138,7 +143,10 @@ try {
   assert.equal((await anon.rpc("get_hall_of_fame_result_options")).error?.code, "42501");
   assert.equal((await anon.from("hall_of_fame_entries").select("id")).error?.code, "42501");
 
-  const draft = await ok(await save(adminCookie));
+  const historicalJourney = [{ stage: "Screening", opponentCharacterId: null, score: "32 points · 1st/12" }, { stage: "Final", opponentCharacterId: ids.second, score: "64 : 32" }];
+  const championCommentary = `Champion commentary ${runId}`;
+  assert.equal((await save(adminCookie, { historicalJourney: "invalid" })).status, 400);
+  const draft = await ok(await save(adminCookie, { historicalJourney: JSON.stringify(historicalJourney), championCommentary }));
   assert.match(draft.warning, /最终排名未发布/);
   assert.match(draft.warning, /缺少海报/);
   const entry = await data(db.from("hall_of_fame_entries").select("id,poster_path,result_id").eq("result_id", ids.result).single());
@@ -158,10 +166,15 @@ try {
   assert.equal(visible.character_id, ids.first);
   assert.equal(visible.poster_path, null);
   assert.equal(visible.result_has_image, true);
+  assert.deepEqual(visible.historical_journey, historicalJourney);
+  assert.equal(visible.champion_commentary, championCommentary);
+  assert.deepEqual((await (await fetch(new URL(`/api/hall-of-fame/${entry.id}/journey`, base))).json()).items, [
+    { ...historicalJourney[1], opponent: `Second ${runId}` }, { ...historicalJourney[0], opponent: "" },
+  ]);
   const fallback = await page("/hall-of-fame");
   assert.ok(fallback.includes(`/api/results/${ids.result}/image?v=`));
   assert.ok(fallback.includes(`href="/characters/${ids.first}"`));
-  assert.ok(fallback.includes(`href="/pages/${slug}"`));
+  assert.ok(fallback.includes(`/pages/${slug}`));
   assert.equal((await fetch(new URL(`/api/results/${ids.result}/image`, base))).status, 200);
   // A dangling storage path is not an effective poster.
   await data(db.storage.from("result-images").remove([imagePath]));
@@ -207,10 +220,12 @@ try {
 
   await standings([2, 2], [1, 1], "Renamed " + title);
   assert.equal(await publicEntry(), undefined);
-  assert.ok((await page("/admin/hall-of-fame", adminCookie)).includes("请检查作品名及手动海报"));
+  assert.ok((await page("/admin/hall-of-fame", adminCookie)).includes("请检查作品名、手动海报及夺冠资料"));
   assert.equal((await save(adminCookie, { entryId: entry.id })).status, 409);
   await ok(await save(adminCookie, { entryId: entry.id, reviewedCharacterId: ids.second, workName: "Second work" }));
   assert.equal((await publicEntry()).character_id, ids.second);
+  assert.deepEqual((await publicEntry()).historical_journey, []);
+  assert.equal((await publicEntry()).champion_commentary, "");
   assert.equal((await publicEntry()).event_title, "Renamed " + title);
   await standings([1, 2], [1, 2]);
   assert.equal(await publicEntry(), undefined);
@@ -220,7 +235,7 @@ try {
 
   const renamedSlug = `renamed-${slug}`;
   await data(db.from("site_pages").update({ slug: renamedSlug }).eq("id", ids.page));
-  assert.ok((await page("/hall-of-fame")).includes(`href="/pages/${renamedSlug}"`));
+  assert.ok((await page("/hall-of-fame")).includes(`/pages/${renamedSlug}`));
   await data(db.from("site_pages").update({ visibility: "admin_only" }).eq("id", ids.page));
   for (const cookie of [null, userCookie, adminCookie]) {
     assert.ok(!(await page("/hall-of-fame", cookie)).includes(renamedSlug));
@@ -229,11 +244,19 @@ try {
   await data(db.from("site_pages").delete().eq("id", ids.page));
   assert.equal((await publicEntry()).page_slug, null);
 
+  assert.equal((await save(adminCookie, { resultId: ids.groupResult, historicalJourney: JSON.stringify(historicalJourney) }, true)).status, 400);
   await ok(await save(adminCookie, { resultId: ids.groupResult }, true));
   const groupEntry = await publicEntry(ids.groupResult);
   assert.equal(groupEntry.character_id, ids.first);
   assert.equal(groupEntry.homepage_group_id, ids.group);
-  assert.ok((await page("/hall-of-fame")).includes(`href="/groups/${ids.group}"`));
+  assert.ok((await page("/hall-of-fame")).includes(`/groups/${ids.group}`));
+  const journeyUrl = new URL(`/api/hall-of-fame/${groupEntry.id}/journey`, base);
+  const systemJourney = await fetch(journeyUrl);
+  assert.equal(systemJourney.status, 200);
+  assert.deepEqual((await systemJourney.json()).items, [{ stage: "海选赛", opponent: "", opponentCharacterId: null, score: "1 分 · 1st/3" }]);
+  await data(db.from("contests").update({ status: "closed", closed_result_visibility: "admin_only" }).eq("id", ids.poll));
+  assert.deepEqual((await (await fetch(journeyUrl)).json()).items, []);
+  assert.ok(await publicEntry(ids.groupResult), "Result publication is independent of source poll visibility");
 
   console.log("Hall of Fame verification passed: authorization, draft and poster eligibility, unique champions, duplicate results, title and poster overrides, automatic withdrawal, champion review, public journey visibility and group results.");
 } finally {

@@ -13,10 +13,9 @@ import { getCharacterProfile, getPublicCharacterTournamentAvatar } from "@/lib/c
 import { loadCharacterMeasurements } from "@/lib/character-measurements";
 import type { KanaMeasurements } from "@/lib/character-search/kana-measurements";
 import { resultDestinationHref } from "@/lib/competition-results";
-import { contestRankStyles, formatContestOrdinal } from "@/lib/contest-rank-styles";
+import { ResultRank } from "@/components/result-rank";
 import { getPublicImageUrl } from "@/lib/image/image-url";
 import { formatDate } from "@/lib/time";
-import { cn } from "@/lib/utils";
 
 type PageProps = {
   params: Promise<{ id: string }>;
@@ -179,7 +178,6 @@ export default async function CharacterProfilePage({ params, searchParams }: Pag
             <ul className="divide-y rounded-xl border bg-card">
               {placements.map(placement => {
                 const href = resultDestinationHref(placement.page_slug, placement.homepage_group_id);
-                const rankStyle = contestRankStyles[placement.rank_from - 1];
                 return (
                   <li key={placement.result_id} className="flex items-center gap-3 p-3 sm:gap-4 sm:p-4">
                     <div className="min-w-0 flex-1 space-y-1">
@@ -196,17 +194,7 @@ export default async function CharacterProfilePage({ params, searchParams }: Pag
                       )}
                     </div>
                     <div className="max-w-[45%] shrink-0 text-right">
-                      <div className="whitespace-nowrap font-semibold tabular-nums text-primary">
-                        <span className={cn(
-                          "inline-block text-lg",
-                          rankStyle && "min-w-16 rounded-md border px-2 py-0.5 text-center",
-                          rankStyle?.row,
-                          rankStyle?.badge,
-                        )}>
-                          {formatContestOrdinal(placement.rank_from)}
-                          {placement.rank_from !== placement.rank_to && ` – ${formatContestOrdinal(placement.rank_to)}`}
-                        </span>
-                      </div>
+                      <ResultRank from={placement.rank_from} to={placement.rank_to} className="whitespace-nowrap" />
                     </div>
                   </li>
                 );

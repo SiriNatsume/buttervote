@@ -336,14 +336,14 @@ export function TournamentBracketView({
             className="grid w-max max-w-none gap-x-0 gap-y-2 p-3 sm:p-4"
             data-bracket-share-grid
             style={{
-              gridTemplateColumns: `repeat(${ROUND_COLUMNS.length}, ${MATCH_COLUMN_WIDTH}px 28px) ${MATCH_COLUMN_WIDTH}px`,
+              gridTemplateColumns: `repeat(${ROUND_COLUMNS.length}, var(--bracket-match-column-width, ${MATCH_COLUMN_WIDTH}px) 28px) var(--bracket-match-column-width, ${MATCH_COLUMN_WIDTH}px)`,
               gridTemplateRows: "30px repeat(8, 64px)",
             }}
           >
             <div
               aria-hidden="true"
               className="pointer-events-none col-span-full row-start-1 h-px self-center bg-[#DFCDA9]"
-              style={{ marginInline: MATCH_COLUMN_WIDTH / 2 }}
+              style={{ marginInline: `var(--bracket-header-inset, ${MATCH_COLUMN_WIDTH / 2}px)` }}
             />
             {ROUND_COLUMNS.map((round, index) => {
               const column = index * 2 + 1;

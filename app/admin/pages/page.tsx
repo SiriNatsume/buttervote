@@ -17,7 +17,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { requireAdmin } from "@/lib/auth";
-import { pageVisibilityLabel } from "@/lib/site-pages";
+import { pageContentWidthLabel, pageVisibilityLabel } from "@/lib/site-pages";
 import { createRequiredServiceClient } from "@/lib/supabase/service";
 import { formatDateTime } from "@/lib/time";
 
@@ -26,7 +26,7 @@ export default async function AdminPagesPage() {
   const supabase = createRequiredServiceClient();
   const { data: pages, error } = await supabase
     .from("site_pages")
-    .select("id,title,description,slug,visibility,published_at,updated_at")
+    .select("id,title,description,slug,content_width,visibility,published_at,updated_at")
     .order("updated_at", { ascending: false });
 
   if (error) throw new Error(`页面列表读取失败：${error.message}`);
@@ -59,6 +59,7 @@ export default async function AdminPagesPage() {
                 <TableRow>
                   <TableHead>页面</TableHead>
                   <TableHead>可见性</TableHead>
+                  <TableHead>展示宽度</TableHead>
                   <TableHead>首次公开</TableHead>
                   <TableHead>最后更新</TableHead>
                   <TableHead className="text-right">操作</TableHead>
@@ -83,6 +84,7 @@ export default async function AdminPagesPage() {
                         {pageVisibilityLabel[page.visibility]}
                       </Badge>
                     </TableCell>
+                    <TableCell className="whitespace-nowrap text-sm text-muted-foreground">{pageContentWidthLabel[page.content_width]}</TableCell>
                     <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
                       {page.published_at ? formatDateTime(page.published_at) : "—"}
                     </TableCell>

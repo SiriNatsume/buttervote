@@ -6,15 +6,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { VoteImage } from "@/components/vote-image";
-import { searchCharacterDirectory } from "@/lib/characters";
+import { searchCharacters } from "@/lib/characters";
 import { getPublicImageUrl } from "@/lib/image/image-url";
-import { characterDirectoryFilters, characterListPage } from "@/lib/validation/character";
+import { characterCatalogQuery, characterListPage } from "@/lib/validation/character";
 
 export const metadata: Metadata = { title: "角色查询 | Butter Vote" };
 
 type DirectorySearchParams = {
-  name?: string | string[];
-  work?: string | string[];
+  search_text?: string | string[];
   page?: string | string[];
 };
 
@@ -22,15 +21,14 @@ export default async function CharacterDirectoryPage({ searchParams }: {
   searchParams: Promise<DirectorySearchParams>;
 }) {
   const params = await searchParams;
-  const filters = characterDirectoryFilters.safeParse({ name: params.name ?? "", work: params.work ?? "" });
-  const { name, work } = filters.success ? filters.data : { name: "", work: "" };
-  const { items, page, totalCount, totalPages } = filters.success
-    ? await searchCharacterDirectory(name, work, characterListPage.parse(params.page))
+  const query = characterCatalogQuery.shape.query.safeParse(params.search_text ?? "");
+  const searchText = query.success ? query.data : "";
+  const { items, page, totalCount, totalPages } = query.success
+    ? await searchCharacters(searchText, characterListPage.parse(params.page))
     : { items: [], page: 1, totalCount: 0, totalPages: 1 };
   const pageHref = (target: number) => {
     const query = new URLSearchParams();
-    if (name) query.set("name", name);
-    if (work) query.set("work", work);
+    if (searchText) query.set("search_text", searchText);
     if (target > 1) query.set("page", String(target));
     const suffix = query.toString();
     return suffix ? `/characters?${suffix}` : "/characters";
@@ -39,31 +37,26 @@ export default async function CharacterDirectoryPage({ searchParams }: {
   return (
     <main className="mx-auto w-full max-w-5xl space-y-6 px-4 py-8 sm:px-6 sm:py-12">
       <h1 className="text-3xl font-semibold">角色查询</h1>
-      <form action="/characters" className="butter-panel grid gap-4 p-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end sm:p-5">
+      <form action="/characters" className="butter-panel grid gap-4 p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end sm:p-5">
         <div className="space-y-2">
-          <Label htmlFor="character-name">角色名</Label>
-          <Input id="character-name" name="name" type="search" defaultValue={name}
-            placeholder="中文名、原文名或译名" maxLength={100} />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="character-work">作品名</Label>
-          <Input id="character-work" name="work" type="search" defaultValue={work}
-            placeholder="所属作品名称" maxLength={100} />
+          <Label htmlFor="character-search">角色名或作品名</Label>
+          <Input id="character-search" name="search_text" type="search" defaultValue={searchText}
+            placeholder="中文名、原文名、译名或所属作品名称" maxLength={100} />
         </div>
         <div className="flex items-center gap-2">
           <Button type="submit"><Search className="size-4" aria-hidden="true" /> 查询</Button>
-          {(name || work || !filters.success) && (
+          {(searchText || !query.success) && (
             <Button asChild variant="ghost"><Link href="/characters">清空</Link></Button>
           )}
         </div>
       </form>
-      {!filters.success ? (
+      {!query.success ? (
         <p role="alert" className="rounded-xl border bg-card p-4 text-sm text-destructive">
-          请分别输入一个角色名或作品名，每项最多 100 字。
+          请输入一个角色名或作品名，最多 100 字。
         </p>
       ) : items.length === 0 ? (
         <p className="rounded-xl border bg-card p-4 text-sm text-muted-foreground">
-          {name || work ? "未找到符合条件的角色。" : "暂无角色档案。"}
+          {searchText ? "未找到符合条件的角色。" : "暂无角色档案。"}
         </p>
       ) : (
         <ul aria-label="查询结果" className="grid gap-3 sm:grid-cols-2">

@@ -1,64 +1,12 @@
 "use client";
 
-import Link from "next/link";
 import { useId, useState, type KeyboardEvent } from "react";
-import { UserRound } from "lucide-react";
 import { VoteImage } from "@/components/vote-image";
-import { formatResultRank, type ResultDetail } from "@/lib/competition-results";
-import { getPublicImageUrl } from "@/lib/image/image-url";
+import type { ResultDetail } from "@/lib/competition-results";
+import { ResultStandingsTable } from "@/components/result-standings-table";
 import { groupResultPlacements } from "@/lib/result-display-groups";
 import { RESULT_IMAGE_HEIGHT, RESULT_IMAGE_WIDTH, resultImageHref } from "@/lib/result-image";
 import { cn } from "@/lib/utils";
-
-function StandingsTable({ placements }: { placements: ResultDetail["placements"] }) {
-  if (placements.length === 0) {
-    return <p className="p-3 text-sm text-muted-foreground">此分组暂无选手。</p>;
-  }
-  return (
-    <table aria-label="排名明细" className="w-full table-fixed text-left text-sm leading-tight">
-      <colgroup><col /><col className="w-20 sm:w-28" /></colgroup>
-      <thead className="sr-only">
-        <tr><th scope="col">角色</th><th scope="col">名次</th></tr>
-      </thead>
-      <tbody className="divide-y">
-        {placements.map(row => {
-          const avatar = getPublicImageUrl(row.avatar_path);
-          const works = row.work_names.join("、");
-          return (
-            <tr key={row.id}>
-              <td className="px-1.5 py-1.5 sm:px-3">
-                <div className="flex items-center gap-1.5 sm:gap-2.5">
-                  <div className="size-7 shrink-0 overflow-hidden rounded-md bg-muted min-[360px]:size-8 sm:size-9">
-                    {avatar ? (
-                      <VoteImage src={avatar} alt="" width={36} height={36} maxWidth={128}
-                        sizes="(min-width: 640px) 36px, 32px" loading="lazy" className="size-full object-cover" />
-                    ) : (
-                      <div className="butter-placeholder flex size-full items-center justify-center">
-                        <UserRound className="size-4" aria-hidden="true" />
-                      </div>
-                    )}
-                  </div>
-                  <div className="min-w-0 space-y-0.5">
-                    {row.character_id ? (
-                      <Link href={"/characters/" + row.character_id} className="block break-words text-[15px] font-semibold leading-snug hover:underline sm:text-base">
-                        {row.name}
-                      </Link>
-                    ) : <span className="block break-words text-[15px] font-semibold leading-snug sm:text-base">{row.name}</span>}
-                    {works && <span title={works} className="line-clamp-2 break-words text-xs leading-tight text-muted-foreground">{works}</span>}
-                  </div>
-                </div>
-              </td>
-              <td className="whitespace-nowrap px-1.5 py-1.5 text-right font-semibold tabular-nums text-primary sm:px-3">
-                <span className="text-base sm:text-lg">{formatResultRank(row.rank_from, row.rank_to)}</span>
-                <span className="ml-1 text-xs">名</span>
-              </td>
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
-  );
-}
 
 const scrollAreaClass = "min-h-0 min-w-0 overflow-x-hidden overflow-y-auto overscroll-contain";
 
@@ -111,11 +59,11 @@ export function ResultStandings({ result }: { result: ResultDetail }) {
               <div key={tab.id} role="tabpanel" id={labelId + "-panel-" + tab.id}
                 tabIndex={tab.id === activeId ? 0 : -1} className={scrollAreaClass}
                 aria-labelledby={labelId + "-tab-" + tab.id} hidden={tab.id !== activeId}>
-                {tab.id === activeId && <StandingsTable placements={tab.placements} />}
+                {tab.id === activeId && <ResultStandingsTable placements={tab.placements} />}
               </div>
             ))}
           </>
-        ) : <div className={scrollAreaClass} tabIndex={0}><StandingsTable placements={result.placements} /></div>}
+        ) : <div className={scrollAreaClass} tabIndex={0}><ResultStandingsTable placements={result.placements} /></div>}
       </div>
     </section>
   );

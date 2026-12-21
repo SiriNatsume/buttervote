@@ -46,6 +46,7 @@ export type ContestResultVisibilityState =
   | "calling_progress"
   | "full";
 export type PageVisibility = "admin_only" | "public";
+export type PageContentWidth = "regular" | "wide";
 export type PageAssetType = "image" | "attachment";
 export type PageAssetExtension =
   | "jpg"
@@ -437,12 +438,22 @@ export type ContestCallingEvent = {
   created_at: string;
 } & Record<string, unknown>;
 
+export type HistoricalHallOfFameJourneyRow = {
+  stage: string;
+  opponentCharacterId: string | null;
+  score: string;
+};
+
+export type HallOfFameJourneyRow = HistoricalHallOfFameJourneyRow & { opponent: string };
+
 export type HallOfFameEntry = {
   id: string;
   result_id: string | null;
   reviewed_character_id: string | null;
   title_override: string | null;
   work_name: string;
+  champion_commentary: string;
+  historical_journey: HistoricalHallOfFameJourneyRow[];
   poster_path: string | null;
   poster_mime_type: "image/jpeg" | "image/png" | "image/webp" | null;
   poster_size: number | null;
@@ -468,6 +479,7 @@ export type HallOfFameResultOption = {
   work_names: string[];
   page_slug: string | null;
   homepage_group_id: string | null;
+  tournament_id: string | null;
 };
 
 export type PublicHallOfFameEntry = {
@@ -483,6 +495,12 @@ export type PublicHallOfFameEntry = {
   result_has_image: boolean;
   page_slug: string | null;
   homepage_group_id: string | null;
+  name_original: string | null;
+  work_names: string[];
+  champion_commentary: string;
+  historical_journey: HistoricalHallOfFameJourneyRow[];
+  tournament_id: string | null;
+  tournament_entry_id: string | null;
 };
 
 export type ContestGroupHomepageSettings = {
@@ -508,6 +526,7 @@ export type SitePage = {
   description: string | null;
   slug: string;
   content_markdown: string;
+  content_width: PageContentWidth;
   visibility: PageVisibility;
   published_at: string | null;
   created_by: string | null;
@@ -599,6 +618,7 @@ type Tables = {
       description?: string | null;
       slug: string;
       content_markdown?: string;
+      content_width?: PageContentWidth;
       visibility?: PageVisibility;
       published_at?: string | null;
       created_by?: string | null;
@@ -1114,6 +1134,10 @@ export type Database = {
           totalPages: number;
         };
       };
+      search_characters: {
+        Args: { p_search_text: string; p_page?: number };
+        Returns: Database["public"]["Functions"]["list_character_directory_page"]["Returns"];
+      };
       update_character_profile: {
         Args: {
           p_id: string;
@@ -1218,7 +1242,7 @@ export type Database = {
         Returns: HallOfFameResultOption[];
       };
       get_public_hall_of_fame: {
-        Args: Record<PropertyKey, never>;
+        Args: { p_entry_id?: string };
         Returns: PublicHallOfFameEntry[];
       };
       get_hall_of_fame_poster_options: {
@@ -1505,6 +1529,7 @@ export type Database = {
       };
       get_result_admin: { Args: { p_result_id: string }; Returns: Json };
       get_published_result: { Args: { p_result_id: string }; Returns: Json };
+      get_published_tournament_history: { Args: Record<string, never>; Returns: Json };
       get_public_character_tournament_avatar: { Args: { p_character_id: string }; Returns: string | null };
       get_public_character_placements: {
         Args: { p_character_id: string };

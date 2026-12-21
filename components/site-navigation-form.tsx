@@ -21,10 +21,12 @@ export function SiteNavigationForm({
   groups,
   contests,
   value,
+  resultsOnly = false,
 }: {
   groups: { id: string; label: string }[];
   contests: { id: string; label: string; groupId: string | null }[];
   value: SiteNavigationValue;
+  resultsOnly?: boolean;
 }) {
   const [resultsTarget, setResultsTarget] = useState(
     value.resultsGroupId ? `group:${value.resultsGroupId}`
@@ -44,7 +46,7 @@ export function SiteNavigationForm({
   return (
     <TransitionActionForm
       action={updateSiteNavigationAction}
-      successMessage="投票与提名入口已保存"
+      successMessage={resultsOnly ? "赛程入口已保存" : "投票与提名入口已保存"}
     >
       <FormStatusFieldset className="space-y-5">
         <div className="space-y-2">
@@ -78,11 +80,10 @@ export function SiteNavigationForm({
             </SelectContent>
           </Select>
           <p id="results-target-help" className="text-sm text-muted-foreground">
-            顶部和底部导航打开所选入口，其子页面均归属“赛程结果”。切换默认入口后，之前收录的内容仍保留栏目归属。
-            组内活动请选所属活动组作为入口。
+            顶部和底部“赛程结果”导航打开所选入口，其子页面归属该栏目。组内活动请选所属活动组作为入口。
           </p>
           <p className="text-sm text-muted-foreground">
-            首页“我的投票”前往所选活动的投票页，或所选活动组的联合投票页。
+            此设置与{resultsOnly ? <Link href="/admin/homepage" className="text-primary underline underline-offset-2">首页设置</Link> : <Link href="/admin/navigation" className="text-primary underline underline-offset-2">导航管理</Link>}共用同一份配置。首页“我的投票”也使用此入口。
           </p>
           {resultsAvailable && resultsHref ? (
             <Link
@@ -93,7 +94,7 @@ export function SiteNavigationForm({
             </Link>
           ) : null}
         </div>
-        <div className="space-y-2">
+        {!resultsOnly && <div className="space-y-2">
           <Label htmlFor="nomination-contest-id">“前往提名”前往的活动</Label>
           <Select
             name="nominationContestId"
@@ -128,13 +129,13 @@ export function SiteNavigationForm({
               查看提名页面
             </Link>
           ) : null}
-        </div>
+        </div>}
         <FormSubmitButton
           className="w-full sm:w-auto"
           loadingText="保存中..."
-          disabled={!resultsAvailable || (nominationContestId !== "none" && !contestAvailable)}
+          disabled={!resultsAvailable || (!resultsOnly && nominationContestId !== "none" && !contestAvailable)}
         >
-          保存投票与提名入口
+          {resultsOnly ? "保存赛程入口" : "保存投票与提名入口"}
         </FormSubmitButton>
       </FormStatusFieldset>
     </TransitionActionForm>

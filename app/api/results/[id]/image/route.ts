@@ -126,6 +126,8 @@ async function updateImage(request: Request, { params }: RouteContext) {
   revalidatePath("/admin/results/" + id);
   revalidatePath("/hall-of-fame");
   revalidatePath("/admin/hall-of-fame");
+  revalidatePath("/history");
+  revalidatePath("/admin/history");
   revalidatePath("/characters/[id]", "page");
   revalidatePath("/results/" + id);
   return NextResponse.json({ ok: true, url: newPath ? resultImageHref(id, nextRevision) : null });

@@ -1,6 +1,7 @@
 import type { CompetitionResult, ResultPlacement } from "@/lib/types";
 import type { ResultDisplayGroup } from "@/lib/result-display-groups";
 import { sitePageHref } from "@/lib/site-pages";
+import { formatContestOrdinal } from "@/lib/contest-rank-styles";
 
 export type ResultDetail = Pick<CompetitionResult,
   "id" | "title" | "event_date" | "tournament_id" | "status" | "published_at" | "revision" | "rule_version"
@@ -22,7 +23,7 @@ export type AdminResultDetail = ResultDetail & {
 };
 
 export function formatResultRank(from: number, to: number) {
-  return from === to ? String(from) : String(from) + "-" + to;
+  return from === to ? formatContestOrdinal(from) : `${formatContestOrdinal(from)} – ${formatContestOrdinal(to)}`;
 }
 
 export function resultDestinationHref(pageSlug: string | null | undefined, groupId: string | null) {

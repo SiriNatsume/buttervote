@@ -23,6 +23,7 @@ export default async function NewSitePagePage() {
           description: "",
           slug: "",
           contentMarkdown: "",
+          contentWidth: "regular",
           visibility: "admin_only",
         }}
       />

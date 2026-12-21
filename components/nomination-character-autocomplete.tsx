@@ -44,13 +44,14 @@ export function CatalogCharacterDetails({ item }: { item: CatalogItem }) {
 
 const SEARCH_DELAY_MS = 1000;
 
-export function NominationCharacterAutocomplete({ text, disabled, onTextChange, onSelect, onExternal, withSources = false }: {
+export function NominationCharacterAutocomplete({ text, disabled, onTextChange, onSelect, onExternal, withSources = false, label = "选择角色" }: {
   text: string;
   disabled?: boolean;
   onTextChange: (text: string) => void;
   onSelect: (item: Existing) => void;
   onExternal?: (query: string) => void;
   withSources?: boolean;
+  label?: string;
 }) {
   const id = useId();
   const [open, setOpen] = useState(false);
@@ -131,7 +132,7 @@ export function NominationCharacterAutocomplete({ text, disabled, onTextChange, 
 
   return (
     <div className="relative space-y-2">
-      <Label htmlFor={id}>选择角色</Label>
+      <Label htmlFor={id}>{label}</Label>
       <Input id={id} role="combobox" aria-autocomplete="list" aria-expanded={expanded}
         aria-controls={`${id}-options`} aria-activedescendant={expanded && index >= 0 ? `${id}-${activeKey}` : undefined}
         autoComplete="off" placeholder="输入中文名、原文名或译名" maxLength={100} value={text} disabled={disabled}

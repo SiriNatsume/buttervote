@@ -52,6 +52,7 @@ test("a full historical bracket resolves forward references and renders the same
   assert.match(html, /冠军/);
   assert.match(html, /季军赛/);
   assert.match(html, /data-bracket-round="round_of_16"/);
+  assert.match(html, /var\(--bracket-match-column-width, 232px\)/);
   assert.equal((html.match(/aria-label="final"/g) ?? []).length, 2);
   assert.match(html, new RegExp("/characters/" + ids[0]));
   assert.doesNotMatch(html, /历史赛果暂不可用|\/contests\//);
@@ -119,6 +120,7 @@ test("table layouts preserve tied ranks, row order, selected columns and histori
   ] };
   const swiss = { columns: ["character", "rank", "record", "pts", "sdo", "sao"], participants: [
     { character: ids[0], rank: 1, wins: 3, losses: 0, pts: 3, sdo: 5.5, sao: 6 },
+    { character: ids[1], rank: 2, wins: 0, losses: 3, pts: 0, sdo: 1.23456 },
   ] };
   const source = fence("match-table", table) + "\n\n" + fence("swiss-table", swiss);
   const html = renderToStaticMarkup(createElement(MarkdownRenderer, { source, competitionCharacters: characters }));
@@ -126,7 +128,12 @@ test("table layouts preserve tied ranks, row order, selected columns and histori
   assert.equal((html.match(/1–2/g) ?? []).length, 2);
   assert.ok(html.indexOf("历史参赛名") < html.indexOf("角色1"));
   assert.match(html, /3–0/);
-  assert.match(html, /5\.5/);
+  assert.match(html, />3\.000<\/td>/);
+  assert.match(html, />5\.500<\/td>/);
+  assert.match(html, />6\.000<\/td>/);
+  assert.match(html, />0\.000<\/td>/);
+  assert.match(html, />1\.235<\/td>/);
+  assert.match(html, />—<\/td>/);
   assert.match(html, /SDO/);
   assert.doesNotMatch(html, />作品<|>结果<|历史赛果暂不可用/);
   // A code example in Markdown remains literal and must not load character data.

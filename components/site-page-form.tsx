@@ -18,8 +18,8 @@ import {
   updateSitePageAction,
 } from "@/lib/actions/site-page-actions";
 import { defaultPageAssetVisibilityForPage } from "@/lib/page-assets";
-import { pageVisibilityLabel } from "@/lib/site-pages";
-import type { PageVisibility } from "@/lib/types";
+import { pageContentWidthLabel, pageContentWidths, pageVisibilityLabel } from "@/lib/site-pages";
+import type { PageContentWidth, PageVisibility } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 export type SitePageFormValue = {
@@ -28,6 +28,7 @@ export type SitePageFormValue = {
   description: string;
   slug: string;
   contentMarkdown: string;
+  contentWidth: PageContentWidth;
   visibility: PageVisibility;
   updatedAt?: string;
 };
@@ -38,6 +39,7 @@ function snapshot(value: SitePageFormValue) {
     description: value.description,
     slug: value.slug,
     contentMarkdown: value.contentMarkdown,
+    contentWidth: value.contentWidth,
     visibility: value.visibility,
   });
 }
@@ -51,6 +53,7 @@ export function SitePageForm({ initialValue }: { initialValue: SitePageFormValue
   const [pending, startTransition] = useTransition();
   const [uploading, setUploading] = useState(false);
   const dirty = useMemo(() => snapshot(value) !== savedSnapshot, [savedSnapshot, value]);
+  const wide = value.contentWidth === "wide";
 
   useEffect(() => {
     if (!dirty) return;
@@ -108,6 +111,7 @@ export function SitePageForm({ initialValue }: { initialValue: SitePageFormValue
         description: value.description,
         slug: value.slug,
         contentMarkdown: value.contentMarkdown,
+        contentWidth: value.contentWidth,
         visibility: value.visibility,
         expectedUpdatedAt: value.updatedAt,
       };
@@ -194,6 +198,15 @@ export function SitePageForm({ initialValue }: { initialValue: SitePageFormValue
               <option value="public">所有人可见</option>
             </select>
           </div>
+          <div className="space-y-2">
+            <Label htmlFor="page-content-width">展示宽度</Label>
+            <select id="page-content-width" value={value.contentWidth}
+              className="flex h-10 w-full rounded-xl border border-input bg-[#FFFCF4]/80 px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              onChange={event => update("contentWidth", event.target.value as PageContentWidth)}>
+              {pageContentWidths.map(width => <option key={width} value={width}>{pageContentWidthLabel[width]}</option>)}
+            </select>
+            <p className="text-xs text-muted-foreground">宽版适合对阵图及较宽的表格。</p>
+          </div>
           <Badge variant={value.visibility === "public" ? "default" : "outline"}>
             {pageVisibilityLabel[value.visibility]}
           </Badge>
@@ -208,7 +221,7 @@ export function SitePageForm({ initialValue }: { initialValue: SitePageFormValue
         </div>
       </div>
 
-      <div className="flex gap-2 lg:hidden">
+      <div className={cn("flex gap-2", !wide && "lg:hidden")}>
         <Button
           type="button"
           variant={mode === "edit" ? "default" : "outline"}
@@ -227,8 +240,8 @@ export function SitePageForm({ initialValue }: { initialValue: SitePageFormValue
         </Button>
       </div>
 
-      <div className="grid min-w-0 gap-5 lg:grid-cols-2">
-        <div className={cn(mode !== "edit" && "hidden", "min-w-0 lg:block")}>
+      <div className={cn("grid min-w-0 gap-5", !wide && "lg:grid-cols-2")}>
+        <div className={cn(mode !== "edit" && "hidden", "min-w-0", !wide && "lg:block")}>
           <MarkdownEditor
             value={value.contentMarkdown}
             onChange={(next) => update("contentMarkdown", next)}
@@ -239,7 +252,8 @@ export function SitePageForm({ initialValue }: { initialValue: SitePageFormValue
         <div
           className={cn(
             mode !== "preview" && "hidden",
-            "min-h-[620px] min-w-0 rounded-2xl border border-[#EED8AA]/70 bg-white/70 p-5 lg:block lg:p-8",
+            "min-h-[620px] min-w-0 rounded-2xl border border-[#EED8AA]/70 bg-white/70 p-5 lg:p-8",
+            wide ? "markdown-page-wide" : "lg:block",
           )}
         >
           {value.contentMarkdown ? (

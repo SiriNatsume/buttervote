@@ -2,9 +2,100 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Fixed poster geometry keeps the compact face intact while the card expands. */
+.hall-carousel-viewport {
+  --hall-card-width: min(78vw, 310px);
+  --hall-active-width: min(calc(100vw - 3rem), 42rem);
+  --hall-card-gap: 0.75rem;
+  --hall-motion-duration: 380ms;
+  --hall-motion-easing: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --hall-caption-height: 84px;
+  --hall-compact-poster-width: calc(var(--hall-card-width) - 26px);
+  mask-image: linear-gradient(to right, transparent, black 2%, black 98%, transparent);
+}
+
+.hall-carousel-track {
+  gap: var(--hall-card-gap);
+  transform: translateX(calc((100% - var(--hall-active-width)) / 2 - var(--hall-active-index) * (var(--hall-card-width) + var(--hall-card-gap))));
+  transition: transform var(--hall-motion-duration) var(--hall-motion-easing);
+}
+
+.hall-carousel-card {
+  width: var(--hall-card-width);
+  transform: scale(0.9);
+  opacity: 0.6;
+  transition: width var(--hall-motion-duration) var(--hall-motion-easing), transform var(--hall-motion-duration) var(--hall-motion-easing), opacity 220ms ease;
+}
+
+.hall-carousel-card:hover { opacity: 0.8; }
+.hall-carousel-card[data-active="true"] { width: var(--hall-active-width); transform: scale(1); opacity: 1; }
+.hall-carousel-card[data-active="true"] .hall-carousel-surface { box-shadow: 0 4px 12px rgb(92 50 30 / 0.1); }
+
+.hall-carousel-poster-column {
+  width: var(--hall-compact-poster-width);
+  transition: width var(--hall-motion-duration) var(--hall-motion-easing), transform var(--hall-motion-duration) var(--hall-motion-easing);
+}
+
+.hall-carousel-caption {
+  height: var(--hall-caption-height);
+  transition: height var(--hall-motion-duration) var(--hall-motion-easing), opacity 180ms ease;
+}
+
+.hall-carousel-card[data-active="true"] .hall-carousel-caption { height: 0; opacity: 0; }
+.hall-carousel-card[data-active="true"] .hall-carousel-poster-column { transform: translateX(calc((var(--hall-active-width) - var(--hall-card-width)) / 2)); }
+
+.hall-carousel-details {
+  display: grid;
+  grid-template-rows: 0fr;
+  width: calc(var(--hall-active-width) - 26px);
+  opacity: 0;
+  visibility: hidden;
+  transition: grid-template-rows var(--hall-motion-duration) var(--hall-motion-easing), opacity 150ms ease, visibility 0s 150ms;
+}
+
+.hall-carousel-details-inner { min-height: 0; min-width: 0; overflow: hidden; }
+.hall-carousel-details-scroll { padding-top: 1rem; }
+.hall-carousel-card[data-active="true"] .hall-carousel-details {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  visibility: visible;
+  transition-delay: 0s, 110ms, 0s;
+}
+
+@media (min-width: 1024px) {
+  .hall-carousel-viewport {
+    --hall-active-width: min(68vw, 62rem);
+    --hall-card-gap: 1rem;
+    --hall-card-height: calc(var(--hall-compact-poster-width) * 4 / 3 + var(--hall-caption-height) + 26px);
+    --hall-expanded-poster-width: calc((var(--hall-card-height) - 26px) * 3 / 4);
+  }
+  .hall-carousel-surface { height: var(--hall-card-height); }
+  .hall-carousel-card[data-active="true"] .hall-carousel-poster-column { width: var(--hall-expanded-poster-width); transform: none; }
+  .hall-carousel-details {
+    position: absolute;
+    top: 12px;
+    bottom: 12px;
+    left: calc(var(--hall-expanded-poster-width) + 32px);
+    width: calc(var(--hall-active-width) - var(--hall-expanded-poster-width) - 46px);
+    display: block;
+    transition: opacity 180ms ease, visibility 0s 180ms;
+  }
+  .hall-carousel-details-inner { height: 100%; }
+  .hall-carousel-details-scroll { height: 100%; padding-top: 0; overflow-y: auto; overscroll-behavior: contain; }
+  .hall-carousel-card[data-active="true"] .hall-carousel-details { transition-delay: 140ms, 0s; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hall-carousel-track, .hall-carousel-card, .hall-carousel-poster-column, .hall-carousel-caption, .hall-carousel-details { transition: none !important; }
+}
+
 :root {
   --site-header-height: 65px;
   --site-bottom-nav-height: 4rem;
+}
+
+body:has([data-site-bottom-nav-empty]) {
+  --site-bottom-nav-height: 0px;
 }
 
 /* Desktop overview columns scroll behind the shared translucent header.
@@ -165,6 +256,15 @@
 
 .markdown-content :where(.result-standings, .historical-competition) {
   margin-block: 1em;
+}
+
+@media (min-width: 1024px) {
+  .markdown-page-wide .historical-competition [data-bracket-share-grid] {
+    --bracket-match-column-width: minmax(0, 1fr);
+    --bracket-header-inset: calc((100% - 84px) / 8);
+    width: 100%;
+    max-width: 100%;
+  }
 }
 
 .markdown-content h1:where(:not(.historical-competition *)),

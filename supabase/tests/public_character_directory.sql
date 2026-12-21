@@ -83,6 +83,37 @@ begin
   if directory_page->>'page' <> '2' or ordered_ids is distinct from expected_ids[21:24] then
     raise exception 'Out-of-range directory pages must return the last available page';
   end if;
+
+  directory_page := public.search_characters('  ' || upper(fixture) || '  ');
+  if directory_page->>'totalCount' <> '27' or directory_page->>'totalPages' <> '2'
+    or jsonb_array_length(directory_page->'items') <> 20
+    or exists (select 1 from jsonb_array_elements(directory_page->'items') item
+      where item ?| array['metadata', 'description', 'voice_actors', 'search_text']) then
+    raise exception 'Unified search must match names or works without duplicating profiles or exposing private fields';
+  end if;
+  select array_agg((item->>'id')::uuid order by position) into ordered_ids
+  from jsonb_array_elements(public.search_characters(long_list_work)->'items') with ordinality as result(item, position);
+  if ordered_ids is distinct from expected_ids[1:20] then
+    raise exception 'Unified search must preserve ID ordering';
+  end if;
+  directory_page := public.search_characters(long_list_work, 5000);
+  select array_agg((item->>'id')::uuid order by position) into ordered_ids
+  from jsonb_array_elements(directory_page->'items') with ordinality as result(item, position);
+  if directory_page->>'page' <> '2' or directory_page->>'totalCount' <> '24'
+    or ordered_ids is distinct from expected_ids[21:24] then
+    raise exception 'Unified search must paginate all matches and clamp the requested page';
+  end if;
+  if public.search_characters(shared_work)->>'totalCount' <> '2'
+    or public.search_characters('别名 ' || fixture)->'items'->0->>'id' is distinct from first_id::text
+    or public.search_characters(upper(fixture || ' Original'))->'items'->0->>'id' is distinct from first_id::text
+    or public.search_characters(literal_work)->'items'->0->>'id' is distinct from first_id::text
+    or public.search_characters(' Shared work|' || fixture)->>'totalCount' <> '0'
+    or public.search_characters('|' || '别名 ' || fixture)->>'totalCount' <> '0'
+    or public.search_characters(repeat('x', 101))->>'totalCount' <> '0'
+    or public.search_characters('', -1)->>'page' <> '1'
+    or (public.search_characters('')->>'totalCount')::integer < 27 then
+    raise exception 'Unified search must match individual names and works, escape wildcards and validate search text';
+  end if;
   execute 'reset role';
 
   execute 'set local role service_role';
@@ -97,7 +128,9 @@ begin
 
   execute 'set local role anon';
   if (select id from public.search_character_directory('', fixture || ' New work')) is distinct from first_id
-    or exists (select 1 from public.search_character_directory('', literal_work)) then
+    or exists (select 1 from public.search_character_directory('', literal_work))
+    or public.search_characters(fixture || ' New work')->'items'->0->>'id' is distinct from first_id::text
+    or public.search_characters(literal_work)->>'totalCount' <> '0' then
     raise exception 'Work edits must be reflected in the public search';
   end if;
   execute 'reset role';

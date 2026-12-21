@@ -2,13 +2,11 @@
 
 import {
   type CSSProperties,
-  type UIEvent,
-  type WheelEvent,
-  useCallback,
   useEffect,
   useRef,
   useState,
 } from "react";
+import Link from "next/link";
 import {
   ChevronLeft,
   ChevronRight,
@@ -22,18 +20,78 @@ import {
 } from "@/components/ui/dialog";
 import { actionStyles } from "@/lib/action-styles";
 import { CharacterName } from "@/components/character-name";
-import { HallOfFameJourneyLink } from "@/components/hall-of-fame-journey-link";
+import type { HallOfFameJourneyRow } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 export type HallOfFameGalleryItem = {
   id: string;
+  resultId: string;
+  resultRevision: number;
   journeyHref: string | null;
   characterId: string;
   eventTitle: string;
   winnerName: string;
+  nameOriginal: string | null;
   workName: string;
+  workNames: string[];
+  championCommentary: string;
+  historicalJourney: HallOfFameJourneyRow[];
+  isSystemTournament: boolean;
   posterUrl: string;
   thumbnailUrl: string;
 };
+
+function ActiveChampionDetails({ item, active }: { item: HallOfFameGalleryItem; active: boolean }) {
+  const [journey, setJourney] = useState<{ items: HallOfFameJourneyRow[]; error?: string }>();
+  useEffect(() => {
+    if (!active || !item.isSystemTournament) return;
+    const controller = new AbortController();
+    async function load() {
+      try {
+        const response = await fetch(`/api/hall-of-fame/${item.id}/journey`, { signal: controller.signal });
+        if (!response.ok) throw new Error("无法读取夺冠历程");
+        const data = await response.json() as { items: HallOfFameJourneyRow[] };
+        if (!controller.signal.aborted) setJourney(data);
+      } catch {
+        if (!controller.signal.aborted) setJourney({ items: [], error: "夺冠历程暂时无法读取。" });
+      }
+    }
+    void load();
+    return () => controller.abort();
+  }, [active, item.id, item.isSystemTournament]);
+
+  const rows = item.isSystemTournament ? journey?.items : item.historicalJourney;
+  const works = item.workName || item.workNames.join("、");
+  return (
+    <div data-hall-scroll className="hall-carousel-details-scroll min-w-0 space-y-4 px-1 pb-1 text-left">
+      <header className="min-w-0 space-y-1.5">
+        <h2 className="break-words text-base font-medium text-[#8D673F] sm:text-lg">{item.eventTitle}</h2>
+        <CharacterName name={item.winnerName} characterId={item.characterId} className="block break-words text-2xl font-semibold leading-tight text-[#5C321E] no-underline hover:underline sm:text-3xl" />
+        {item.nameOriginal && item.nameOriginal !== item.winnerName && <p className="break-words text-sm text-muted-foreground">{item.nameOriginal}</p>}
+        {works && <p className="break-words text-sm text-muted-foreground">{works}</p>}
+      </header>
+      {item.championCommentary && <p aria-label="夺冠评述" className="whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground">{item.championCommentary}</p>}
+      <section className="min-w-0 space-y-2 border-t pt-3" aria-label="夺冠历程">
+        <h3 className="font-semibold text-[#5C321E]">夺冠历程</h3>
+        {!rows ? <p role="status" className="text-xs text-muted-foreground">正在读取比赛成绩…</p>
+          : journey?.error ? <p role="status" className="text-xs text-muted-foreground">{journey.error}</p>
+          : rows.length === 0 ? <p className="text-xs text-muted-foreground">暂无比赛记录。</p>
+          : <ul className="divide-y text-sm">
+            {rows.map((row, index) => (
+              <li key={index} className="flex min-w-0 items-center gap-2 py-1.5">
+                <span className="flex min-w-0 flex-1 items-center gap-1.5">
+                  <span className={cn("min-w-0 truncate text-muted-foreground", row.opponent && "max-w-[45%]")} title={row.stage}>{row.stage}</span>
+                  {row.opponent && <span className="min-w-0 flex-1 truncate font-medium" title={row.opponent}>vs <CharacterName name={row.opponent} characterId={row.opponentCharacterId} /></span>}
+                </span>
+                <span className="max-w-[55%] shrink-0 truncate text-right font-semibold tabular-nums" title={row.score}>{row.score}</span>
+              </li>
+            ))}
+          </ul>}
+        {item.journeyHref && <Link href={item.journeyHref} prefetch={false} className="block pt-1 text-right text-sm font-medium text-primary underline-offset-4 hover:underline">查看完整赛事</Link>}
+      </section>
+    </div>
+  );
+}
 
 export function HallOfFameGallery({
   items,
@@ -44,30 +102,18 @@ export function HallOfFameGallery({
 }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const selected = items.find(item => item.id === selectedId);
-  const [currentIndex, setActiveIndex] = useState(0);
-  const activeIndex = Math.min(currentIndex, Math.max(0, items.length - 1));
+  const [selection, setSelection] = useState<{ current: number; previous: number | null }>({ current: 0, previous: null });
+  const activeIndex = Math.min(selection.current, Math.max(0, items.length - 1));
   const [loadedOriginalUrls, setLoadedOriginalUrls] = useState<Set<string>>(
     () => new Set(),
   );
-  const trackRef = useRef<HTMLDivElement>(null);
-  const wheelLockedRef = useRef(false);
-  const journeyHintSeenRef = useRef(false);
-
-  const claimJourneyHint = useCallback(() => {
-    if (journeyHintSeenRef.current) return false;
-    journeyHintSeenRef.current = true;
-    return true;
-  }, []);
-
-  useEffect(() => () => {
-    // Re-arm on leaving, including when the router hides and restores the page.
-    journeyHintSeenRef.current = false;
-  }, []);
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const wheelLockedUntil = useRef(0);
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
 
   const activeItem = items[activeIndex];
   const previousItem = items[activeIndex - 1];
   const nextItem = items[activeIndex + 1];
-  const hasJourneyLinks = items.some((item) => Boolean(item.journeyHref));
   useEffect(() => {
     if (!activeItem || activeItem.posterUrl === activeItem.thumbnailUrl || loadedOriginalUrls.has(activeItem.posterUrl)) return;
 
@@ -91,56 +137,30 @@ export function HallOfFameGallery({
   }, [activeItem, loadedOriginalUrls]);
 
   function centerCard(index: number) {
-    const track = trackRef.current;
-    const target = track?.querySelector<HTMLElement>(
-      `[data-gallery-index="${index}"]`,
-    );
-    if (!track || !target) return;
-
-    setActiveIndex(index);
-    track.scrollTo({
-      left: target.offsetLeft + target.offsetWidth / 2 - track.clientWidth / 2,
-      behavior: "smooth",
-    });
+    const next = Math.max(0, Math.min(items.length - 1, index));
+    setSelection(current => next === current.current ? current : { current: next, previous: current.current });
   }
 
-  function handleWheel(event: WheelEvent<HTMLDivElement>) {
-    const track = event.currentTarget;
-    if (track.scrollWidth <= track.clientWidth) return;
-
-    const delta =
-      Math.abs(event.deltaY) >= Math.abs(event.deltaX)
-        ? event.deltaY
-        : event.deltaX;
-    const direction = delta < 0 ? -1 : 1;
-    const nextIndex = Math.max(0, Math.min(items.length - 1, activeIndex + direction));
-    if (nextIndex === activeIndex) return;
-
-    event.preventDefault();
-    if (wheelLockedRef.current) return;
-
-    wheelLockedRef.current = true;
-    centerCard(nextIndex);
-    window.setTimeout(() => {
-      wheelLockedRef.current = false;
-    }, 420);
-  }
-
-  function handleScroll(event: UIEvent<HTMLDivElement>) {
-    const track = event.currentTarget;
-    const center = track.scrollLeft + track.clientWidth / 2;
-    let nearestIndex = activeIndex;
-    let nearestDistance = Number.POSITIVE_INFINITY;
-
-    track.querySelectorAll<HTMLElement>("[data-gallery-index]").forEach((card) => {
-      const distance = Math.abs(card.offsetLeft + card.offsetWidth / 2 - center);
-      if (distance < nearestDistance) {
-        nearestDistance = distance;
-        nearestIndex = Number(card.dataset.galleryIndex ?? 0);
-      }
-    });
-    if (nearestIndex !== activeIndex) setActiveIndex(nearestIndex);
-  }
+  useEffect(() => {
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+    function handleWheel(event: WheelEvent) {
+      if (event.ctrlKey) return;
+      const vertical = Math.abs(event.deltaY) >= Math.abs(event.deltaX);
+      const scrollable = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-hall-scroll]") : null;
+      if (vertical && scrollable && scrollable.scrollHeight > scrollable.clientHeight) return;
+      const delta = vertical ? event.deltaY : event.deltaX;
+      if (!delta) return;
+      const nextIndex = Math.max(0, Math.min(items.length - 1, activeIndex + (delta < 0 ? -1 : 1)));
+      if (nextIndex === activeIndex) return;
+      event.preventDefault();
+      if (Date.now() < wheelLockedUntil.current) return;
+      wheelLockedUntil.current = Date.now() + 480;
+      setSelection(current => ({ current: nextIndex, previous: current.current }));
+    }
+    viewport.addEventListener("wheel", handleWheel, { passive: false });
+    return () => viewport.removeEventListener("wheel", handleWheel);
+  }, [activeIndex, items.length]);
 
   function handlePosterClick(item: HallOfFameGalleryItem, index: number) {
     if (index !== activeIndex) {
@@ -196,43 +216,48 @@ export function HallOfFameGallery({
             </button>
           ) : null}
           <div
-            id="hall-of-fame-track"
-            ref={trackRef}
-            onWheel={handleWheel}
-            onScroll={handleScroll}
-            className={`flex snap-x snap-mandatory gap-2 overflow-x-auto scroll-smooth pb-7 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:gap-4 ${hasJourneyLinks ? "pt-[88px]" : "pt-3"}`}
-            style={{
-              "--hall-card-width": "min(78vw, 310px)",
-              paddingInline: "calc((100% - var(--hall-card-width)) / 2)",
-              maskImage:
-                "linear-gradient(to right, transparent 0, black 4%, black 96%, transparent 100%)",
-              WebkitMaskImage:
-                "linear-gradient(to right, transparent 0, black 4%, black 96%, transparent 100%)",
-            } as CSSProperties}
+            ref={viewportRef}
+            tabIndex={0}
+            role="region"
+            aria-label="冠军殿堂轮播"
+            onKeyDown={event => {
+              if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+                event.preventDefault();
+                centerCard(activeIndex + (event.key === "ArrowRight" ? 1 : -1));
+              }
+            }}
+            onTouchStart={event => {
+              const touch = event.touches[0];
+              touchStart.current = event.touches.length === 1 ? { x: touch.clientX, y: touch.clientY } : null;
+            }}
+            onTouchEnd={event => {
+              const start = touchStart.current;
+              touchStart.current = null;
+              const touch = event.changedTouches[0];
+              if (!start || !touch) return;
+              const dx = touch.clientX - start.x;
+              const dy = touch.clientY - start.y;
+              if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) centerCard(activeIndex + (dx < 0 ? 1 : -1));
+            }}
+            onTouchCancel={() => { touchStart.current = null; }}
+            className="hall-carousel-viewport overflow-clip py-3 touch-pan-y focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
+            <div id="hall-of-fame-track" className="hall-carousel-track flex w-full items-center"
+              style={{ "--hall-active-index": activeIndex } as CSSProperties}>
             {items.map((item, index) => (
               <div
                 key={item.id}
                 data-gallery-index={index}
-                className={`relative w-[var(--hall-card-width)] shrink-0 snap-center transition-[transform,opacity] duration-300 ${
-                  index === activeIndex
-                    ? "scale-100 opacity-100"
-                    : "scale-90 opacity-60 hover:opacity-80"
-                }`}
+                data-active={index === activeIndex}
+                className="hall-carousel-card relative shrink-0"
               >
-                {item.journeyHref ? (
-                  <HallOfFameJourneyLink
-                    href={item.journeyHref}
-                    winnerName={item.winnerName}
-                    active={index === activeIndex}
-                    claimHint={claimJourneyHint}
-                  />
-                ) : null}
-                <div className={`w-full overflow-hidden rounded-2xl border border-[#EED8AA]/70 bg-[#FFFCF4] p-3 text-left shadow-sm transition-shadow duration-300 ${index === activeIndex ? "shadow-md" : ""}`}>
+                <div className="hall-carousel-surface relative w-full overflow-hidden rounded-2xl border border-[#EED8AA]/70 bg-[#FFFCF4] p-3 text-left shadow-sm">
+                  <div className="hall-carousel-poster-column">
                   <button
                     type="button"
                     onClick={() => handlePosterClick(item, index)}
                     aria-label={`查看${item.winnerName}的冠军海报`}
+                    tabIndex={index === activeIndex ? 0 : -1}
                     className="group block aspect-[3/4] w-full overflow-hidden rounded-xl bg-[#F6E9CE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element -- The gallery uses prepared poster thumbnails and original images. */}
@@ -244,15 +269,24 @@ export function HallOfFameGallery({
                       className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.02]"
                     />
                   </button>
-                  <div className="px-1 pb-1 pt-3 text-center">
+                  <div aria-hidden={index === activeIndex} inert={index === activeIndex} className="hall-carousel-caption overflow-hidden px-1 text-center">
+                    <div className="pb-1 pt-3">
                     <div className="truncate text-xs text-muted-foreground">{item.eventTitle}</div>
-                    <CharacterName name={item.winnerName} characterId={item.characterId}
+                    <CharacterName name={item.winnerName} characterId={item.characterId} tabIndex={-1}
                       className="mt-1 block truncate text-xl font-semibold text-[#5C321E]" />
                     <div className="mt-1 truncate text-xs text-muted-foreground">{item.workName || "\u00a0"}</div>
+                    </div>
+                  </div>
+                  </div>
+                  <div className="hall-carousel-details" aria-hidden={index !== activeIndex} inert={index !== activeIndex}>
+                    <div className="hall-carousel-details-inner">
+                      {(index === activeIndex || index === selection.previous) && <ActiveChampionDetails key={`${item.resultId}:${item.resultRevision}:${item.characterId}`} item={item} active={index === activeIndex} />}
+                    </div>
                   </div>
                 </div>
               </div>
             ))}
+            </div>
           </div>
           {items.length > 1 ? (
             <button

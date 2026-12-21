@@ -8,13 +8,14 @@ import { getHallOfFamePosterUrl, hallOfFameIssues, resolveHallOfFamePoster } fro
 import { resultDestinationHref } from "@/lib/competition-results";
 import { createRequiredServiceClient } from "@/lib/supabase/service";
 import { fetchAllRows } from "@/lib/supabase-pagination";
+import { loadJourneyOpponentNames, resolveJourneyOpponents } from "@/lib/hall-of-fame-opponents";
 
 export default async function HallOfFameAdminPage() {
   await requireAdmin();
   const supabase = createRequiredServiceClient();
   const [entriesResult, optionsResult, posterOptions] = await Promise.all([
     fetchAllRows(() => supabase.from("hall_of_fame_entries")
-      .select("id,result_id,reviewed_character_id,title_override,work_name,poster_path,thumbnail_path", { count: "exact" })
+      .select("id,result_id,reviewed_character_id,title_override,work_name,champion_commentary,historical_journey,poster_path,thumbnail_path", { count: "exact" })
       .order("sort_order").order("created_at").order("id")),
     fetchAllRows(() => supabase.rpc("get_hall_of_fame_result_options", {}, { count: "exact" })
       .order("result_title").order("result_id")),
@@ -27,6 +28,7 @@ export default async function HallOfFameAdminPage() {
   }
 
   const options = optionsResult.data ?? [];
+  const opponentNames = await loadJourneyOpponentNames(entriesResult.data.map(entry => entry.historical_journey));
   const resultsById = new Map(options.map(result => [result.result_id, result]));
   const postersById = new Map((posterOptions.data ?? []).map(poster => [poster.id, poster]));
   const entries = (entriesResult.data ?? []).map(entry => {
@@ -42,6 +44,8 @@ export default async function HallOfFameAdminPage() {
       eventTitle: entry.title_override ?? result?.result_title ?? "未关联最终排名",
       winnerName: result?.winner_name ?? "冠军待确定",
       workName: entry.work_name,
+      championCommentary: entry.champion_commentary,
+      historicalJourney: resolveJourneyOpponents(entry.historical_journey, opponentNames),
       manualPosterUrl: getHallOfFamePosterUrl(posterPath),
       posterUrl: poster?.posterUrl ?? null,
       thumbnailUrl: poster?.thumbnailUrl ?? null,
@@ -52,6 +56,7 @@ export default async function HallOfFameAdminPage() {
         workName: entry.work_name,
         hasManualPoster: Boolean(posterPath),
         reviewedCharacterId: entry.reviewed_character_id,
+        hasCuratedContent: Boolean(entry.champion_commentary || (!result?.tournament_id && entry.historical_journey.length)),
       }),
     };
   });

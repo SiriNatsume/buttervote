@@ -28,6 +28,7 @@ type ContestHistoryLink = {
 };
 export type ContestHistoryItem = ContestHistoryLink & {
   candidates: { id: string; name: string; score: number; rank: number }[];
+  opponent: { name: string; score: number; characterId: string | null } | null;
   participantCount: number;
   tooltip: TournamentMatchTooltipData;
 };
@@ -84,7 +85,28 @@ export async function loadPublicCharacterContestHistory(characterId: string, req
   ]);
   if (direct.error || linked.error) throw new Error("读取角色参赛记录失败。", { cause: direct.error ?? linked.error });
 
-  const targetsByContest = byContest([...(direct.data ?? []), ...(linked.data ?? [])]);
+  return loadContestHistory(db, [...(direct.data ?? []), ...(linked.data ?? [])], requestedPage);
+}
+
+export async function loadPublicTournamentEntryContestHistory(entryId: string, tournamentId: string) {
+  const db = createPublicClient();
+  const linked = await fetchAllRows<HistoryCandidate>(() => db.from("candidates")
+    .select("id,contest_id", { count: "exact" }).eq("tournament_entry_id", entryId)
+    .eq("is_active", true).order("id"));
+  if (linked.error) throw new Error("读取本届参赛记录失败。", { cause: linked.error });
+  const history = await loadContestHistory(db, linked.data ?? [], 1, true);
+  const stages = await fetchRowsByIds(history.items.map(item => item.id), ids => createRequiredServiceClient()
+    .from("tournament_stages").select("contest_id,kind,sequence,metadata", { count: "exact" })
+    .eq("tournament_id", tournamentId).in("contest_id", ids).order("id"));
+  if (stages.error) throw new Error("读取本届比赛阶段失败。", { cause: stages.error });
+  const byContestId = new Map(stages.data.map(stage => [stage.contest_id, stage]));
+  return history.items.map(item => ({ ...item, stage: byContestId.get(item.id) }))
+    .sort((a, b) => Date.parse(b.date) - Date.parse(a.date)
+      || (b.stage?.sequence ?? 0) - (a.stage?.sequence ?? 0) || a.id.localeCompare(b.id));
+}
+
+async function loadContestHistory(db: ReturnType<typeof createPublicClient>, targets: HistoryCandidate[], requestedPage: number, allSettled = false) {
+  const targetsByContest = byContest(targets);
   const contestIds = [...targetsByContest.keys()];
   const [{ data: contests, error: contestError }, visibility] = await Promise.all([
     fetchRowsByIds<HistoryContest>(contestIds, ids => db.from("contests")
@@ -97,13 +119,15 @@ export async function loadPublicCharacterContestHistory(characterId: string, req
   const chronological = contests.sort((a, b) =>
     Date.parse(contestDate(b)) - Date.parse(contestDate(a)) || a.id.localeCompare(b.id),
   );
-  const publicResults = chronological.filter(contest => visibility.get(contest.id)?.fullResultsVisible);
+  const publicResults = chronological.filter(contest => visibility.get(contest.id)?.fullResultsVisible
+    && (!allSettled || contest.status === "closed" || contest.status === "published"));
   const totalCount = publicResults.length;
-  const totalPages = Math.max(1, Math.ceil(totalCount / CONTESTS_PER_PAGE));
+  const pageSize = allSettled ? Math.max(1, totalCount) : CONTESTS_PER_PAGE;
+  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
   const page = Math.max(1, Math.min(requestedPage, totalPages));
-  const start = (page - 1) * CONTESTS_PER_PAGE;
-  const fullContests = publicResults.slice(start, start + CONTESTS_PER_PAGE);
-  const callingContests = page === 1 ? chronological.filter(contest => {
+  const start = (page - 1) * pageSize;
+  const fullContests = publicResults.slice(start, start + pageSize);
+  const callingContests = !allSettled && page === 1 ? chronological.filter(contest => {
     const status = visibility.get(contest.id);
     return status?.resultPageVisible && status.callingProgressVisible;
   }) : [];
@@ -164,6 +188,7 @@ export async function loadPublicCharacterContestHistory(characterId: string, req
     if (targetScores.length === 0) return [];
 
     const isDuel = visibleScores.length === 2;
+    const opponent = isDuel && targetScores.length === 1 ? visibleScores.find(result => !targetIds.has(result.candidateId)) : null;
     const settled = contest.status === "closed" || contest.status === "published";
     const breakdownVisible = settled && showWeightedLoveScore;
     const matches = matchResult.data?.filter(match => match.contest_id === contest.id);
@@ -206,6 +231,7 @@ export async function loadPublicCharacterContestHistory(characterId: string, req
       ...base,
       tooltip,
       participantCount: visibleScores.length,
+      opponent: opponent ? { name: opponent.name, score: opponent.score, characterId: characterLinks.get(opponent.candidateId)?.characterId ?? null } : null,
       candidates: targetScores.map(result => ({
         id: result.candidateId, name: result.name, score: result.score, rank: result.rank,
       })),

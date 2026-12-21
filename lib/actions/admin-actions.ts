@@ -15,7 +15,7 @@ import { getDescriptionLimitError } from "@/lib/description-limit";
 import { discardUnusedAdmissionAvatar, prepareAdmissionAvatar, submitAdmission } from "@/lib/nomination-admission";
 import { createServerDataClient } from "@/lib/supabase/server-data";
 import { createRequiredServiceClient } from "@/lib/supabase/service";
-import { siteNavigationFormSchema } from "@/lib/validation/site-navigation";
+import { navigationLayoutSchema, siteNavigationFormSchema, siteNavigationSettingsSchema } from "@/lib/validation/site-navigation";
 import { getSiteNavigationSettings } from "@/lib/site-navigation";
 import { updateNavigationTargets } from "@/lib/page-navigation";
 import { nominationCharacterFields, parseNominationCharacter, readNominationCharacter } from "@/lib/validation/nomination-character";
@@ -953,6 +953,7 @@ export async function rebindTournamentEntry(formData: FormData) {
   revalidatePath(`/admin/tournaments/${event}/entries`);
   revalidatePath("/hall-of-fame");
   revalidatePath("/admin/hall-of-fame");
+  revalidatePath("/history");
   return actionSuccess("参赛记录已更新。");
 }
 
@@ -1925,7 +1926,7 @@ export async function updateSiteNavigationAction(formData: FormData) {
   const parsed = siteNavigationFormSchema.safeParse({
     resultsGroupId: formData.get("resultsGroupId"),
     resultsContestId: formData.get("resultsContestId") ?? "none",
-    nominationContestId: formData.get("nominationContestId") ?? "none",
+    nominationContestId: formData.get("nominationContestId") ?? undefined,
   });
 
   if (!parsed.success) {
@@ -1933,13 +1934,15 @@ export async function updateSiteNavigationAction(formData: FormData) {
   }
 
   const supabase = await createServerDataClient();
-  const value: SiteNavigationValue = updateNavigationTargets(await getSiteNavigationSettings(), {
+  const existing = await supabase.from("site_settings").select("value,updated_at").eq("key", "site_navigation").maybeSingle();
+  if (existing.error) return actionFailure(existing.error.message);
+  const previous = siteNavigationSettingsSchema.safeParse(existing.data?.value);
+  const value: SiteNavigationValue = updateNavigationTargets(previous.success ? previous.data : await getSiteNavigationSettings(), {
     resultsGroupId:
       parsed.data.resultsGroupId === "none" ? null : parsed.data.resultsGroupId,
     resultsContestId:
       parsed.data.resultsContestId === "none" ? null : parsed.data.resultsContestId,
-    nominationContestId:
-      parsed.data.nominationContestId === "none" ? null : parsed.data.nominationContestId,
+    nominationContestId: parsed.data.nominationContestId === "none" ? null : parsed.data.nominationContestId,
   });
 
   if (value.resultsGroupId) {
@@ -1971,7 +1974,7 @@ export async function updateSiteNavigationAction(formData: FormData) {
     if (contest.group_id) return actionFailure("组内活动请选所属活动组作为赛程入口。");
   }
 
-  if (value.nominationContestId) {
+  if (parsed.data.nominationContestId !== undefined && value.nominationContestId) {
     const { data: contest, error } = await supabase
       .from("contests")
       .select("id")
@@ -1984,19 +1987,41 @@ export async function updateSiteNavigationAction(formData: FormData) {
     if (!contest) return actionFailure("提名活动不存在或不可用，请重新选择。");
   }
 
-  const { error } = await supabase.from("site_settings").upsert({
-    key: "site_navigation",
-    value,
-  });
-
-  if (error) {
-    return actionFailure(error.message);
-  }
+  const saved = existing.data
+    ? await supabase.from("site_settings").update({ value }).eq("key", "site_navigation")
+      .eq("updated_at", existing.data.updated_at).select("key").maybeSingle()
+    : await supabase.from("site_settings").insert({ key: "site_navigation", value }).select("key").maybeSingle();
+  if (saved.error) return actionFailure(saved.error.message);
+  if (!saved.data) return actionFailure("入口设置已更新，请刷新后重试。");
 
   invalidatePublicSiteSettings();
   revalidatePath("/", "layout");
   revalidatePath("/admin/homepage");
-  return actionSuccess("投票与提名入口已保存");
+  revalidatePath("/admin/navigation");
+  return actionSuccess(parsed.data.nominationContestId === undefined ? "赛程入口已保存" : "投票与提名入口已保存");
+}
+
+export async function updateNavigationLayoutAction(formData: FormData) {
+  const adminResult = await getActionAdmin();
+  if (!adminResult.ok) return actionFailure(adminResult.error);
+  let raw: unknown;
+  try { raw = JSON.parse(String(formData.get("layout") ?? "")); }
+  catch { return actionFailure("导航配置无效。"); }
+  const parsed = navigationLayoutSchema.safeParse(raw);
+  if (!parsed.success) return actionFailure(parsed.error.issues[0]?.message ?? "导航配置无效。");
+
+  const supabase = await createServerDataClient();
+  const revision = formData.get("revision");
+  const saved = typeof revision === "string" && revision
+    ? await supabase.from("site_settings").update({ value: parsed.data }).eq("key", "site_navigation_layout")
+      .eq("updated_at", revision).select("key").maybeSingle()
+    : await supabase.from("site_settings").insert({ key: "site_navigation_layout", value: parsed.data }).select("key").maybeSingle();
+  if (saved.error) return actionFailure(saved.error.message);
+  if (!saved.data) return actionFailure("导航配置已更新，请刷新后重试。");
+  invalidatePublicSiteSettings();
+  revalidatePath("/", "layout");
+  revalidatePath("/admin/navigation");
+  return actionSuccess("导航设置已保存");
 }
 
 export async function updateHomepageHeroImageAction(imageMeta: unknown) {

@@ -126,5 +126,6 @@ export async function updateCharacterProfile(form: FormData) {
   revalidatePath(`/characters/${character.id}`);
   revalidatePath("/hall-of-fame");
   revalidatePath("/admin/hall-of-fame");
+  revalidatePath("/history");
   return { ok: true, message: "角色资料已保存。" };
 }
