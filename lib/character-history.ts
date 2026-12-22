@@ -1,3 +1,4 @@
+import { candidateDisplayName } from "@/lib/character-names";
 import "server-only";
 
 import { tallyResultsFromAggregates } from "@/lib/aggregate-tallies";
@@ -203,7 +204,7 @@ async function loadContestHistory(db: ReturnType<typeof createPublicClient>, tar
       ? contestCandidates.map(candidate => visibleScores.find(result => result.candidateId === candidate.id)!)
       : visibleScores.slice(0, 16);
     const participants = displayedScores.map((result): TournamentMatchTooltipParticipant => ({
-      name: result.name,
+      name: candidateDisplayName(result.name, characterLinks.get(result.candidateId)),
       characterId: characterLinks.get(result.candidateId)?.characterId ?? null,
       imageUrl: getPublicImageUrl(result.imagePath),
       score: result.score,
@@ -231,9 +232,9 @@ async function loadContestHistory(db: ReturnType<typeof createPublicClient>, tar
       ...base,
       tooltip,
       participantCount: visibleScores.length,
-      opponent: opponent ? { name: opponent.name, score: opponent.score, characterId: characterLinks.get(opponent.candidateId)?.characterId ?? null } : null,
+      opponent: opponent ? { name: candidateDisplayName(opponent.name, characterLinks.get(opponent.candidateId)), score: opponent.score, characterId: characterLinks.get(opponent.candidateId)?.characterId ?? null } : null,
       candidates: targetScores.map(result => ({
-        id: result.candidateId, name: result.name, score: result.score, rank: result.rank,
+        id: result.candidateId, name: candidateDisplayName(result.name, characterLinks.get(result.candidateId)), score: result.score, rank: result.rank,
       })),
     }];
   });

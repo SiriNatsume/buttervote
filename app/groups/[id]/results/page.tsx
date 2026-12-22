@@ -1,3 +1,4 @@
+import { candidateDisplayName } from "@/lib/character-names";
 import { VoteImage } from "@/components/vote-image";
 import Link from "next/link";
 import { ActivityBreadcrumb } from "@/components/activity-breadcrumb";
@@ -22,7 +23,7 @@ import { createServerDataClient } from "@/lib/supabase/server-data";
 import { tallyResultsFromAggregates } from "@/lib/aggregate-tallies";
 import { loadVisibleContestTallies, type VisibleContestTallyRow } from "@/lib/visible-result-tallies";
 import { loadResultCandidates } from "@/lib/result-candidates";
-import { loadCandidateCharacterIds } from "@/lib/character-links";
+import { loadCandidateCharacterLinks } from "@/lib/character-links";
 import type { Candidate, ContestCallingSession } from "@/lib/types";
 
 type ResultCandidate = Pick<
@@ -171,7 +172,7 @@ export default async function GroupResultsPage({
   }
 
   const talliesByContest = new Map<string, VisibleContestTallyRow[]>();
-  const [resultData, characterIds] = await Promise.all([talliesPromise, loadCandidateCharacterIds(candidates.map(candidate => candidate.id))]);
+  const [resultData, characterLinks] = await Promise.all([talliesPromise, loadCandidateCharacterLinks(candidates.map(candidate => candidate.id))]);
   if (resultData.error) throw new Error("无法读取活动组结果，请稍后重试。");
   for (const tally of resultData.tallies) {
     const current = talliesByContest.get(tally.contest_id) ?? [];
@@ -207,7 +208,7 @@ export default async function GroupResultsPage({
           vote_type: contest.vote_type,
           resultPublishedAt,
         },
-        topResults: callingInProgress ? [] : results.slice(0, 4).map(result => ({ ...result, characterId: characterIds.get(result.candidateId) ?? null })),
+        topResults: callingInProgress ? [] : results.slice(0, 4).map(result => ({ ...result, name: candidateDisplayName(result.name, characterLinks.get(result.candidateId)), characterId: characterLinks.get(result.candidateId)?.characterId ?? null })),
         calling: callingSession
           ? {
               status: callingSession.status,

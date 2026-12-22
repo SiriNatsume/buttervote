@@ -11,7 +11,7 @@ function toMatchPresentation(match: HistoricalMatch, characters: CompetitionChar
   const [left, right] = match.participants.map(row => {
     const character = characters[row.character];
     return {
-      name: row.name ?? character.name,
+      name: character.name,
       characterId: character.id,
       imageUrl: character.imageUrl,
       score: row.score,
@@ -113,7 +113,7 @@ function TableCell({ row, column, character, showWorks }: {
               : <UserRound className="size-4 text-[#B9854C]" aria-hidden="true" />}
           </div>
           <div className="w-0 min-w-0 flex-1">
-            <CharacterName name={row.name ?? character.name} characterId={character.id} className="block text-sm font-semibold leading-snug" />
+            <CharacterName name={character.name} characterId={character.id} className="block text-sm font-semibold leading-snug" />
             {showWorks && character.works.length > 0 ? (
               <span className="block truncate text-xs leading-tight text-muted-foreground">
                 {character.works.join("、")}

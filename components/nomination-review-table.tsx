@@ -1,5 +1,6 @@
 "use client";
 
+import { CharacterOriginalName } from "@/components/character-original-name";
 import { VoteImage } from "@/components/vote-image";
 import Link from "next/link";
 import { useState, useTransition } from "react";
@@ -509,7 +510,7 @@ export function NominationReviewTable({
           {activeProposal?.kind === "new" && (
             <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 break-words text-sm">
               {activeProposal.name_zh && <><dt>中文主显示名</dt><dd>{activeProposal.name_zh}</dd></>}
-              {activeProposal.name_original && <><dt>原名</dt><dd>{activeProposal.name_original}</dd></>}
+              {activeProposal.name_original && <><dt>原名</dt><CharacterOriginalName as="dd" name={activeProposal.name_original} /></>}
               {Boolean(activeProposal.name_variants?.length) && <><dt>翻译变体</dt><dd>{activeProposal.name_variants?.join("、")}</dd></>}
               {Boolean(activeProposal.voice_actors?.length) && <><dt>配音声优</dt><dd>{activeProposal.voice_actors?.map(actor =>
                 actor.vndb_id ? `${actor.name} (${actor.vndb_id})` : actor.name).join("、")}</dd></>}

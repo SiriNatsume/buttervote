@@ -1,3 +1,4 @@
+import { CharacterOriginalName } from "@/components/character-original-name";
 import { getDisplayWorkNames } from "@/lib/character-display-works";
 import Link from "next/link";
 import { ArrowLeft, Plus, UserRound } from "lucide-react";
@@ -57,9 +58,7 @@ export default async function CharacterAdminPage({ searchParams }: {
                   <div>
                     <Link href={`/admin/characters/${item.id}`} prefetch={false}
                       className="font-semibold text-primary underline-offset-4 hover:underline">{item.name_zh}</Link>
-                    {item.name_original && item.name_original !== item.name_zh && (
-                      <span className="ml-2 text-sm text-muted-foreground">{item.name_original}</span>
-                    )}
+                    <CharacterOriginalName name={item.name_original} className="ml-2 text-sm text-muted-foreground" />
                     <p className="break-all font-mono text-xs text-muted-foreground">{item.id}</p>
                   </div>
                   <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">

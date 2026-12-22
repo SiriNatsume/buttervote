@@ -1,3 +1,4 @@
+import { withCandidateDisplayNames } from "@/lib/character-links";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
@@ -112,7 +113,7 @@ export default async function EditContestPage({
         )
         .eq("is_active", true)
         .order("created_at", { ascending: true });
-      groupCandidates = candidatesInGroup ?? [];
+      groupCandidates = await withCandidateDisplayNames(candidatesInGroup ?? []);
     }
   }
 

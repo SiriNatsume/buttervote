@@ -1,3 +1,5 @@
+import { loadCandidateCharacterLinks } from "@/lib/character-links";
+import { candidateDisplayName, callingEventDisplayNames } from "@/lib/character-names";
 import { NextRequest } from "next/server";
 import {
   normalizeContestCallingEvent,
@@ -122,15 +124,22 @@ export async function GET(
   if (candidateError || (step > 0 && !normalizedEvent)) {
     return new Response("Not found", { status: 404 });
   }
+  const characterLinks = await loadCandidateCharacterLinks([
+    ...(candidates ?? []).map(candidate => candidate.id),
+    ...(normalizedEvent?.scores.map(score => score.candidateId) ?? []),
+    ...(normalizedEvent ? [normalizedEvent.candidateSnapshot.candidateId] : []),
+  ]);
   const backgroundDataUrl = await getCallingShareBackgroundDataUrl(request.nextUrl.origin);
   const svg = await renderContestCallingSvg({
     contestTitle: contest.title,
     sessionStatus: session.status,
     currentStep: step,
     totalSteps,
-    event: normalizedEvent,
+    event: callingEventDisplayNames(normalizedEvent, characterLinks),
     sessionMetadata: session.metadata,
-    candidates: candidates ?? [],
+    candidates: (candidates ?? []).map(candidate => ({
+      ...candidate, name: candidateDisplayName(candidate.name, characterLinks.get(candidate.id)),
+    })),
     backgroundDataUrl,
   });
   const png = await cachedSvgToPng(`calling-${contestId}`, svg);

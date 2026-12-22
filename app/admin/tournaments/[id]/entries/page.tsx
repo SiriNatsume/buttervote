@@ -31,7 +31,7 @@ export default async function TournamentEntriesPage({ params }: { params: Promis
       {roots.length === 0 ? <p className="text-muted-foreground">尚无正式录取的参赛者。</p> : (
         <ul className="divide-y rounded-xl border bg-card">
           {entries.map(entry => {
-            const name = names.get(entry.root_candidate_id) ?? entry.characters?.name_zh ?? "参赛者";
+            const name = entry.characters?.name_zh ?? names.get(entry.root_candidate_id) ?? "参赛者";
             return (
               <li key={entry.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
                 <div>

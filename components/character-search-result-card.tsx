@@ -1,5 +1,6 @@
 "use client";
 
+import { CharacterOriginalName } from "@/components/character-original-name";
 import { useState } from "react";
 import { ExternalLink, UserRound } from "lucide-react";
 import { CHARACTER_SOURCE_LABELS, type CharacterSearchItem } from "@/lib/character-search/types";
@@ -32,7 +33,7 @@ export function CharacterSearchResultCard({ item, disabled, onSelect }: {
         </div>
         <div className="space-y-1 p-3">
           <p className="break-words text-sm font-medium">{item.name}</p>
-          {item.originalName !== item.name ? <p className="line-clamp-1 break-words text-xs text-muted-foreground">{item.originalName}</p> : null}
+          <CharacterOriginalName as="p" name={item.originalName} className="line-clamp-1 break-words text-xs text-muted-foreground" />
           {item.works.length ? <p className="line-clamp-2 break-words text-xs leading-5 text-muted-foreground">{item.works.join(" / ")}</p> : null}
         </div>
       </button>

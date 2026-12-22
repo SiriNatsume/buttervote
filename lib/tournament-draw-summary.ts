@@ -38,7 +38,7 @@ export type PublicDrawSummary = {
   fallbackNote?: string;
 };
 
-type PublicLog = {
+export type PublicLog = {
   id: string;
   kind: string;
   seed: string;
@@ -48,6 +48,10 @@ type PublicLog = {
   retracted_at?: string | null;
   retract_reason?: string | null;
 };
+
+// The resolver changes only the labels of already-visible draw records.
+export type DrawNameResolver = (name: string, candidateId: string | null, entryId: string | null) => string;
+const snapshotName: DrawNameResolver = name => name;
 
 const METHOD_LABEL = "Butter Vote 内置 seed 伪随机洗牌";
 const METHOD_DETAILS = [
@@ -73,7 +77,7 @@ function asNumber(value: unknown) {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 
-function readCandidate(value: unknown): PublicDrawCandidate | null {
+function readCandidate(value: unknown, resolveName: DrawNameResolver): PublicDrawCandidate | null {
   if (!isRecord(value)) {
     return null;
   }
@@ -84,7 +88,7 @@ function readCandidate(value: unknown): PublicDrawCandidate | null {
   }
 
   return {
-    name,
+    name: resolveName(name, asString(value.candidateId), null),
     score: asNumber(value.score),
     rank: asNumber(value.rank),
     position: asNumber(value.position),
@@ -94,9 +98,9 @@ function readCandidate(value: unknown): PublicDrawCandidate | null {
   };
 }
 
-function readCandidateList(value: unknown) {
+function readCandidateList(value: unknown, resolveName = snapshotName) {
   return asArray(value)
-    .map(readCandidate)
+    .map(candidate => readCandidate(candidate, resolveName))
     .filter((candidate): candidate is PublicDrawCandidate => Boolean(candidate));
 }
 
@@ -120,7 +124,7 @@ function summarizeBoundary(input: Record<string, unknown>) {
   return `第 48 名边界同分，边界分数 ${score ?? "-"}，额外晋级 ${extraAdvancerCount} 人。`;
 }
 
-function buildPreliminaryDrawSummary(log: PublicLog): PublicDrawSummary | null {
+function buildPreliminaryDrawSummary(log: PublicLog, resolveName: DrawNameResolver): PublicDrawSummary | null {
   if (!isRecord(log.input) || !isRecord(log.output)) {
     return null;
   }
@@ -132,7 +136,7 @@ function buildPreliminaryDrawSummary(log: PublicLog): PublicDrawSummary | null {
 
   const groups = PRELIMINARY_GROUPS.map((group) => ({
     label: `${group} 组`,
-    candidates: readCandidateList(groupsRecord[group]),
+    candidates: readCandidateList(groupsRecord[group], resolveName),
   })).filter((group) => group.candidates.length > 0);
 
   if (groups.length === 0) {
@@ -175,7 +179,7 @@ function buildPreliminaryDrawSummary(log: PublicLog): PublicDrawSummary | null {
   };
 }
 
-function buildTiebreakerGenerationSummary(log: PublicLog): PublicDrawSummary | null {
+function buildTiebreakerGenerationSummary(log: PublicLog, resolveName: DrawNameResolver): PublicDrawSummary | null {
   if (!isRecord(log.input) || !isRecord(log.output)) {
     return null;
   }
@@ -196,7 +200,7 @@ function buildTiebreakerGenerationSummary(log: PublicLog): PublicDrawSummary | n
       }
 
       candidates.push({
-        name: asString(candidate.name) ?? "相关候选",
+        name: resolveName(asString(candidate.name) ?? "相关候选", asString(candidate.candidateId), null),
         score: asNumber(candidate.score),
       });
     }
@@ -226,7 +230,7 @@ function buildTiebreakerGenerationSummary(log: PublicLog): PublicDrawSummary | n
   };
 }
 
-function buildKnockoutDrawSummary(log: PublicLog): PublicDrawSummary | null {
+function buildKnockoutDrawSummary(log: PublicLog, resolveName: DrawNameResolver): PublicDrawSummary | null {
   if (!isRecord(log.input) || !isRecord(log.output)) {
     return null;
   }
@@ -254,7 +258,8 @@ function buildKnockoutDrawSummary(log: PublicLog): PublicDrawSummary | null {
 
       const entryId = asString(slot.entryId);
       const finalist = entryId ? finalists.get(entryId) : null;
-      const name = finalist ? asString(finalist.name) : null;
+      const snapshot = finalist ? asString(finalist.name) : null;
+      const name = snapshot ? resolveName(snapshot, null, entryId) : null;
       const group = finalist ? asString(finalist.preliminaryGroup) : null;
       const preliminaryRank = finalist
         ? asNumber(finalist.preliminaryRank)
@@ -329,18 +334,18 @@ function buildKnockoutRoundSummary(log: PublicLog): PublicDrawSummary | null {
   };
 }
 
-export function buildPublicDrawSummary(log: PublicLog): PublicDrawSummary | null {
+export function buildPublicDrawSummary(log: PublicLog, resolveName = snapshotName): PublicDrawSummary | null {
   let summary: PublicDrawSummary | null;
 
   switch (log.kind) {
     case "preliminary_draw":
-      summary = buildPreliminaryDrawSummary(log);
+      summary = buildPreliminaryDrawSummary(log, resolveName);
       break;
     case "preliminary_tiebreaker_generation":
-      summary = buildTiebreakerGenerationSummary(log);
+      summary = buildTiebreakerGenerationSummary(log, resolveName);
       break;
     case "knockout_draw":
-      summary = buildKnockoutDrawSummary(log);
+      summary = buildKnockoutDrawSummary(log, resolveName);
       break;
     case "knockout_round_generation":
     case "knockout_finalization":
@@ -364,25 +369,17 @@ export function buildPublicDrawSummary(log: PublicLog): PublicDrawSummary | null
 export function buildPublicDrawSummaries(
   logs: readonly PublicLog[],
   stageKind?: TournamentStageKind | null,
+  resolveName = snapshotName,
 ) {
-  const summaries = logs
-    .map(buildPublicDrawSummary)
-    .filter((summary): summary is PublicDrawSummary => Boolean(summary));
-
-  if (!stageKind) {
-    return summaries;
-  }
-
   const preferredKinds: Partial<Record<TournamentStageKind, string[]>> = {
     screening: ["preliminary_draw"],
     preliminary: ["preliminary_tiebreaker_generation", "knockout_draw"],
     tiebreaker: ["knockout_draw"],
     knockout: ["knockout_draw", "knockout_round_generation", "knockout_finalization"],
   };
-  const allowedKinds = preferredKinds[stageKind];
-  if (!allowedKinds) {
-    return summaries;
-  }
-
-  return summaries.filter((summary) => allowedKinds.includes(summary.kind));
+  const allowedKinds = stageKind ? preferredKinds[stageKind] : undefined;
+  return logs
+    .filter(log => !allowedKinds || allowedKinds.includes(log.kind))
+    .map(log => buildPublicDrawSummary(log, resolveName))
+    .filter((summary): summary is PublicDrawSummary => Boolean(summary));
 }

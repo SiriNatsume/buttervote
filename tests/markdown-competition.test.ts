@@ -42,6 +42,8 @@ function fixture() {
 
 test("a full historical bracket resolves forward references and renders the same match definitions", () => {
   const { bracket, matches } = fixture();
+  const firstMatch = matches[0];
+  matches[0] = { ...firstMatch, participants: firstMatch.participants.map(row => ({ ...row, name: "历史参赛快照" })) };
   const source = [fence("bracket", bracket), ...matches.map(match => fence("match", match))].join("\n\n");
   const markup = parseCompetitionMarkup(source);
   assert.equal(markup.matches.size, 16);
@@ -56,6 +58,7 @@ test("a full historical bracket resolves forward references and renders the same
   assert.equal((html.match(/aria-label="final"/g) ?? []).length, 2);
   assert.match(html, new RegExp("/characters/" + ids[0]));
   assert.doesNotMatch(html, /历史赛果暂不可用|\/contests\//);
+  assert.doesNotMatch(html, /历史参赛快照/);
 });
 
 test("invalid match definitions, duplicate IDs, and invalid bracket connections are rejected", () => {
@@ -113,20 +116,21 @@ test("duplicate IDs inside or across grouped matches invalidate the entire affec
   assert.equal(duplicateAcross.matches.size, 0);
 });
 
-test("table layouts preserve tied ranks, row order, selected columns and historical names", () => {
+test("table layouts preserve tied ranks, row order and selected columns while displaying current character names", () => {
   const table = { columns: ["rank", "character", "votes", "note"], participants: [
     { character: ids[1], name: "历史参赛名", rank: "1–2", votes: 30, note: "同票" },
     { character: ids[0], rank: "1–2", votes: 30 },
   ] };
   const swiss = { columns: ["character", "rank", "record", "pts", "sdo", "sao"], participants: [
-    { character: ids[0], rank: 1, wins: 3, losses: 0, pts: 3, sdo: 5.5, sao: 6 },
+    { character: ids[0], name: "历史排位名", rank: 1, wins: 3, losses: 0, pts: 3, sdo: 5.5, sao: 6 },
     { character: ids[1], rank: 2, wins: 0, losses: 3, pts: 0, sdo: 1.23456 },
   ] };
   const source = fence("match-table", table) + "\n\n" + fence("swiss-table", swiss);
   const html = renderToStaticMarkup(createElement(MarkdownRenderer, { source, competitionCharacters: characters }));
   assert.equal((html.match(/<table/g) ?? []).length, 2);
   assert.equal((html.match(/1–2/g) ?? []).length, 2);
-  assert.ok(html.indexOf("历史参赛名") < html.indexOf("角色1"));
+  assert.doesNotMatch(html, /历史参赛名|历史排位名/);
+  assert.ok(html.indexOf("角色2") < html.indexOf("角色1"));
   assert.match(html, /3–0/);
   assert.match(html, />3\.000<\/td>/);
   assert.match(html, />5\.500<\/td>/);
