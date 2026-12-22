@@ -17,7 +17,6 @@ export const hallOfFameEntryInputSchema = z.object({
   resultId: z.string().trim().uuid("请选择有效的最终排名。"),
   reviewedCharacterId: optionalUuid("冠军角色 ID 无效。"),
   titleOverride: z.string().trim().max(160, "赛事标题不能超过 160 个字符。").transform(value => value || null),
-  workName: z.string().trim().max(200, "作品名称不能超过 200 个字符。"),
   championCommentary: z.string().trim().max(2000, "夺冠评述不能超过 2000 个字符。").optional(),
   historicalJourney: hallOfFameJourneySchema.optional(),
   useResultPoster: z.enum(["true", "false"]).transform(value => value === "true"),

@@ -12,7 +12,7 @@ import {
   Trophy,
 } from "lucide-react";
 import { CandidateCard } from "@/components/candidate-card";
-import { loadCandidateCharacterIds, withNominationCharacterIds } from "@/lib/character-links";
+import { withCandidateDisplayWorks, withNominationCharacterIds } from "@/lib/character-links";
 import { Countdown } from "@/components/countdown";
 import {
   ExistingNominationsList,
@@ -63,7 +63,7 @@ export default async function ContestDetailPage({
   if (!contest || contest.archived_at) {
     notFound();
   }
-  const candidateCharacterIdsPromise = loadCandidateCharacterIds((candidates ?? []).map(candidate => candidate.id));
+  const linkedCandidatesPromise = withCandidateDisplayWorks(candidates ?? []);
 
   const group = contest.group;
   const imageUrl = getPublicImageUrl(contest.image_path);
@@ -258,8 +258,8 @@ export default async function ContestDetailPage({
             : null;
 
   const CtaIcon = cta?.icon;
-  const [candidateCharacterIds, linkedNominations] = await Promise.all([
-    candidateCharacterIdsPromise, withNominationCharacterIds(existingNominations),
+  const [linkedCandidates, linkedNominations] = await Promise.all([
+    linkedCandidatesPromise, withNominationCharacterIds(existingNominations),
   ]);
 
   return (
@@ -418,10 +418,10 @@ export default async function ContestDetailPage({
 
       {candidates && candidates.length > 0 ? (
         <div className="grid gap-4 md:grid-cols-2">
-          {candidates.map((candidate) => (
+          {linkedCandidates.map((candidate) => (
             <CandidateCard
               key={candidate.id}
-              candidate={{ ...candidate, characterId: candidateCharacterIds.get(candidate.id) ?? null }}
+              candidate={candidate}
               showImage={contest.show_candidate_image}
               showDescription={contest.show_candidate_description}
               showNominatorInfo={contest.show_nominator_info}

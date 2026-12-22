@@ -2,6 +2,8 @@
 
 import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
 import { CharacterSearchDialog } from "@/components/character-search-dialog";
+import { DisplayWorksEditor } from "@/components/display-works-editor";
+import { normalizeDisplayWorks } from "@/lib/character-display-works";
 import { CharacterNamedReferencePicker } from "@/components/character-named-reference-picker";
 import { CharacterName } from "@/components/character-name";
 import { ImageCropUpload } from "@/components/image-crop-upload";
@@ -210,8 +212,10 @@ export function NominationCharacterFields({ value, onChange, candidateName = "",
                 onChange({ ...newCharacter, name_variants: [...new Set(text.split(/\r?\n/).map(name => name.trim()).filter(Boolean))] });
               }} />
           </div>
-          <CharacterNamedReferencePicker kind="work" values={newCharacter.works} disabled={disabled}
+          <CharacterNamedReferencePicker kind="work" values={normalizeDisplayWorks(newCharacter).works} disabled={disabled}
             onChange={works => onChange({ ...newCharacter, works })} />
+          <DisplayWorksEditor value={newCharacter} disabled={disabled}
+            onChange={config => onChange({ ...newCharacter, ...config })} />
           <CharacterNamedReferencePicker kind="voice" values={newCharacter.voice_actors ?? []} disabled={disabled}
             onChange={voice_actors => onChange({ ...newCharacter, voice_actors })} />
           {activeVoiceRequest && (voiceResult?.request !== activeVoiceRequest || voiceResult.failed) && (
@@ -249,7 +253,7 @@ export function NominationCharacterFields({ value, onChange, candidateName = "",
             const vndb_id = item.workRefs?.find(work => work.name === name)?.vndb_id;
             const existing = works.findIndex(work => work.name === name);
             if (existing === -1 && works.length < 30) works.push({ name, vndb_id });
-            else if (existing >= 0 && vndb_id && !works[existing].vndb_id) works[existing] = { name, vndb_id };
+            else if (existing >= 0 && vndb_id && !works[existing].vndb_id) works[existing] = { ...works[existing], name, vndb_id };
           }
           const name_zh = newCharacter.name_zh || candidateName || item.name;
           if (!candidateName && !newCharacter.name_zh) setSearchText(name_zh.slice(0, 100));

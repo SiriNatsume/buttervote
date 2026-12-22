@@ -1,3 +1,4 @@
+import { withCandidateDisplayWorks } from "@/lib/character-links";
 import Link from "next/link";
 import { ActivityBreadcrumb } from "@/components/activity-breadcrumb";
 import { redirect } from "next/navigation";
@@ -44,7 +45,7 @@ export default async function VotePage({
   const user = await requireUser(`/contests/${id}/vote`);
   await applyDueScheduledTransitionsForContest(id, { revalidate: false });
   const dataClient = await createServerDataClient();
-  const [{ data: contest }, { data: existingVote }, { data: candidates }] =
+  const [{ data: contest }, { data: existingVote }, { data: rawCandidates }] =
     await Promise.all([
       supabase
         .from("contests")
@@ -96,6 +97,7 @@ export default async function VotePage({
     }
   }
 
+  const candidates = await withCandidateDisplayWorks(rawCandidates ?? []);
   const { count: usedLoveVotes } =
     contest.group_id && contest.love_vote_enabled !== false
       ? await dataClient

@@ -1,5 +1,6 @@
 import "server-only";
 import { createServiceClient } from "@/lib/supabase/service";
+import { getDisplayWorkNames } from "@/lib/character-display-works";
 import { fetchRowsByIds } from "@/lib/supabase-pagination";
 
 // Callers supply only candidates or nominations already authorized for display.
@@ -24,6 +25,20 @@ export async function loadCandidateCharacterLinks(candidateIds: string[]): Promi
 export async function loadCandidateCharacterIds(candidateIds: string[]) {
   const links = await loadCandidateCharacterLinks(candidateIds);
   return new Map([...links].map(([id, link]) => [id, link.characterId]));
+}
+
+export async function withCandidateDisplayWorks<T extends { id: string }>(candidates: T[]) {
+  const links = await loadCandidateCharacterLinks(candidates.map(candidate => candidate.id));
+  const characterIds = [...new Set([...links.values()].flatMap(link => link.characterId ? [link.characterId] : []))];
+  const db = createServiceClient();
+  const profiles = db && characterIds.length ? await fetchRowsByIds(characterIds, ids => db.from("characters")
+    .select("id,metadata", { count: "exact" }).in("id", ids).order("id")) : null;
+  if (profiles?.error) console.error("Failed to load candidate display works", profiles.error);
+  const works = new Map((profiles?.data ?? []).map(profile => [profile.id, getDisplayWorkNames(profile.metadata)]));
+  return candidates.map(candidate => {
+    const characterId = links.get(candidate.id)?.characterId ?? null;
+    return { ...candidate, characterId, displayWorks: characterId ? works.get(characterId) ?? [] : [] };
+  });
 }
 
 export async function withNominationCharacterIds<T extends { id: string; status: string }>(nominations: T[]) {

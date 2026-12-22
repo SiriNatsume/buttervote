@@ -1,5 +1,6 @@
 "use client";
 
+import { getDisplayWorkNames } from "@/lib/character-display-works";
 import { useEffect, useId, useRef, useState } from "react";
 import { Search, UserRound } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -36,7 +37,7 @@ export function CatalogCharacterDetails({ item }: { item: CatalogItem }) {
       )}
       <span className="min-w-0">
         <span className="block break-words font-medium">{item.name_zh}</span>
-        <span className="block break-words text-xs text-muted-foreground">{item.metadata.works.map(work => work.name).join("、")}</span>
+        <span className="block break-words text-xs text-muted-foreground">{getDisplayWorkNames(item.metadata).join("、")}</span>
       </span>
     </>
   );

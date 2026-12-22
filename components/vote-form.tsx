@@ -1,5 +1,6 @@
 "use client";
 
+import { CandidateDisplayWorks } from "@/components/candidate-display-works";
 import { SingleChoiceBallot } from "@/components/single-choice-ballot";
 import { BOTH_SUPPORT_CHOICE, canUseBothSupport } from "@/lib/both-support";
 import { MultipleChoiceBallot } from "@/components/multiple-choice-ballot";
@@ -42,7 +43,7 @@ type VoteFormContest = Pick<
 type VoteFormCandidate = Pick<
   Candidate,
   "id" | "name" | "description" | "image_path" | "nominator_display_name"
->;
+> & { displayWorks?: string[] };
 
 function CandidateText({
   candidate,
@@ -56,6 +57,7 @@ function CandidateText({
   return (
     <span className="min-w-0 flex-1">
       <span className="block font-medium">{candidate.name}</span>
+      <CandidateDisplayWorks works={candidate.displayWorks} />
       {showDescription ? (
         <span className="mt-1 block text-sm font-normal leading-6 text-muted-foreground">
           {candidate.description || "暂无简介。"}
@@ -427,6 +429,7 @@ export function VoteForm({
                     <VoteCandidateThumb candidate={candidate} show={showImage} />
                     <div className="min-w-0 flex-1">
                       <div className="font-medium">{candidate.name}</div>
+                      <CandidateDisplayWorks works={candidate.displayWorks} />
                       {showDescription ? (
                         <div className="line-clamp-2 text-sm leading-5 text-muted-foreground">
                           {candidate.description || "暂无简介。"}

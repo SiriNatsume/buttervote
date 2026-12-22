@@ -32,7 +32,6 @@ export type HallOfFameGalleryItem = {
   eventTitle: string;
   winnerName: string;
   nameOriginal: string | null;
-  workName: string;
   workNames: string[];
   championCommentary: string;
   historicalJourney: HallOfFameJourneyRow[];
@@ -61,7 +60,7 @@ function ActiveChampionDetails({ item, active }: { item: HallOfFameGalleryItem; 
   }, [active, item.id, item.isSystemTournament]);
 
   const rows = item.isSystemTournament ? journey?.items : item.historicalJourney;
-  const works = item.workName || item.workNames.join("、");
+  const works = item.workNames.join("、");
   return (
     <div data-hall-scroll className="hall-carousel-details-scroll min-w-0 space-y-4 px-1 pb-1 text-left">
       <header className="min-w-0 space-y-1.5">
@@ -274,7 +273,7 @@ export function HallOfFameGallery({
                     <div className="truncate text-xs text-muted-foreground">{item.eventTitle}</div>
                     <CharacterName name={item.winnerName} characterId={item.characterId} tabIndex={-1}
                       className="mt-1 block truncate text-xl font-semibold text-[#5C321E]" />
-                    <div className="mt-1 truncate text-xs text-muted-foreground">{item.workName || "\u00a0"}</div>
+                    <div className="mt-1 truncate text-xs text-muted-foreground">{item.workNames.join("、") || "\u00a0"}</div>
                     </div>
                   </div>
                   </div>

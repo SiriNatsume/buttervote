@@ -2,7 +2,6 @@ import { resultImageHref } from "./result-image";
 import type { HallOfFameResultOption } from "./types";
 
 export type HallOfFameConfiguration = {
-  workName: string;
   hasManualPoster: boolean;
   reviewedCharacterId: string | null;
   hasCuratedContent?: boolean;
@@ -19,9 +18,9 @@ export function hallOfFameIssues(
   else if (result.first_place_count === 0) issues.push("尚未确定冠军");
   else if (!result.character_id) issues.push("冠军缺少角色关联");
   if (!config.hasManualPoster && !result.has_image) issues.push("缺少海报，请上传海报或设置赛事图片");
-  if (result.character_id && (config.workName.trim() || config.hasManualPoster || config.hasCuratedContent) &&
+  if (result.character_id && (config.hasManualPoster || config.hasCuratedContent) &&
     config.reviewedCharacterId !== result.character_id) {
-    issues.push("冠军已变更或尚未核实，请检查作品名、手动海报及夺冠资料");
+    issues.push("冠军已变更或尚未核实，请检查手动海报及夺冠资料");
   }
   return issues;
 }

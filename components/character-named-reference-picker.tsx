@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-type NamedReference = { name: string; vndb_id?: string };
+type NamedReference = { name: string; vndb_id?: string; display_order?: 1 | 2 | null };
 type SearchResult = NamedReference & { alternate?: string };
 
 export function CharacterNamedReferencePicker({ kind, values, onChange, disabled }: {
@@ -49,7 +49,7 @@ export function CharacterNamedReferencePicker({ kind, values, onChange, disabled
 
   function add(value: NamedReference) {
     const match = values.findIndex(item => item.name === value.name && !item.vndb_id);
-    if (match >= 0) onChange(values.map((item, index) => index === match ? value : item));
+    if (match >= 0) onChange(values.map((item, index) => index === match ? { ...item, ...value } : item));
     else if (values.length < 30) onChange([...values, value]);
     setText("");
     setActive(-1);
@@ -65,7 +65,7 @@ export function CharacterNamedReferencePicker({ kind, values, onChange, disabled
           <Input aria-label={`${title} ${index + 1} ${idLabel}`} placeholder={idLabel} value={value.vndb_id ?? ""}
             pattern={kind === "work" ? "v[1-9][0-9]*" : "s[1-9][0-9]*"} disabled={disabled}
             onChange={event => onChange(values.map((item, i) => i === index ? { ...item, vndb_id: event.target.value.trim() || undefined } : item))} />
-          <Button type="button" variant="ghost" size="icon" disabled={disabled} aria-label={`移除${title} ${index + 1}`}
+          <Button type="button" variant="ghost" size="icon" disabled={disabled || (kind === "work" && value.display_order != null)} aria-label={`移除${title} ${index + 1}`}
             onClick={() => onChange(values.filter((_, i) => i !== index))}><X className="size-4" /></Button>
         </div>
       ))}

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { CHARACTER_SOURCE_LABELS, CHARACTER_SOURCES, type CharacterSource } from "@/lib/character-search/types";
 import { normalizeExternalCharacterId } from "@/lib/validation/character";
+import { displayWorkConfigError, normalizeDisplayWorks } from "@/lib/character-display-works";
 import type { Json } from "@/lib/types";
 
 export const nominationExternalRef = z.object({
@@ -8,6 +9,18 @@ export const nominationExternalRef = z.object({
   external_id: z.string(),
 }).refine(ref => normalizeExternalCharacterId(ref.provider, ref.external_id) === ref.external_id,
   "外部角色 ID 无效。");
+
+export const nominationDisplayWorksSchema = z.object({
+  works: z.array(z.object({
+    name: z.string().trim().max(300),
+    vndb_id: z.string().trim().max(100).optional(),
+    display_order: z.union([z.literal(1), z.literal(2), z.null()]).optional(),
+  })).max(30),
+  custom_display_works: z.array(z.object({
+    name: z.string().trim().min(1).max(300),
+    display_order: z.union([z.literal(1), z.literal(2)]),
+  })).max(2).optional(),
+});
 
 export const nominationCharacterSelection = z.discriminatedUnion("kind", [
   z.object({
@@ -21,10 +34,7 @@ export const nominationCharacterSelection = z.discriminatedUnion("kind", [
     name_zh: z.string().trim().max(300).optional(),
     name_original: z.string().trim().max(300).optional(),
     name_variants: z.array(z.string().trim().min(1).max(300)).max(50).optional(),
-    works: z.array(z.object({
-      name: z.string().trim().max(300),
-      vndb_id: z.string().trim().max(100).optional(),
-    })).max(30),
+    ...nominationDisplayWorksSchema.shape,
     voice_actors: z.array(z.object({
       name: z.string().trim().max(300),
       vndb_id: z.string().trim().max(100).optional(),
@@ -131,12 +141,18 @@ export function parseNominationCharacter(value: FormDataEntryValue | null) {
         return z.NEVER;
       }
     }
+    const config = normalizeDisplayWorks(selection);
+    const displayError = selection.works.length || selection.custom_display_works !== undefined ? displayWorkConfigError(config) : null;
+    if (displayError) {
+      context.addIssue({ code: "custom", message: displayError });
+      return z.NEVER;
+    }
     const sources = readSourceRefs(selection);
     if (!sources.refs) {
       context.addIssue({ code: "custom", message: sources.error });
       return z.NEVER;
     }
-    return { ...selection, refs: sources.refs };
+    return { ...selection, ...(selection.works.length || selection.custom_display_works !== undefined ? config : {}), refs: sources.refs };
   });
   try {
     return schema.safeParse(value ? JSON.parse(String(value)) : null);
@@ -153,6 +169,7 @@ export function nominationCharacterFields(selection: NominationCharacterSelectio
       name_original: selection.name_original || undefined,
       name_variants: selection.name_variants,
       works: selection.works,
+      custom_display_works: selection.custom_display_works,
       voice_actors: selection.voice_actors,
       refs: selection.refs,
     } : null,

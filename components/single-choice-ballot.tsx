@@ -1,3 +1,4 @@
+import { CandidateDisplayWorks } from "@/components/candidate-display-works";
 import { useId, useRef, useState } from "react";
 import { Check, ChevronDown, Heart, Search, UsersRound } from "lucide-react";
 import { BOTH_SUPPORT_CHOICE, BOTH_SUPPORT_LABEL } from "@/lib/both-support";
@@ -69,6 +70,7 @@ function DuelChoices({ contest, candidates, selectedId, onChange, name, scores, 
               </span>
               <span className={cn("flex min-h-12 flex-1 flex-col justify-between gap-1 px-2.5 py-2 sm:px-3", !contest.show_candidate_image && "pr-9 pt-3 sm:pr-9")}>
                 <span className="break-words text-sm font-semibold [text-wrap:balance] sm:text-base">{candidate.name}</span>
+                <CandidateDisplayWorks works={candidate.displayWorks} />
                 {contest.show_nominator_info && candidate.nominator_display_name ? (
                   <span className="break-words text-xs text-muted-foreground">提名者：{candidate.nominator_display_name}</span>
                 ) : null}

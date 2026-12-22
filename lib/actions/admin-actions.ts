@@ -18,7 +18,8 @@ import { createRequiredServiceClient } from "@/lib/supabase/service";
 import { navigationLayoutSchema, siteNavigationFormSchema, siteNavigationSettingsSchema } from "@/lib/validation/site-navigation";
 import { getSiteNavigationSettings } from "@/lib/site-navigation";
 import { updateNavigationTargets } from "@/lib/page-navigation";
-import { nominationCharacterFields, parseNominationCharacter, readNominationCharacter } from "@/lib/validation/nomination-character";
+import { nominationCharacterFields, nominationDisplayWorksSchema, parseNominationCharacter } from "@/lib/validation/nomination-character";
+import { displayWorkConfigError, normalizeDisplayWorks, type DisplayWorksConfig } from "@/lib/character-display-works";
 import { getContestCharacterPolicy, validateContestCharacterSelection } from "@/lib/contest-character-policy";
 import type {
   ContestStatus,
@@ -57,7 +58,7 @@ const reviewSchema = z.object({
   version: z.string().datetime({ offset: true }),
   characterId: z.string().uuid().optional(),
   discardRefs: z.boolean().optional(),
-  works: z.array(z.string().max(300)).max(30).optional(),
+  displayWorks: nominationDisplayWorksSchema.optional(),
   reviewAction: z.enum(["approve", "reject"]),
   rejectionReason: z.string().trim().max(500, "拒绝理由最多 500 字").optional(),
 });
@@ -1419,7 +1420,7 @@ export async function batchUpdateGroupContestVotingSettings(input: unknown) {
 }
 
 async function submitNominationReview(
-  requests: { id: string; updated_at: string; character_id?: string; proposal?: { works?: { name: string }[]; refs?: [] } }[],
+  requests: { id: string; updated_at: string; character_id?: string; proposal?: Partial<DisplayWorksConfig> & { refs?: [] } }[],
   action: "approve" | "reject",
   reason?: string,
 ) {
@@ -1432,12 +1433,7 @@ async function submitNominationReview(
     const nomination = byId.get(request.id);
     const avatar_path = nomination && !nomination.selected_character_id && !request.character_id
       ? await prepareAdmissionAvatar(request.id, nomination.image_path) : null;
-    const submitted = nomination ? readNominationCharacter(nomination) : null;
-    const proposal = request.proposal;
-    const works = proposal?.works?.map(({ name }) => submitted?.kind === "new"
-      ? submitted.works.find(work => work.name === name) ?? { name }
-      : { name });
-    return { ...request, proposal: proposal ? { ...proposal, works } : undefined, avatar_path };
+    return { ...request, avatar_path };
   }));
   const { data, error } = await submitAdmission({
     p_requests: approvals,
@@ -1458,6 +1454,11 @@ async function submitNominationReview(
   return actionSuccess(action === "approve" ? `已通过 ${count} 条提名` : `已拒绝 ${count} 条提名`, { count });
 }
 
+function parseReviewDisplayWorks(value: FormDataEntryValue | null): unknown {
+  if (value === null) return undefined;
+  try { return JSON.parse(String(value)); } catch { return null; }
+}
+
 export async function reviewNominationAction(formData: FormData) {
   const admin = await getActionAdmin();
   if (!admin.ok) return actionFailure(admin.error);
@@ -1468,17 +1469,22 @@ export async function reviewNominationAction(formData: FormData) {
     version: formData.get("version"),
     characterId: formData.get("characterId") || undefined,
     discardRefs: formData.get("discardRefs") === "on",
-    works: formData.has("works")
-      ? String(formData.get("works") ?? "").split(/\r?\n/).map(value => value.trim()).filter(Boolean)
-      : undefined,
+    displayWorks: parseReviewDisplayWorks(formData.get("displayWorks")),
   });
   if (!parsed.success) return actionFailure("审核请求无效。");
-  const { nominationId, version, reviewAction, rejectionReason, characterId, works, discardRefs } = parsed.data;
+  const { nominationId, version, reviewAction, rejectionReason, characterId, displayWorks, discardRefs } = parsed.data;
+  if (displayWorks) {
+    const error = displayWorkConfigError(displayWorks);
+    if (error) return actionFailure(error);
+    if (!displayWorks.works.length || displayWorks.works.some(work => !work.name || (work.vndb_id && !/^v[1-9][0-9]*$/.test(work.vndb_id)))) {
+      return actionFailure("请检查所属作品名称及 VNDB ID。");
+    }
+  }
   return submitNominationReview([{
     id: nominationId,
     updated_at: version,
     character_id: characterId,
-    proposal: works ? { works: works.map(name => ({ name })), ...(discardRefs ? { refs: [] as [] } : {}) }
+    proposal: displayWorks ? { ...normalizeDisplayWorks(displayWorks), ...(discardRefs ? { refs: [] as [] } : {}) }
       : discardRefs ? { refs: [] } : undefined,
   }], reviewAction, rejectionReason);
 }

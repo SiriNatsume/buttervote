@@ -51,7 +51,7 @@ export type HallOfFameAdminEntry = {
   titleOverride: string | null;
   eventTitle: string;
   winnerName: string;
-  workName: string;
+  workNames: string[];
   championCommentary: string;
   historicalJourney: HallOfFameJourneyRow[];
   manualPosterUrl: string | null;
@@ -67,7 +67,6 @@ type EditorValue = {
   entryId: string | null;
   resultId: string;
   titleOverride: string;
-  workName: string;
   championCommentary: string;
   historicalJourney: HallOfFameJourneyRow[];
   manualPosterUrl: string | null;
@@ -79,7 +78,6 @@ const emptyEditor: EditorValue = {
   entryId: null,
   resultId: "",
   titleOverride: "",
-  workName: "",
   championCommentary: "",
   historicalJourney: [],
   manualPosterUrl: null,
@@ -120,7 +118,6 @@ export function HallOfFameAdmin({
     ? editor.manualPosterUrl
     : selectedResult?.has_image ? resultImageHref(selectedResult.result_id, selectedResult.revision) : null;
   const editorIssues = editor ? hallOfFameIssues(selectedResult, {
-    workName: editor.workName,
     hasManualPoster: manualPoster,
     reviewedCharacterId: selectedResult?.character_id ?? null,
     hasCuratedContent: Boolean(editor.championCommentary.trim() || editor.historicalJourney.length),
@@ -132,7 +129,6 @@ export function HallOfFameAdmin({
       entryId: entry.id,
       resultId: entry.resultId ?? "",
       titleOverride: entry.titleOverride ?? "",
-      workName: entry.workName,
       championCommentary: entry.championCommentary,
       historicalJourney: entry.historicalJourney,
       manualPosterUrl: entry.manualPosterUrl,
@@ -301,7 +297,7 @@ export function HallOfFameAdmin({
               <div className="min-w-0 flex-1">
                 <div className="truncate text-xs text-muted-foreground">{entry.eventTitle}</div>
                 <div className="truncate font-semibold text-[#5C321E]">{entry.winnerName}</div>
-                {entry.workName ? <div className="truncate text-sm text-muted-foreground">{entry.workName}</div> : null}
+                {entry.workNames.length ? <div className="truncate text-sm text-muted-foreground">{entry.workNames.join("、")}</div> : null}
                 {entry.journeyHref ? <Link href={entry.journeyHref} className="mt-1 block text-xs text-primary hover:underline">查看完整赛事</Link> : null}
                 {entry.posterSource ? <div className="mt-1 text-xs text-muted-foreground">{entry.posterSource === "manual" ? "手动海报" : "赛事海报"}</div> : null}
                 {entry.posterWarning ? <div className="mt-1 text-xs text-[#A64545]">{entry.posterWarning}</div> : null}
@@ -339,7 +335,7 @@ export function HallOfFameAdmin({
         <DialogContent className="max-h-[85dvh] max-w-xl overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{editor?.entryId ? "编辑冠军殿堂条目" : "新增冠军殿堂条目"}</DialogTitle>
-            <DialogDescription>选择最终排名，核实作品及海报。满足展示条件后自动公开。</DialogDescription>
+            <DialogDescription>选择最终排名，核实海报及夺冠资料。满足展示条件后自动公开。</DialogDescription>
           </DialogHeader>
           {editor ? (
             <form className="grid min-w-0 grid-cols-1 gap-4" onSubmit={submitEditor}>
@@ -352,7 +348,6 @@ export function HallOfFameAdmin({
                       ...current,
                       resultId,
                       titleOverride: current.resultId ? "" : current.titleOverride,
-                      workName: current.resultId ? "" : current.workName,
                       championCommentary: current.resultId ? "" : current.championCommentary,
                       historicalJourney: current.resultId ? [] : current.historicalJourney,
                       useResultPoster: current.resultId ? true : current.useResultPoster,
@@ -364,7 +359,7 @@ export function HallOfFameAdmin({
                   {results.map(result => {
                     const duplicate = linkedEntries.has(result.result_id) && linkedEntries.get(result.result_id) !== editor.entryId;
                     const issues = result.result_id === editor.resultId ? editorIssues
-                      : hallOfFameIssues(result, { workName: "", hasManualPoster: false, reviewedCharacterId: null });
+                      : hallOfFameIssues(result, { hasManualPoster: false, reviewedCharacterId: null });
                     return <option key={result.result_id} value={result.result_id} disabled={duplicate}>
                       {result.result_title}{duplicate ? "（已收录）" : issues.length ? `（${issues.join("；")}）` : ""}
                     </option>;
@@ -375,6 +370,7 @@ export function HallOfFameAdmin({
                 <div className="rounded-xl border bg-muted/35 p-3 text-sm">
                   <div className="text-xs text-muted-foreground">冠军</div>
                   <CharacterName name={selectedResult.winner_name ?? "尚未确定"} characterId={selectedResult.character_id} className="font-semibold" />
+                  {selectedResult.work_names.length > 0 && <p className="text-xs text-muted-foreground">{selectedResult.work_names.join("、")}</p>}
                   {resultDestinationHref(selectedResult.page_slug, selectedResult.homepage_group_id) ? (
                     <Link href={resultDestinationHref(selectedResult.page_slug, selectedResult.homepage_group_id)!} className="mt-1 block text-xs text-primary hover:underline">查看完整赛事</Link>
                   ) : <div className="mt-1 text-xs text-muted-foreground">暂无公开的赛事结果入口</div>}
@@ -385,15 +381,6 @@ export function HallOfFameAdmin({
                 <Input id="hall-event-title" name="titleOverride" maxLength={160} value={editor.titleOverride}
                   placeholder={selectedResult?.result_title ?? "使用最终排名标题"}
                   onChange={event => setEditor({ ...editor, titleOverride: event.target.value })} />
-              </div>
-              <div className="grid gap-2">
-                <Label htmlFor="hall-work">作品名称</Label>
-                <Input id="hall-work" name="workName" maxLength={200} value={editor.workName} list="hall-work-options"
-                  onChange={event => setEditor({ ...editor, workName: event.target.value })}
-                  placeholder="选择角色作品或手动填写" />
-                <datalist id="hall-work-options">
-                  {selectedResult?.work_names.map((work, index) => <option key={`${work}-${index}`} value={work} />)}
-                </datalist>
               </div>
               <div className="grid gap-2">
                 <Label htmlFor="hall-commentary">夺冠评述</Label>
@@ -457,7 +444,7 @@ export function HallOfFameAdmin({
                 ) : null}
               </div>
               {editedEntry?.issues.some(issue => issue.includes("核实")) && selectedResult?.character_id ? (
-                <p className="rounded-xl bg-[#FBE4E3] p-3 text-sm text-[#A64545]">冠军已变更或尚未核实，请重新检查作品、海报及夺冠资料。保存即确认当前冠军。</p>
+                <p className="rounded-xl bg-[#FBE4E3] p-3 text-sm text-[#A64545]">冠军已变更或尚未核实，请重新检查海报及夺冠资料。保存即确认当前冠军。</p>
               ) : null}
               {editorIssues.length ? (
                 <div className="rounded-xl bg-[#FFF0D7] p-3 text-sm text-[#A65327]">

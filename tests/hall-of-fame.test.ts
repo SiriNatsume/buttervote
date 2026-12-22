@@ -39,27 +39,27 @@ const result: HallOfFameResultOption = {
   homepage_group_id: null,
   tournament_id: null,
 };
-const config = { workName: "作品", hasManualPoster: false, reviewedCharacterId: characterId };
-const input = { entryId: "", resultId, reviewedCharacterId: characterId, titleOverride: "", workName: "", useResultPoster: "true" };
+const config = { hasManualPoster: false, reviewedCharacterId: characterId };
+const input = { entryId: "", resultId, reviewedCharacterId: characterId, titleOverride: "", useResultPoster: "true" };
 
 test("hall of fame input requires a result and accepts optional title and poster overrides", () => {
   assert.deepEqual(hallOfFameEntryInputSchema.parse({
     ...input, resultId: ` ${resultId} `, titleOverride: "  夏季赛  ", workName: "  作品  ",
   }), {
-    entryId: null, resultId, reviewedCharacterId: characterId, titleOverride: "夏季赛", workName: "作品", useResultPoster: true,
+    entryId: null, resultId, reviewedCharacterId: characterId, titleOverride: "夏季赛", useResultPoster: true,
   });
   assert.equal(hallOfFameEntryInputSchema.parse(input).titleOverride, null);
   assert.equal(hallOfFameEntryInputSchema.parse({ ...input, reviewedCharacterId: "" }).reviewedCharacterId, null);
   assert.equal(hallOfFameEntryInputSchema.safeParse({ ...input, resultId: "" }).success, false);
   assert.equal(hallOfFameEntryIdSchema.safeParse("not-a-uuid").success, false);
   assert.equal(hallOfFameEntryInputSchema.safeParse({ ...input, titleOverride: "x".repeat(161) }).success, false);
-  assert.equal(hallOfFameEntryInputSchema.safeParse({ ...input, workName: "x".repeat(201) }).success, false);
+  assert.equal("workName" in hallOfFameEntryInputSchema.parse({ ...input, workName: "x".repeat(201) }), false);
 });
 
 test("published unique champions with an effective poster can be displayed", () => {
   assert.deepEqual(hallOfFameIssues(result, config), []);
   assert.deepEqual(hallOfFameIssues({ ...result, has_image: false }, { ...config, hasManualPoster: true }), []);
-  assert.deepEqual(hallOfFameIssues(result, { workName: "", hasManualPoster: false, reviewedCharacterId: null }), []);
+  assert.deepEqual(hallOfFameIssues(result, { hasManualPoster: false, reviewedCharacterId: null }), []);
 });
 
 test("incomplete entries explain each reason that prevents public display", () => {
@@ -69,7 +69,7 @@ test("incomplete entries explain each reason that prevents public display", () =
   assert.match(hallOfFameIssues({ ...result, first_place_count: 0 }, config).join(), /尚未确定冠军/);
   assert.match(hallOfFameIssues({ ...result, character_id: null }, config).join(), /缺少角色关联/);
   assert.match(hallOfFameIssues({ ...result, has_image: false }, config).join(), /缺少海报/);
-  assert.match(hallOfFameIssues(result, { ...config, reviewedCharacterId: entryId }).join(), /重新|核实/);
+  assert.match(hallOfFameIssues(result, { ...config, hasManualPoster: true, reviewedCharacterId: entryId }).join(), /重新|核实/);
   assert.equal(hallOfFameIssues({ ...result, status: "draft", has_image: false }, config).length, 2);
 });
 
@@ -99,7 +99,7 @@ test("historical journeys accept ordered single-line matches and reject incomple
   assert.deepEqual(hallOfFameJourneySchema.parse(journey), [{ ...journey[0], stage: "海选" }, journey[1]]);
   assert.equal(hallOfFameJourneySchema.safeParse([{ ...journey[1], score: "" }]).success, false);
   assert.equal(hallOfFameJourneySchema.safeParse([{ ...journey[1], opponentCharacterId: "对手" }]).success, false);
-  assert.match(hallOfFameIssues(result, { workName: "", reviewedCharacterId: null, hasManualPoster: false, hasCuratedContent: true }).join(), /核实/);
+  assert.match(hallOfFameIssues(result, { reviewedCharacterId: null, hasManualPoster: false, hasCuratedContent: true }).join(), /核实/);
 });
 
 test("champion journeys use champion-first duel scores and the complete field size for group stages", () => {
@@ -116,7 +116,7 @@ test("champion journeys use champion-first duel scores and the complete field si
 test("only the active champion card displays commentary, original name and journey details", () => {
   const champion: HallOfFameGalleryItem = {
     id: entryId, resultId, resultRevision: 1, characterId, eventTitle: "Fixture tournament", winnerName: "Champion", nameOriginal: "チャンピオン",
-    workName: "", workNames: ["Fixture work"], championCommentary: "Curated victory story",
+    workNames: ["Fixture work"], championCommentary: "Curated victory story",
     historicalJourney: [{ stage: "Final", opponent: "Opponent", opponentCharacterId: resultId, score: "66 : 32" }], isSystemTournament: false,
     posterUrl: "/poster.jpg", thumbnailUrl: "/thumb.jpg", journeyHref: "/pages/fixture",
   };

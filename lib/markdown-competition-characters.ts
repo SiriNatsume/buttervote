@@ -1,3 +1,4 @@
+import { getDisplayWorkNames } from "@/lib/character-display-works";
 import "server-only";
 
 import { createRequiredServiceClient } from "@/lib/supabase/service";
@@ -17,7 +18,7 @@ export async function loadCompetitionCharacters(ids: string[]): Promise<Competit
       id: row.id,
       name: row.name_zh,
       imageUrl: getPublicImageUrl(row.avatar_path),
-      works: row.metadata.works.map(work => work.name),
+      works: getDisplayWorkNames(row.metadata),
     }));
   }));
   return Object.fromEntries(records.flat().map(character => [character.id, character]));

@@ -46,7 +46,7 @@ async function session(email) {
 async function save(cookie, fields = {}, upload = false) {
   const form = new FormData();
   for (const [key, value] of Object.entries({
-    resultId: ids.result, reviewedCharacterId: ids.first, titleOverride: "", workName: "First work",
+    resultId: ids.result, reviewedCharacterId: ids.first, titleOverride: "",
     useResultPoster: upload ? "false" : "true", ...fields,
   })) form.set(key, value);
   if (upload) {
@@ -102,7 +102,7 @@ async function standings(firstRank, secondRank, name = title) {
 try {
   sql(`begin;
     insert into public.characters(id,name_zh,metadata) values
-      ('${ids.first}','First ${runId}','{"works":[{"name":"First work"}],"voice_actors":[]}'),
+      ('${ids.first}','First ${runId}','{"works":[{"name":"First work","display_order":2},{"name":"Hidden work"}],"custom_display_works":[{"name":"First custom","display_order":1}],"voice_actors":[]}'),
       ('${ids.second}','Second ${runId}','{"works":[{"name":"Second work"}],"voice_actors":[]}');
     insert into public.site_pages(id,title,slug,visibility,content_markdown)
       values ('${ids.page}','${title}','${slug}','public','## Journey');
@@ -164,6 +164,9 @@ try {
   await data(db.from("results").update({ image_path: imagePath, revision: (await currentResult()).revision + 1 }).eq("id", ids.result));
   let visible = await publicEntry();
   assert.equal(visible.character_id, ids.first);
+  assert.deepEqual(visible.work_names, ["First custom", "First work"]);
+  assert.deepEqual((await data(anon.rpc("get_published_result", { p_result_id: ids.result }))).placements[0].work_names,
+    ["First custom", "First work"]);
   assert.equal(visible.poster_path, null);
   assert.equal(visible.result_has_image, true);
   assert.deepEqual(visible.historical_journey, historicalJourney);
@@ -220,10 +223,11 @@ try {
 
   await standings([2, 2], [1, 1], "Renamed " + title);
   assert.equal(await publicEntry(), undefined);
-  assert.ok((await page("/admin/hall-of-fame", adminCookie)).includes("请检查作品名、手动海报及夺冠资料"));
+  assert.ok((await page("/admin/hall-of-fame", adminCookie)).includes("请检查手动海报及夺冠资料"));
   assert.equal((await save(adminCookie, { entryId: entry.id })).status, 409);
-  await ok(await save(adminCookie, { entryId: entry.id, reviewedCharacterId: ids.second, workName: "Second work" }));
+  await ok(await save(adminCookie, { entryId: entry.id, reviewedCharacterId: ids.second }));
   assert.equal((await publicEntry()).character_id, ids.second);
+  assert.deepEqual((await publicEntry()).work_names, ["Second work"]);
   assert.deepEqual((await publicEntry()).historical_journey, []);
   assert.equal((await publicEntry()).champion_commentary, "");
   assert.equal((await publicEntry()).event_title, "Renamed " + title);
