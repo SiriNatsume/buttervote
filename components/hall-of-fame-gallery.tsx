@@ -1,5 +1,6 @@
 "use client";
 
+import { CharacterOriginalName } from "@/components/character-original-name";
 import {
   type CSSProperties,
   useEffect,
@@ -66,7 +67,7 @@ function ActiveChampionDetails({ item, active }: { item: HallOfFameGalleryItem; 
       <header className="min-w-0 space-y-1.5">
         <h2 className="break-words text-base font-medium text-[#8D673F] sm:text-lg">{item.eventTitle}</h2>
         <CharacterName name={item.winnerName} characterId={item.characterId} className="block break-words text-2xl font-semibold leading-tight text-[#5C321E] no-underline hover:underline sm:text-3xl" />
-        {item.nameOriginal && item.nameOriginal !== item.winnerName && <p className="break-words text-sm text-muted-foreground">{item.nameOriginal}</p>}
+        <CharacterOriginalName as="p" name={item.nameOriginal} className="break-words text-sm text-muted-foreground" />
         {works && <p className="break-words text-sm text-muted-foreground">{works}</p>}
       </header>
       {item.championCommentary && <p aria-label="夺冠评述" className="whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground">{item.championCommentary}</p>}

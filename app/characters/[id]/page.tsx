@@ -1,3 +1,4 @@
+import { CharacterOriginalName } from "@/components/character-original-name";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -131,9 +132,7 @@ export default async function CharacterProfilePage({ params, searchParams }: Pag
         </div>
         <div className="space-y-1.5">
           <h1 className="break-words text-2xl font-semibold leading-tight sm:text-3xl">{profile.name_zh}</h1>
-          {profile.name_original && profile.name_original !== profile.name_zh && (
-            <p className="break-words text-base text-muted-foreground">{profile.name_original}</p>
-          )}
+          <CharacterOriginalName as="p" name={profile.name_original} className="break-words text-base text-muted-foreground" />
           {profile.name_variants.length > 0 && (
             <p className="break-words text-sm text-muted-foreground">译名 {profile.name_variants.join("、")}</p>
           )}

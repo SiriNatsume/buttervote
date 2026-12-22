@@ -203,7 +203,7 @@ export default async function VotePage({
       );
     } else {
       const results = tallyResultsFromAggregates({
-        candidates: candidates ?? [],
+        candidates: rawCandidates ?? [],
         tallies: resultData.tallies,
         loveVoteWeight: group ? Number(group.love_vote_weight) : 1,
         showWeightedLoveScore: false,

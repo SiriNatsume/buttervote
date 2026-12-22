@@ -125,6 +125,7 @@ test("only the active champion card displays commentary, original name and journ
   assert.match(html, /data-active="true"/);
   assert.match(html, /data-active="false"/);
   assert.match(html, /チャンピオン/);
+  assert.match(html, /lang="ja">チャンピオン<\/p>/);
   assert.match(html, /Fixture work/);
   assert.match(html, /Curated victory story/);
   assert.match(html, /Opponent/);
@@ -132,6 +133,10 @@ test("only the active champion card displays commentary, original name and journ
   assert.match(html, /66 : 32/);
   assert.match(html, /href="\/pages\/fixture"[^>]*>查看完整赛事<\/a>/);
   assert.doesNotMatch(html, /Other commentary|その他|href="\/pages\/other"/);
+  const equalNames = renderToStaticMarkup(createElement(HallOfFameGallery, {
+    items: [{ ...champion, winnerName: "綾地寧々", nameOriginal: "綾地寧々" }],
+  }));
+  assert.match(equalNames, /lang="ja">綾地寧々<\/p>/);
 });
 
 test("hall of fame keeps originals while constraining thumbnails", () => {

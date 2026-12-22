@@ -33,6 +33,14 @@ begin
   perform public.set_result_publication(board_id, 3, true);
   select id into strict first_placement from public.result_placements
   where result_id = board_id and character_id = first_character;
+  update public.characters set name_zh = 'Renamed fixture character' where id = first_character;
+  if not exists (
+    select 1 from jsonb_array_elements(public.get_published_result(board_id)->'placements') placement
+    where placement->>'id' = first_placement::text
+      and placement->>'name' = 'Renamed fixture character'
+      and placement->>'display_name' = 'Historic name'
+      and placement->>'rank_from' = '1' and placement->>'rank_to' = '2'
+  ) then raise exception 'The current Character name must override the stored historical name without changing the placement'; end if;
   if public.get_published_result(board_id)->>'page' is not null then
     raise exception 'A private source page was exposed';
   end if;
@@ -95,8 +103,18 @@ begin
   select tournament_entry_id into strict entry from public.candidates where id = candidate;
   insert into public.results(title, tournament_id, status, published_at)
     values ('Editable stage fixture', (event->>'tournamentId')::uuid, 'published', now()) returning id into board;
-  insert into public.result_placements(result_id, tournament_entry_id, rank_from, rank_to, finish_stage)
-    values (board, entry, 1, 1, '冠军赛');
+  insert into public.result_placements(result_id, tournament_entry_id, rank_from, rank_to, finish_stage, display_name)
+    values (board, entry, 1, 1, '冠军赛', 'Old official display name');
+  update public.characters set name_zh = 'Renamed official character' where id = character;
+  if not exists (
+    select 1 from jsonb_array_elements(public.get_published_result(board)->'placements') placement
+    where placement->>'tournament_entry_id' = entry::text
+      and placement->>'name' = 'Renamed official character'
+      and placement->>'display_name' = 'Old official display name'
+      and placement->>'rank_from' = '1' and placement->>'rank_to' = '1'
+  ) or (select name from public.candidates where id = candidate) <> 'Editable stage character' then
+    raise exception 'The official name should follow Character while preserving the candidate and placement';
+  end if;
   rank_row := jsonb_build_object('tournament_entry_id', entry, 'rank_from', 1, 'rank_to', 1);
   perform public.save_result(board, 1, 'Editable stage fixture', null, null,
     jsonb_build_array(rank_row || '{"finish_stage":"  决赛  "}'));

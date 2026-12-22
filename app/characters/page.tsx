@@ -1,3 +1,4 @@
+import { CharacterOriginalName } from "@/components/character-original-name";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Search, UserRound } from "lucide-react";
@@ -79,9 +80,7 @@ export default async function CharacterDirectoryPage({ searchParams }: {
                   <div className="min-w-0 space-y-1 break-words">
                     <p className="text-lg font-semibold leading-snug">
                       {character.name_zh}
-                      {character.name_original && character.name_original !== character.name_zh && (
-                        <span className="ml-2 text-xs font-normal text-muted-foreground">{character.name_original}</span>
-                      )}
+                      <CharacterOriginalName name={character.name_original} className="ml-2 text-xs font-normal text-muted-foreground" />
                     </p>
                     <p className="text-sm leading-relaxed">{character.work_names.join("、")}</p>
                   </div>

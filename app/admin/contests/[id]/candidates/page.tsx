@@ -1,3 +1,5 @@
+import { loadCandidateCharacterLinks } from "@/lib/character-links";
+import { candidateDisplayName } from "@/lib/character-names";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
@@ -31,12 +33,14 @@ function CandidateEditCard({
   contestId,
   descriptionMaxLength,
   candidate,
+  currentName,
   hasVotes,
   allowSourceSearch,
 }: {
   contestId: string;
   descriptionMaxLength?: number | null;
   candidate: Candidate;
+  currentName: string | null;
   hasVotes: boolean;
   allowSourceSearch: boolean;
 }) {
@@ -54,10 +58,12 @@ function CandidateEditCard({
             <Label htmlFor={`name-${candidate.id}`}>名称</Label>
             <Input
               id={`name-${candidate.id}`}
-              name="name"
+              name={currentName ? undefined : "name"}
               required
-              defaultValue={candidate.name}
+              readOnly={currentName !== null}
+              defaultValue={currentName ?? candidate.name}
             />
+            {currentName && <input type="hidden" name="name" value={candidate.name} />}
           </div>
           <div className="space-y-2">
             <Label htmlFor={`description-${candidate.id}`}>简介</Label>
@@ -88,7 +94,7 @@ function CandidateEditCard({
         <div className="space-y-4">
           <CandidateImageUploader
             candidateId={candidate.id}
-            candidateName={candidate.name}
+            candidateName={currentName ?? candidate.name}
             allowSourceSearch={allowSourceSearch}
             value={{
               imagePath: candidate.image_path,
@@ -99,7 +105,7 @@ function CandidateEditCard({
           />
           <DeleteCandidateDialog
             candidateId={candidate.id}
-            candidateName={candidate.name}
+            candidateName={currentName ?? candidate.name}
             hasVotes={hasVotes}
           />
         </div>
@@ -142,6 +148,7 @@ export default async function AdminContestCandidatesPage({
   if (usageError) throw new Error("无法读取候选项的历史投票状态，请重试。");
   const characterPolicy = await getContestCharacterPolicy(contest.id);
 
+  const characterLinks = await loadCandidateCharacterLinks((candidates ?? []).map(candidate => candidate.id));
   const activeCandidates = (candidates ?? []).filter(
     (candidate) => candidate.is_active !== false,
   );
@@ -240,6 +247,7 @@ export default async function AdminContestCandidatesPage({
               contestId={contest.id}
               descriptionMaxLength={contest.candidate_description_max_length}
               candidate={candidate}
+              currentName={characterLinks.get(candidate.id)?.characterName ?? null}
               hasVotes={candidatesWithVotes.has(candidate.id)}
             />
           ))}
@@ -262,7 +270,7 @@ export default async function AdminContestCandidatesPage({
                 className="flex flex-col justify-between gap-3 rounded-2xl border border-[#EED8AA]/70 bg-[#FFF8E8]/60 p-4 sm:flex-row sm:items-center"
               >
                 <div className="min-w-0">
-                  <div className="break-words font-medium">{candidate.name}</div>
+                  <div className="break-words font-medium">{candidateDisplayName(candidate.name, characterLinks.get(candidate.id))}</div>
                   <div className="break-words text-sm text-muted-foreground">
                     {candidate.description || "暂无简介。"}
                   </div>

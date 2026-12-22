@@ -73,7 +73,7 @@ type BracketEntry = Pick<
   | "preliminary_rank"
   | "is_group_winner"
   | "status"
->;
+> & { character_name?: string | null; character?: { name_zh: string } | null };
 
 export type BracketImageSnapshot = {
   tournament: BracketTournament;
@@ -357,7 +357,7 @@ async function loadBracketImageData(params: {
       ? await structureClient
           .from("tournament_entries")
           .select(
-            "id,root_candidate_id,current_candidate_id,source_candidate_id,screening_rank,preliminary_group,preliminary_rank,is_group_winner,status",
+            "id,root_candidate_id,current_candidate_id,source_candidate_id,screening_rank,preliminary_group,preliminary_rank,is_group_winner,status,character:characters!tournament_entries_character_id_fkey(name_zh)",
           )
           .in("id", entryIds)
       : { data: [] };
@@ -527,7 +527,7 @@ function assembleBracketImageData(
 
     return {
       entryId: entry.id,
-      name: candidate.name,
+      name: entry.character_name ?? entry.character?.name_zh ?? candidate.name,
       imagePath: candidate.image_path,
       preliminaryGroup: entry.preliminary_group,
       preliminaryRank: entry.preliminary_rank,

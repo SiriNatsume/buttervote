@@ -153,7 +153,7 @@ export function ResultEditor({ result, pages }: {
                       <th className="w-24 p-3" scope="col">起始名次</th>
                       <th className="w-24 p-3" scope="col">结束名次</th>
                       <th className="p-3" scope="col">止步阶段</th>
-                      {historical && <th className="p-3" scope="col">历史展示名</th>}
+                      {historical && <th className="p-3" scope="col">历史参赛名</th>}
                       {historical && <th className="p-3" scope="col">操作</th>}
                     </tr>
                   </thead>
@@ -179,7 +179,7 @@ export function ResultEditor({ result, pages }: {
                         {historical && (
                           <>
                             <td className="p-2">
-                              <Input name={`name:${row.identity}`} aria-label={`${row.name}的历史展示名`}
+                              <Input name={`name:${row.identity}`} aria-label={`${row.name}的历史参赛名`}
                                 defaultValue={row.displayName ?? ""} maxLength={160} />
                             </td>
                             <td className="p-2">

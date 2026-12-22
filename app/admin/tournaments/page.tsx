@@ -1,3 +1,5 @@
+import { loadCandidateCharacterLinks } from "@/lib/character-links";
+import { candidateDisplayName } from "@/lib/character-names";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -234,14 +236,18 @@ export default async function AdminTournamentsPage() {
       try {
         const results = await tallyContest(screeningContest);
         const screeningResolution = resolveScreeningAdvancers(results, 48);
+        const links = await loadCandidateCharacterLinks(results.map(result => result.candidateId));
+        const displayName = (result: TallyResult) => ({
+          ...result, name: candidateDisplayName(result.name, links.get(result.candidateId)),
+        });
 
         return {
           tournament,
           stages: activeTournamentStages,
           logs: logsByTournament.get(tournament.id) ?? [],
           screeningContest,
-          results,
-          advancers: screeningResolution.advancers,
+          results: results.map(displayName),
+          advancers: screeningResolution.advancers.map(displayName),
           boundary: screeningResolution.boundary,
         };
       } catch (error) {
